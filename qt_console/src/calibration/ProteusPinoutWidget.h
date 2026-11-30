@@ -69,15 +69,6 @@ public:
         table_->setColumnWidth(3,140);table_->setWordWrap(true);table_->setTextElideMode(Qt::ElideNone);
         connect(table_->horizontalHeader(),&QHeaderView::sectionResized,this,[this]{table_->resizeRowsToContents();});
         layout->addWidget(table_, 2);
-        auto *credits = new QPushButton(tr("Photo credits / license"),this);
-        credits->setFlat(true); layout->addWidget(credits);
-        connect(credits,&QPushButton::clicked,this,[this] {
-            QDialog dialog(this); dialog.setWindowTitle(tr("Connector photographs")); dialog.resize(650,450);
-            auto *layout = new QVBoxLayout(&dialog); auto *text = new QPlainTextEdit(&dialog); text->setReadOnly(true);
-            QFile file(":/proteus/PHOTO-LICENSE.txt"); if(file.open(QIODevice::ReadOnly)) text->setPlainText(QString::fromUtf8(file.readAll()));
-            layout->addWidget(text); auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close,&dialog);
-            layout->addWidget(buttons); connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject); dialog.exec();
-        });
         connect(tabs_,&QTabWidget::currentChanged,this,[this] {
             const QString prefix=QString("J10%1/").arg(tabs_->currentIndex()+1);
             bool relevant=false; for(const auto &pin:highlights_) relevant|=pin.startsWith(prefix);
