@@ -112,6 +112,12 @@ public:
         refresh();
     }
 
+    bool usesContact(const QString &contact) const {
+        for(const auto &binding:bindings_)
+            if(binding.visible() && contacts(binding).contains(contact)) return true;
+        return false;
+    }
+
     void refresh() {
         QMap<QString,QStringList> assignments;
         QMap<QString,QString> dedicated;

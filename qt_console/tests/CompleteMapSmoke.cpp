@@ -114,6 +114,16 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         const auto preview=qEnvironmentVariable("TUNUINO_IO_PREVIEW");if(!preview.isEmpty())CHECK(uaefiWindow->grab().save(preview+QString("-UAefi-%1.png").arg(QChar('A'+c))));
     }
     const auto uaefiPreview=qEnvironmentVariable("TUNUINO_IO_PREVIEW");if(!uaefiPreview.isEmpty())CHECK(window.grab().save(uaefiPreview+"-ECU-navigation.png"));
+    openSensor("projectOutput.tach");
+    auto *outputWindow=window.findChild<QMdiArea*>()->activeSubWindow();
+    CHECK(outputWindow->windowTitle()=="Outputs - Tacho output");
+    auto *pinChoice=outputWindow->findChild<QComboBox*>("projectOutputPin");
+    CHECK(pinChoice && pinChoice->count()==5 && pinChoice->findData("B7")>0);
+    pinChoice->setCurrentIndex(pinChoice->findData("B7"));
+    openSensor("projectOutput.frequency");
+    CHECK(outputWindow->findChild<QComboBox*>("projectOutputPin")->findData("B7")==-1);
+    CHECK(project->capture(error)["projectOutputs"].toObject()["tach"].toObject()["pin"]=="B7");
+    openSensor("io.uaefi.pinout");
     const auto uaefiDocument=project->capture(error);CHECK(project->save(temp.path()+"/uaefi-reference.tnproj",error));
     CHECK(!project->applyEdits(beforeUaefi,error));
     auto mixedUaefi=uaefiDocument;mixedUaefi["pages"]=beforeUaefi["pages"];CHECK(!project->apply(mixedUaefi,error));

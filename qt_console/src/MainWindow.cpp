@@ -1,3 +1,4 @@
+#include "calibration/ProjectOutputs.h"
 #include "calibration/ProjectEcuSelection.h"
 #include "calibration/IoConfigurationWidget.h"
 #include "calibration/UaefiPinoutWidget.h"
@@ -540,6 +541,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     parameterItem(outputs, tr("Fuel pump"), "outputs.pump");
     parameterItem(outputs, tr("Coolant fan"), "outputs.fan");
     parameterItem(outputs, tr("Main relay"), "outputs.main");
+
+    for (const auto &spec : tunuino::projectOutputs(false))
+        parameterItem(outputs, spec.title, "projectOutput."+spec.key);
+    for (const auto &spec : tunuino::projectOutputs(true)) {
+        if (spec.key=="idle" || spec.key=="boost") {
+            auto *item=parameterItem(outputs,spec.title,"projectOutput."+spec.key);
+            item->setData(0,Qt::UserRole+2,"UAefi");
+        }
+    }
 
     auto *engineCategory=addCategory(tr("Engine setup"),{});
     parameterItem(engineCategory,tr("Engine and cylinders"),"ignition.firing");
@@ -2752,8 +2762,40 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     triggerPresets->openManual=[=]{showTool(manualTriggerWindow);};
     triggerWizard->openScope=[=]{showTool(scopeWindow);};triggerWizard->openFiringOrder=[=]{if(*parameterNavigation)(*parameterNavigation)("ignition.firing");};
     scopeTool->captured=[=](const tunuino::ToolSnapshot &source,const QByteArray &header,const QByteArray &samples){triggerWizard->observeScope(source,header,samples);};
-    *parameterNavigation=[=](const QString &key){if((key=="io.uaefi.pinout"&&ecuSelection->selected()!="UAefi")||(key!="io.uaefi.pinout"&&!ecuSelection->proteus()))return;if((*sensorWizards).contains(key)){(*sensorWizards)[key]->open();return;}if(key=="ignition.wizard"){triggerPresets->open();return;}auto *window=(*parameterWindows).value(key).data();if(!window)return;if(!window->property("parameterOpened").toBool()){if(auto *parameters=dynamic_cast<tunuino::ParameterWidget*>(window->widget()))window->resize(parameters->sizeHint()+QSize(12,30));window->setProperty("parameterOpened",true);}window->showNormal();window->widget()->show();workspace->setActiveSubWindow(window);window->raise();};
+    auto *proteusOutputs = new tunuino::ProjectOutputs(false);
+    auto *uaefiOutputs = new tunuino::ProjectOutputs(true);
+    auto *proteusOutputWindow = toolWindow(proteusOutputs,tr("Outputs"));
+    auto *uaefiOutputWindow = toolWindow(uaefiOutputs,tr("Outputs"));
+    for (auto *w : {proteusOutputWindow,uaefiOutputWindow}) w->resize(480,260);
+    *parameterNavigation=[=](const QString &key){
+        const bool uaefi=ecuSelection->selected()=="UAefi";
+        if (!ecuSelection->selected().isEmpty() && (key.startsWith("projectOutput.") ||
+                (uaefi && (key=="outputs.pump" || key=="outputs.fan" || key=="outputs.main")))) {
+            const auto id=key.section('.',1);
+            for (const auto &spec:tunuino::projectOutputs(uaefi)) {
+                if (spec.key!=id) continue;
+                auto *w=uaefi?uaefiOutputWindow:proteusOutputWindow;
+                (uaefi?uaefiOutputs:proteusOutputs)->open(id);
+                w->setWindowTitle(tr("Outputs - %1").arg(spec.title));
+                w->showNormal(); w->widget()->show(); workspace->setActiveSubWindow(w); w->raise();
+                break;
+            }
+            return;
+        }
+        if((key=="io.uaefi.pinout"&&ecuSelection->selected()!="UAefi")||(key!="io.uaefi.pinout"&&!ecuSelection->proteus()))return;if((*sensorWizards).contains(key)){(*sensorWizards)[key]->open();return;}if(key=="ignition.wizard"){triggerPresets->open();return;}auto *window=(*parameterWindows).value(key).data();if(!window)return;if(!window->property("parameterOpened").toBool()){if(auto *parameters=dynamic_cast<tunuino::ParameterWidget*>(window->widget()))window->resize(parameters->sizeHint()+QSize(12,30));window->setProperty("parameterOpened",true);}window->showNormal();window->widget()->show();workspace->setActiveSubWindow(window);window->raise();};
     auto *ioConfiguration = new tunuino::IoConfigurationWidget;
+    proteusOutputs->reserved=[=](const QString &contact) {
+        if (ioConfiguration->usesContact(contact)) return true;
+        for(auto *panel:*parameterPanels) if(panel->block().key=="outputs.pwm") {
+            auto values=panel->editorState()["values"].toObject();
+            for(auto prefix:{QString("idle"),QString("boost")}) {
+                const auto ls=QString("LS%1").arg(values[prefix+"Channel"].toInt());
+                for(const auto &pin:tunuino::proteusPins(1))
+                    if(pin.signal==ls && contact==QString("J102/%1").arg(pin.number)) return true;
+            }
+        }
+        return false;
+    };
     ioConfiguration->setProperty("ecuBoard","Proteus");
     ioConfiguration->configurationAllowed=[=]{return ecuSelection->proteus() && !property("mapWriteBusy").toBool();};
     ioConfiguration->openConfiguration = [=](const QString &key) { (*parameterNavigation)(key); };
@@ -3269,7 +3311,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     mapProject->canUse=[=]{return !writer->busy()&&!*writePending&&!*readBusy&&!*validationPending&&!*toolBusy;};
     mapProject->capture=[=](QString &error){
         if(ecuSelection->selected().isEmpty()){error=tr("Select an ECU before saving or configuring a project.");return QJsonObject{};}
-        if(ecuSelection->selected()=="UAefi")return tunuino::MapProject::uaefiReference();
+        if(ecuSelection->selected()=="UAefi") {
+            auto doc=tunuino::MapProject::uaefiReference();
+            if(!uaefiOutputs->state().isEmpty()) doc["projectOutputs"]=uaefiOutputs->state();
+            return doc;
+        }
         auto pages=*projectPages;if(pages.isEmpty())pages=tunuino::MapProject::defaultPages();
         const auto live=tools->snapshot?tools->snapshot():tunuino::ToolSnapshot{};
         if(!*projectLoaded&&live.valid()){const QStringList names{"header","fuel","ignition","aux"};for(int i=0;i<4;++i)pages[names[i]]=QString::fromLatin1(live.pages[i].toHex());if(!live.pages[4].isEmpty())pages["afr"]=QString::fromLatin1(live.pages[4].toHex());if(!live.pages[5].isEmpty())pages["controls"]=QString::fromLatin1(live.pages[5].toHex());if(!live.pages[6].isEmpty())pages["vvt"]=QString::fromLatin1(live.pages[6].toHex());if(!live.pages[7].isEmpty())pages["vvt2"]=QString::fromLatin1(live.pages[7].toHex());if(!live.pages[8].isEmpty())for(int i=8;i<11;++i)pages[QStringList{"cam2Controls","cam2Target1","cam2Target2"}[i-8]]=QString::fromLatin1(live.pages[i].toHex());}
@@ -3280,13 +3326,16 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         for(auto *panel:*parameterPanels)parameters[panel->block().key]=panel->editorState();
         for(auto *panel:*sensorPanels)sensors[tunuino::SensorCalibrationCodec::name(panel->kind())]=panel->editorState();
         const auto curve=camSensitivity->state();if(!camSensitivity->restore(curve,false,error))return QJsonObject{};
-        return QJsonObject{{"ecuSelection","Proteus"},{"dbw",dbwSignals->state()},{"curves",QJsonObject{{"cam1Sensitivity",curve}}},{"target",QJsonObject{{"family",1},{"mcu",1},{"hardwareRevision",7},{"schema",2}}},{"pages",pages},{"tables",tables},{"parameters",parameters},{"sensors",sensors},{"trigger",triggerWizard->editorState()},{"service",QJsonObject{{"comment",serviceTool->projectComment()}}}};
+        return QJsonObject{{"ecuSelection","Proteus"},{"projectOutputs",proteusOutputs->state()},{"dbw",dbwSignals->state()},{"curves",QJsonObject{{"cam1Sensitivity",curve}}},{"target",QJsonObject{{"family",1},{"mcu",1},{"hardwareRevision",7},{"schema",2}}},{"pages",pages},{"tables",tables},{"parameters",parameters},{"sensors",sensors},{"trigger",triggerWizard->editorState()},{"service",QJsonObject{{"comment",serviceTool->projectComment()}}}};
     };
     mapProject->apply=[=](const QJsonObject &document,QString &error){
         if(!mapProject->canUse()){error=tr("Finish the active ECU operation before opening a project.");return false;}
         if(document.value("ecuSelection")=="UAefi") {
-            if(document!=tunuino::MapProject::uaefiReference()){error=tr("Invalid UAefi reference project. No configuration was changed.");return false;}
-            return ecuSelection->select("UAefi",error);
+            auto reference=document;reference.remove("projectOutputs");
+            if(!uaefiOutputs->valid(document.value("projectOutputs")) || reference!=tunuino::MapProject::uaefiReference()){error=tr("Invalid UAefi reference project. No configuration was changed.");return false;}
+            if(!ecuSelection->select("UAefi",error)) return false;
+            uaefiOutputs->restore(document["projectOutputs"].toObject());
+            return true;
         }
         if((document.contains("ecuSelection")&&document["ecuSelection"]!="Proteus")||document["target"].toObject()!=QJsonObject{{"family",1},{"mcu",1},{"hardwareRevision",7},{"schema",2}}){error=tr("Project ECU is incompatible. No configuration was changed.");return false;}
         const auto dbwState=document.contains("dbw")?document["dbw"].toObject():tunuino::DbwSignals::defaults();if(!dbwSignals->restore(dbwState,false,error))return false;
@@ -3331,7 +3380,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         const QJsonValue comment=document["service"].toObject()["comment"];if(!comment.isString()||comment.toString().size()>128){error=tr("Invalid project comment.");return false;}
         // All content is validated before changing any editor. File data never
         // replaces the trusted live ECU snapshot used by the write transaction.
+        if(!proteusOutputs->valid(document.value("projectOutputs"))){error=tr("Invalid Proteus output settings.");return false;}
         if(!ecuSelection->select("Proteus",error))return false;
+        proteusOutputs->restore(document["projectOutputs"].toObject());
         dbwSignals->restore(dbwState,true,error);dbwSetup->sync();dbwMonitor->sync();
         *projectPages=document["pages"].toObject();*projectLoaded=true;
         const auto live=tools->snapshot?tools->snapshot():tunuino::ToolSnapshot{};
@@ -3376,6 +3427,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(!mapProject->canUse()){error=tr("Wait for the active ECU operation to finish.");return false;}
         const auto current=mapProject->capture(error);if(current.isEmpty())return false;
         if(desired.keys()!=current.keys()||desired["target"]!=current["target"]||desired["pages"]!=current["pages"]){error=tr("Comparator cannot replace the ECU target or stored base pages.");return false;}
+        if(!proteusOutputs->valid(desired.value("projectOutputs"))){error=tr("Invalid Proteus output settings.");return false;}
         if(!dbwSignals->restore(desired["dbw"].toObject(),false,error))return false;
         const auto params=desired["parameters"].toObject(),sensors=desired["sensors"].toObject(),tables=desired["tables"].toObject();
         if(params.keys()!=current["parameters"].toObject().keys()||sensors.keys()!=current["sensors"].toObject().keys()||tables.keys()!=current["tables"].toObject().keys()){error=tr("Comparison requires compatible editor blocks.");return false;}
@@ -3387,6 +3439,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         const auto curve=desired["curves"].toObject()["cam1Sensitivity"].toObject();if(!camSensitivity->restore(curve,false,error))return false;
         if(!desired["service"].toObject()["comment"].isString()||desired["service"].toObject()["comment"].toString().size()>128){error=tr("Invalid project comment.");return false;}
         // Validate the complete selection first; mutate only the changed editors.
+        if(desired["projectOutputs"]!=current["projectOutputs"]) proteusOutputs->restore(desired["projectOutputs"].toObject());
         if(desired["dbw"]!=current["dbw"]){dbwSignals->restore(desired["dbw"].toObject(),true,error);dbwSetup->sync();dbwMonitor->sync();}
         for(auto *panel:*parameterPanels)if(params[panel->block().key]!=current["parameters"].toObject()[panel->block().key]){panel->restoreEditor(params[panel->block().key].toObject(),true,error);panel->keepProjectEdits(true);}
         for(auto *panel:*sensorPanels){auto key=tunuino::SensorCalibrationCodec::name(panel->kind());if(sensors[key]!=current["sensors"].toObject()[key]){panel->restoreEditor(sensors[key].toObject(),true,error);panel->keepProjectEdits(true);}}
@@ -4178,15 +4231,22 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         proteusItem->setDisabled(!ecuSelection->proteus());
         uaefiItem->setDisabled(ecuSelection->selected()!="UAefi");
         for(int i=1;i<navigationTree->topLevelItemCount();++i)navigationTree->topLevelItem(i)->setDisabled(!ecuSelection->proteus());
+        const bool uaefi=ecuSelection->selected()=="UAefi";
+        outputs->setDisabled(ecuSelection->selected().isEmpty());
+        for (int i=0;i<outputs->childCount();++i) {
+            auto *item=outputs->child(i);
+            item->setHidden((item->data(0,Qt::UserRole+2)=="UAefi" && !uaefi) ||
+                            (uaefi && item->data(0,Qt::UserRole+1)=="outputs.pwm"));
+        }
         for(auto *window:workspace->subWindowList()) {
-            const bool allowed=window==uaefiWindow?ecuSelection->selected()=="UAefi":ecuSelection->proteus();
+            const bool allowed=(window==uaefiWindow || window==uaefiOutputWindow)?ecuSelection->selected()=="UAefi":ecuSelection->proteus();
             window->setEnabled(allowed);if(!allowed&&!window->isHidden())window->hide();
         }
         toolsMenu->menuAction()->setEnabled(ecuSelection->proteus());
         ecuMenu->menuAction()->setEnabled(ecuSelection->proteus());
         compareAction->setEnabled(ecuSelection->proteus());
         updateWriteAvailability();
-        if(!ecuSelection->proteus())connectionStatus_->setText(ecuSelection->selected().isEmpty()?tr("OFFLINE | Select ECU first"):tr("OFFLINE | UAefi selected — pinout only"));
+        if(!ecuSelection->proteus())connectionStatus_->setText(ecuSelection->selected().isEmpty()?tr("OFFLINE | Select ECU first"):tr("OFFLINE | UAefi selected — project editing"));
     };
     ecuSelection->mayChange=mapProject->canUse;
     ecuSelection->changed=[=]{enforceEcuSelection();if(*parameterNavigation)(*parameterNavigation)(ecuSelection->proteus()?"io.configuration":"io.uaefi.pinout");};

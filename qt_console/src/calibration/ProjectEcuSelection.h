@@ -28,7 +28,7 @@ public:
         if(board==board_)return true;
         if(mayChange&&!mayChange()){choice_->setCurrentIndex(choice_->findData(board_));error=tr("Finish the active ECU operation before changing ECU. The current selection is unchanged.");return false;}
         board_=board;choice_->setCurrentIndex(choice_->findData(board));setProperty("selectedEcu",board);
-        state_->setText(proteus()?tr("Proteus selected. UAefi locked."):tr("UAefi selected. Proteus locked. Pinout only; native firmware is not available yet."));
+        state_->setText(proteus()?tr("Proteus selected. UAefi locked."):tr("UAefi selected. Proteus locked. Pinout and project output settings available."));
         if(changed)changed();return true;
     }
 private:
