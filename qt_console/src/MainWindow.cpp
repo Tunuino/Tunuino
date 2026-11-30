@@ -1,3 +1,4 @@
+#include <QPixmap>
 #include "calibration/ProjectOutputs.h"
 #include "calibration/ProjectEcuSelection.h"
 #include "calibration/IoConfigurationWidget.h"
@@ -3716,8 +3717,22 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(camTwoSave,&QPushButton::clicked,this,[=] { queueMapWrite(10); });
     connect(camTwoSecondSave,&QPushButton::clicked,this,[=] { queueMapWrite(11); });
     connect(workspace,&QMdiArea::subWindowActivated,this,[=](QMdiSubWindow*) { updateWriteAvailability(); });
+    auto *updateMenu = menuBar()->addMenu(tr("Update"));
     auto *helpMenu = menuBar()->addMenu(tr("Help"));
     auto *checkUpdates = new QAction(tr("Check for updates..."),this);tools->checkForUpdates=[checkUpdates]{checkUpdates->trigger();};
+    updateMenu->addAction(checkUpdates);
+    auto *channels = updateMenu->addMenu(tr("Update channel"));
+    auto *channelGroup = new QActionGroup(channels);
+    const auto selectedChannel = QSettings("Tunuino","TunuinoConsole").value("updates/channel","beta").toString();
+    for (const QString &id : {QStringLiteral("beta"), QStringLiteral("stable")}) {
+        auto *action = channels->addAction(id=="beta" ? tr("Beta") : tr("Stable"));
+        channelGroup->addAction(action);
+        action->setCheckable(true);
+        action->setChecked(id==selectedChannel);
+        connect(action,&QAction::triggered,this,[id] {
+            QSettings("Tunuino","TunuinoConsole").setValue("updates/channel",id);
+        });
+    }
     connect(checkUpdates, &QAction::triggered, this, [this, checkUpdates]() {
         const QString channel = QSettings(QStringLiteral("Tunuino"), QStringLiteral("TunuinoConsole"))
             .value(QStringLiteral("updates/channel"), QStringLiteral("beta")).toString() == QLatin1String("stable")
@@ -3811,7 +3826,29 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     desktopController->contextHelp=[=]{if(auto *window=workspace->activeSubWindow()){if(auto *parameters=dynamic_cast<tunuino::ParameterWidget*>(window->widget()))return parameters->block().help;const auto text=window->widget()->toolTip();if(!text.isEmpty())return text;}if(auto *item=navigationTree->currentItem())if(!item->toolTip(0).isEmpty())return item->toolTip(0);return tr("Select a parameter window. F1 opens general help and the supported signal pinout.");};
     QTimer::singleShot(0,desktopController,[desktopController]{desktopController->initialize();});
     auto *aboutAction = helpMenu->addAction(tr("About"));
-    connect(aboutAction,&QAction::triggered,this,[this,checkUpdates]{QDialog dialog(this);dialog.setWindowTitle(tr("About Tunuino Console"));auto *layout=new QVBoxLayout(&dialog);layout->addWidget(new QLabel(tr("Tunuino Console — Qt 6\nProject editing, ECU monitoring and verified calibration writes."),&dialog));auto *channel=new QComboBox(&dialog);channel->addItems({tr("Beta — test builds"),tr("Stable — validated releases")});channel->setCurrentIndex(QSettings("Tunuino","TunuinoConsole").value("updates/channel","beta").toString()=="stable"?1:0);layout->addWidget(channel);connect(channel,&QComboBox::currentIndexChanged,&dialog,[](int i){QSettings("Tunuino","TunuinoConsole").setValue("updates/channel",i?"stable":"beta");});auto *check=new QPushButton(tr("Check for updates..."),&dialog);layout->addWidget(check);connect(check,&QPushButton::clicked,&dialog,[&dialog,checkUpdates]{dialog.accept();QTimer::singleShot(0,checkUpdates,[checkUpdates]{checkUpdates->trigger();});});auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);layout->addWidget(buttons);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);dialog.exec();});
+    connect(aboutAction,&QAction::triggered,this,[this,ecuSelection,ecuOnline] {
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("About Tunuino Console"));
+        dialog.setStyleSheet("QDialog { background: #101316; } QLabel { color: #e8eaec; }");
+        dialog.resize(540,320);
+        auto *layout = new QVBoxLayout(&dialog);
+        layout->setContentsMargins(24,18,24,18);
+        auto *status = new QLabel(*ecuOnline ? tr("ECU ONLINE") : tr("ECU OFFLINE"),&dialog);
+        layout->addWidget(status,0,Qt::AlignRight);
+        layout->addStretch();
+        auto *logo = new QLabel(&dialog);
+        logo->setPixmap(QPixmap(":/branding/tunuino.png").scaled(360,144,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+        layout->addWidget(logo,0,Qt::AlignCenter);
+        layout->addWidget(new QLabel(tr("Tunuino Console"),&dialog),0,Qt::AlignCenter);
+        layout->addStretch();
+        auto *footer = new QHBoxLayout;
+        footer->addWidget(new QLabel(tr("Console version %1").arg(QCoreApplication::applicationVersion()),&dialog));
+        footer->addStretch();
+        const auto board = ecuSelection->selected();
+        footer->addWidget(new QLabel(board.isEmpty() ? tr("No ECU selected") : tr("Project ECU: %1").arg(board),&dialog));
+        layout->addLayout(footer);
+        dialog.exec();
+    });
     auto *ecuMenu = menuBar()->addMenu(tr("ECU"));
     ecuMenu->addAction(validationAction);
     auto *writeActiveMap=ecuMenu->addAction(tr("Write to ECU"));

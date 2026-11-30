@@ -19,7 +19,6 @@ inline QList<ProjectOutput> projectOutputs(bool uaefi) {
     const OutputSetting frequency{"Frequency","Hz",1,1000,100}, duty{"Duty cycle","%",0,100,0};
     QList<ProjectOutput> list{
         {"ac","AC clutch","Clutch relay control",{{"Cut above throttle","%",0,100,100},{"Restart delay","s",0,120,0}}},
-        {"hondaClt","Honda CLT Dash","Honda S2000 coolant gauge signal",{}},
         {"speed","Speedometer output","Pulse input on instrument cluster",{{"Pulses per kilometre","",1,65535,1000}}},
         {"tach","Tacho output","Pulse input on instrument cluster",{{"Pulses per two crank revolutions","",1,24,4}}},
         {"alternator","Alternator","External regulator with a PWM command input", {frequency,{"Target voltage","mV",10000,16000,14000}}},
@@ -61,6 +60,7 @@ public:
         if (value.isUndefined()) return true;
         if (!value.isObject()) return false;
         auto remaining = value.toObject();
+        remaining.remove("hondaClt"); // Retired in projects saved after 0.1.3.326.
         QSet<QString> assigned;
         for (const auto &s : specs_) {
             if (!remaining.contains(s.key)) continue;
@@ -80,7 +80,7 @@ public:
         }
         return remaining.isEmpty();
     }
-    void restore(const QJsonObject &state) { state_ = state; if (!current_.isEmpty()) open(current_); }
+    void restore(const QJsonObject &state) { state_ = state; state_.remove("hondaClt"); if (!current_.isEmpty()) open(current_); }
     void open(const QString &key) {
         for (const auto &s : specs_) {
             if (s.key != key) continue;
