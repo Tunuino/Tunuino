@@ -88,6 +88,12 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     const auto openSensor=[&](const QString &key){QTreeWidgetItemIterator sensorItem(sensorTree);while(*sensorItem){if((*sensorItem)->data(0,Qt::UserRole+1).toString()==key){sensorTree->itemClicked(*sensorItem,0);app.processEvents();return;}++sensorItem;}
         auto *central=dynamic_cast<tunuino::IoConfigurationWidget*>(window.findChild<QWidget*>("ioConfiguration"));
         CHECK(central && central->openConfiguration);central->openConfiguration(key);app.processEvents();};
+    openSensor("inputs.switches");
+    auto *proteusSwitchWindow=window.findChild<QMdiArea*>()->activeSubWindow();
+    auto *mapPin=proteusSwitchWindow->findChild<QComboBox*>("switchPin.map");
+    CHECK(mapPin && mapPin->count()==5 && mapPin->findData("J101/1")==-1 && mapPin->findData("J101/10")==-1);
+    mapPin->setCurrentIndex(mapPin->findData("J101/2"));
+    CHECK(project->capture(error)["switchInputs"].toObject()["map"].toObject()["pin"]=="J101/2");
     openSensor("io.configuration");
     CHECK(window.findChild<QMdiArea*>()->activeSubWindow()->widget()->objectName()=="ioConfiguration");
     CHECK(window.findChild<QMdiArea*>()->activeSubWindow()->windowTitle()=="Proteus Pinout");
@@ -100,7 +106,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     boardChoice->setCurrentIndex(boardChoice->findData("UAefi"));ecuSelection->findChild<QPushButton*>("projectEcuApply")->click();app.processEvents();
     CHECK(ecuSelection->selected()=="UAefi"&&!targetSession->targetAllowed());
     CHECK(!targetSession->open("locked-ecu")&&!targetSession->exchange("TUNUINO:W"));
-    CHECK(ioRoot->child(0)->isDisabled()&&!ioRoot->child(1)->isDisabled()&&sensorTree->topLevelItem(1)->isDisabled());
+    CHECK(ioRoot->child(0)->isDisabled()&&!ioRoot->child(1)->isDisabled()&&!sensorTree->topLevelItem(1)->isDisabled());
     auto *uaefiWindow=window.findChild<QMdiArea*>()->activeSubWindow();
     CHECK(uaefiWindow->windowTitle()=="UAefi Pinout"&&uaefiWindow->widget()->property("ecuBoard")=="UAefi");
     auto *uaefiTabs=uaefiWindow->findChild<QTabWidget*>("uaefiConnectors");auto *uaefiTable=uaefiWindow->findChild<QTableWidget*>("uaefiPinTable");
@@ -115,6 +121,14 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         const auto preview=qEnvironmentVariable("TUNUINO_IO_PREVIEW");if(!preview.isEmpty())CHECK(uaefiWindow->grab().save(preview+QString("-UAefi-%1.png").arg(QChar('A'+c))));
     }
     const auto uaefiPreview=qEnvironmentVariable("TUNUINO_IO_PREVIEW");if(!uaefiPreview.isEmpty())CHECK(window.grab().save(uaefiPreview+"-ECU-navigation.png"));
+    openSensor("inputs.switches");
+    auto *switchWindow=window.findChild<QMdiArea*>()->activeSubWindow();
+    auto *clutchPin=switchWindow->findChild<QComboBox*>("switchPin.clutch");
+    auto *brakePin=switchWindow->findChild<QComboBox*>("switchPin.brake");
+    CHECK(clutchPin && brakePin && clutchPin->count()==4);
+    clutchPin->setCurrentIndex(clutchPin->findData("D2"));
+    CHECK(brakePin->findData("D2")==-1);
+    CHECK(project->capture(error)["switchInputs"].toObject()["clutch"].toObject()["pin"]=="D2");
     openSensor("protection.oil");
     auto *oilWindow=window.findChild<QMdiArea*>()->activeSubWindow();
     CHECK(oilWindow->windowTitle()=="Engine protection - Oil pressure");
