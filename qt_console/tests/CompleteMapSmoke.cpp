@@ -1,3 +1,4 @@
+#include <QSpinBox>
 #include "calibration/ProjectEcuSelection.h"
 #include "calibration/IoConfigurationWidget.h"
 // Integration check using the real Console and its File menu.
@@ -76,9 +77,9 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         const auto preview=qEnvironmentVariable("TUNUINO_TRIGGER_BOOTSTRAP_PREVIEW");if(!preview.isEmpty()){wizard->resize(720,540);app.processEvents();wizard->grab().save(preview+"-review.png");scope->resize(720,480);scope->grab().save(preview+"-scope.png");}
         session->close();std::cout<<"Real MainWindow serial bootstrap without engine profile passed.\n";return 0;
     }
-    auto *sensorTree=window.findChild<QTreeWidget*>("MainNavigation");CHECK(sensorTree);CHECK(sensorTree->topLevelItemCount()==10);
+    auto *sensorTree=window.findChild<QTreeWidget*>("MainNavigation");CHECK(sensorTree);CHECK(sensorTree->topLevelItemCount()==11);
     QStringList roots;for(int i=0;i<sensorTree->topLevelItemCount();++i)roots<<sensorTree->topLevelItem(i)->text(0);
-    CHECK(roots==QStringList({"ECU setup","Sensors and inputs","Outputs","Engine setup","Fueling","Ignition","VVT","ETB","Diagnostics","Logs"}));
+    CHECK(roots==QStringList({"ECU setup","Sensors and inputs","Outputs","Engine protection","Engine setup","Fueling","Ignition","VVT","ETB","Diagnostics","Logs"}));
     CHECK(!sensorTree->topLevelItem(1)->isDisabled());
     auto *ioRoot=sensorTree->topLevelItem(0);CHECK(ioRoot->childCount()==2&&!ioRoot->data(0,Qt::UserRole).isValid());
     CHECK(ioRoot->child(0)->text(0)=="ECU Proteus"&&ioRoot->child(0)->child(0)->text(0)=="Proteus Pinout");
@@ -114,6 +115,13 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         const auto preview=qEnvironmentVariable("TUNUINO_IO_PREVIEW");if(!preview.isEmpty())CHECK(uaefiWindow->grab().save(preview+QString("-UAefi-%1.png").arg(QChar('A'+c))));
     }
     const auto uaefiPreview=qEnvironmentVariable("TUNUINO_IO_PREVIEW");if(!uaefiPreview.isEmpty())CHECK(window.grab().save(uaefiPreview+"-ECU-navigation.png"));
+    openSensor("protection.oil");
+    auto *oilWindow=window.findChild<QMdiArea*>()->activeSubWindow();
+    CHECK(oilWindow->windowTitle()=="Engine protection - Oil pressure");
+    auto *oilTable=oilWindow->findChild<QTableWidget*>();
+    CHECK(oilTable && oilTable->rowCount()==6);
+    qobject_cast<QSpinBox*>(oilTable->cellWidget(2,1))->setValue(175);
+    CHECK(project->capture(error)["oilPressureProtection"].toObject()["minimumKPa"].toArray()[2]==175);
     openSensor("projectOutput.tach");
     auto *outputWindow=window.findChild<QMdiArea*>()->activeSubWindow();
     CHECK(outputWindow->windowTitle()=="Outputs - Tacho output");

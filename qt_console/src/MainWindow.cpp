@@ -1,3 +1,4 @@
+#include "calibration/OilPressureProtection.h"
 #include <QPixmap>
 #include "calibration/ProjectOutputs.h"
 #include "calibration/ProjectEcuSelection.h"
@@ -551,6 +552,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             item->setData(0,Qt::UserRole+2,"UAefi");
         }
     }
+
+    auto *protection = addCategory(tr("Engine protection"), {});
+    parameterItem(protection,tr("Oil pressure"),"protection.oil");
 
     auto *engineCategory=addCategory(tr("Engine setup"),{});
     parameterItem(engineCategory,tr("Engine and cylinders"),"ignition.firing");
@@ -2768,8 +2772,18 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *proteusOutputWindow = toolWindow(proteusOutputs,tr("Outputs"));
     auto *uaefiOutputWindow = toolWindow(uaefiOutputs,tr("Outputs"));
     for (auto *w : {proteusOutputWindow,uaefiOutputWindow}) w->resize(480,260);
+    auto *proteusOil = new tunuino::OilPressureProtection;
+    auto *uaefiOil = new tunuino::OilPressureProtection;
+    auto *proteusOilWindow = toolWindow(proteusOil,tr("Engine protection - Oil pressure"));
+    auto *uaefiOilWindow = toolWindow(uaefiOil,tr("Engine protection - Oil pressure"));
+    for (auto *w : {proteusOilWindow,uaefiOilWindow}) w->resize(495,420);
     *parameterNavigation=[=](const QString &key){
         const bool uaefi=ecuSelection->selected()=="UAefi";
+        if (key=="protection.oil" && !ecuSelection->selected().isEmpty()) {
+            auto *w=uaefi?uaefiOilWindow:proteusOilWindow;
+            w->showNormal();w->widget()->show();workspace->setActiveSubWindow(w);w->raise();
+            return;
+        }
         if (!ecuSelection->selected().isEmpty() && (key.startsWith("projectOutput.") ||
                 (uaefi && (key=="outputs.pump" || key=="outputs.fan" || key=="outputs.main")))) {
             const auto id=key.section('.',1);
@@ -3314,6 +3328,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(ecuSelection->selected().isEmpty()){error=tr("Select an ECU before saving or configuring a project.");return QJsonObject{};}
         if(ecuSelection->selected()=="UAefi") {
             auto doc=tunuino::MapProject::uaefiReference();
+            uaefiOil->appendTo(doc);
             if(!uaefiOutputs->state().isEmpty()) doc["projectOutputs"]=uaefiOutputs->state();
             return doc;
         }
@@ -3327,14 +3342,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         for(auto *panel:*parameterPanels)parameters[panel->block().key]=panel->editorState();
         for(auto *panel:*sensorPanels)sensors[tunuino::SensorCalibrationCodec::name(panel->kind())]=panel->editorState();
         const auto curve=camSensitivity->state();if(!camSensitivity->restore(curve,false,error))return QJsonObject{};
-        return QJsonObject{{"ecuSelection","Proteus"},{"projectOutputs",proteusOutputs->state()},{"dbw",dbwSignals->state()},{"curves",QJsonObject{{"cam1Sensitivity",curve}}},{"target",QJsonObject{{"family",1},{"mcu",1},{"hardwareRevision",7},{"schema",2}}},{"pages",pages},{"tables",tables},{"parameters",parameters},{"sensors",sensors},{"trigger",triggerWizard->editorState()},{"service",QJsonObject{{"comment",serviceTool->projectComment()}}}};
+        QJsonObject doc{{"ecuSelection","Proteus"},{"projectOutputs",proteusOutputs->state()},{"dbw",dbwSignals->state()},{"curves",QJsonObject{{"cam1Sensitivity",curve}}},{"target",QJsonObject{{"family",1},{"mcu",1},{"hardwareRevision",7},{"schema",2}}},{"pages",pages},{"tables",tables},{"parameters",parameters},{"sensors",sensors},{"trigger",triggerWizard->editorState()},{"service",QJsonObject{{"comment",serviceTool->projectComment()}}}};
+        proteusOil->appendTo(doc);
+        return doc;
     };
     mapProject->apply=[=](const QJsonObject &document,QString &error){
         if(!mapProject->canUse()){error=tr("Finish the active ECU operation before opening a project.");return false;}
+        const auto oil=document.value("oilPressureProtection");
+        if(!tunuino::OilPressureProtection::valid(oil)){error=tr("Invalid oil pressure protection settings.");return false;}
         if(document.value("ecuSelection")=="UAefi") {
-            auto reference=document;reference.remove("projectOutputs");
+            auto reference=document;reference.remove("oilPressureProtection");reference.remove("projectOutputs");
             if(!uaefiOutputs->valid(document.value("projectOutputs")) || reference!=tunuino::MapProject::uaefiReference()){error=tr("Invalid UAefi reference project. No configuration was changed.");return false;}
             if(!ecuSelection->select("UAefi",error)) return false;
+            uaefiOil->restore(oil);
             uaefiOutputs->restore(document["projectOutputs"].toObject());
             return true;
         }
@@ -3383,6 +3403,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         // replaces the trusted live ECU snapshot used by the write transaction.
         if(!proteusOutputs->valid(document.value("projectOutputs"))){error=tr("Invalid Proteus output settings.");return false;}
         if(!ecuSelection->select("Proteus",error))return false;
+        proteusOil->restore(oil);
         proteusOutputs->restore(document["projectOutputs"].toObject());
         dbwSignals->restore(dbwState,true,error);dbwSetup->sync();dbwMonitor->sync();
         *projectPages=document["pages"].toObject();*projectLoaded=true;
@@ -3427,7 +3448,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(!ecuSelection->proteus()){error=tr("Select Proteus before editing its configuration.");return false;}
         if(!mapProject->canUse()){error=tr("Wait for the active ECU operation to finish.");return false;}
         const auto current=mapProject->capture(error);if(current.isEmpty())return false;
-        if(desired.keys()!=current.keys()||desired["target"]!=current["target"]||desired["pages"]!=current["pages"]){error=tr("Comparator cannot replace the ECU target or stored base pages.");return false;}
+        auto newFields=desired.keys(), oldFields=current.keys();
+        newFields.removeAll("oilPressureProtection");oldFields.removeAll("oilPressureProtection");
+        if(!tunuino::OilPressureProtection::valid(desired.value("oilPressureProtection"))){error=tr("Invalid oil pressure protection settings.");return false;}
+        if(newFields!=oldFields||desired["target"]!=current["target"]||desired["pages"]!=current["pages"]){error=tr("Comparator cannot replace the ECU target or stored base pages.");return false;}
         if(!proteusOutputs->valid(desired.value("projectOutputs"))){error=tr("Invalid Proteus output settings.");return false;}
         if(!dbwSignals->restore(desired["dbw"].toObject(),false,error))return false;
         const auto params=desired["parameters"].toObject(),sensors=desired["sensors"].toObject(),tables=desired["tables"].toObject();
@@ -3440,6 +3464,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         const auto curve=desired["curves"].toObject()["cam1Sensitivity"].toObject();if(!camSensitivity->restore(curve,false,error))return false;
         if(!desired["service"].toObject()["comment"].isString()||desired["service"].toObject()["comment"].toString().size()>128){error=tr("Invalid project comment.");return false;}
         // Validate the complete selection first; mutate only the changed editors.
+        proteusOil->restore(desired.value("oilPressureProtection"));
         if(desired["projectOutputs"]!=current["projectOutputs"]) proteusOutputs->restore(desired["projectOutputs"].toObject());
         if(desired["dbw"]!=current["dbw"]){dbwSignals->restore(desired["dbw"].toObject(),true,error);dbwSetup->sync();dbwMonitor->sync();}
         for(auto *panel:*parameterPanels)if(params[panel->block().key]!=current["parameters"].toObject()[panel->block().key]){panel->restoreEditor(params[panel->block().key].toObject(),true,error);panel->keepProjectEdits(true);}
@@ -4269,6 +4294,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         uaefiItem->setDisabled(ecuSelection->selected()!="UAefi");
         for(int i=1;i<navigationTree->topLevelItemCount();++i)navigationTree->topLevelItem(i)->setDisabled(!ecuSelection->proteus());
         const bool uaefi=ecuSelection->selected()=="UAefi";
+        protection->setDisabled(ecuSelection->selected().isEmpty());
         outputs->setDisabled(ecuSelection->selected().isEmpty());
         for (int i=0;i<outputs->childCount();++i) {
             auto *item=outputs->child(i);
@@ -4276,7 +4302,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
                             (uaefi && item->data(0,Qt::UserRole+1)=="outputs.pwm"));
         }
         for(auto *window:workspace->subWindowList()) {
-            const bool allowed=(window==uaefiWindow || window==uaefiOutputWindow)?ecuSelection->selected()=="UAefi":ecuSelection->proteus();
+            const bool allowed=(window==uaefiWindow || window==uaefiOutputWindow || window==uaefiOilWindow)?ecuSelection->selected()=="UAefi":ecuSelection->proteus();
             window->setEnabled(allowed);if(!allowed&&!window->isHidden())window->hide();
         }
         toolsMenu->menuAction()->setEnabled(ecuSelection->proteus());
