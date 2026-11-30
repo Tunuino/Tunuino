@@ -1,13 +1,8 @@
 #pragma once
 #include "ConnectorPhotoWidget.h"
 #include "UaefiPinoutData.h"
-#include <QDialog>
-#include <QDialogButtonBox>
-#include <QFile>
 #include <QHeaderView>
 #include <QLabel>
-#include <QPlainTextEdit>
-#include <QPushButton>
 #include <QSplitter>
 #include <QTabWidget>
 #include <QTableWidget>
@@ -38,8 +33,6 @@ public:
         connect(table_->horizontalHeader(),&QHeaderView::sectionResized,this,[this]{table_->resizeRowsToContents();});
         splitter->addWidget(tabs_);splitter->addWidget(table_);splitter->setSizes({300,260});layout->addWidget(splitter,1);
         detail_=new QLabel(tr("Select a connector pin to see its function."),this);detail_->setObjectName("uaefiPinDetail");detail_->setWordWrap(true);detail_->setTextFormat(Qt::PlainText);layout->addWidget(detail_);
-        auto *credits=new QPushButton(tr("Photo credits / license"),this);credits->setFlat(true);layout->addWidget(credits);
-        connect(credits,&QPushButton::clicked,this,[this]{QDialog dialog(this);dialog.setWindowTitle(tr("Connector photographs"));dialog.resize(650,450);auto *layout=new QVBoxLayout(&dialog);auto *text=new QPlainTextEdit(&dialog);text->setReadOnly(true);QFile file(":/uaefi/PHOTO-LICENSE.txt");if(file.open(QIODevice::ReadOnly))text->setPlainText(QString::fromUtf8(file.readAll()));layout->addWidget(text);auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);layout->addWidget(buttons);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);dialog.exec();});
         connect(tabs_,&QTabWidget::currentChanged,this,[this]{rebuild();});
         connect(table_,&QTableWidget::cellClicked,this,[this](int row,int){selectPin(tabs_->currentIndex(),row+1);});rebuild();
     }
