@@ -120,7 +120,7 @@ void ParameterWidget::load(const QByteArray &h,const QByteArray &a,const QByteAr
         else if(base_.size()==256){const auto mask=ParameterCatalog::ownedMask(block_);for(int i=0;i<256;++i)if((quint8(base_[i])^quint8(h[i]))&quint8(mask[i]))profileConflict_=true;if(block_.key=="ignition.primary"&&(base_[27]!=h[27]||base_.mid(128)!=h.mid(128)))profileConflict_=true;if(block_.key=="inputs.analog"&&base_[70]!=h[70])profileConflict_=true;if(block_.key=="inputs.pressure"&&base_[38]!=h[38])profileConflict_=true;if(pulseBlock(block_.key)&&base_[block_.key=="inputs.cam2"?57:82]!=h[block_.key=="inputs.cam2"?57:82])profileConflict_=true;if(digitalInput(block_.key)&&base_[block_.key=="inputs.cam1"?98:5]!=h[block_.key=="inputs.cam1"?98:5])profileConflict_=true;}
     }
     base_=block_.page==1?h:(block_.page==6||block_.page==9||block_.page==12)?sixth:a;profileHeader_=h;profileAux_=a;identity_=identity;generation_=generation;
-    if(!keep){loading_=true;const bool extension=((block_.page==6||block_.page==9||block_.page==12)&&base_[0]==0)||(block_.key.startsWith("vvt.")&&base_[64]==0)||(block_.key=="inputs.pressure"&&base_[38]==0)||(pulseBlock(block_.key)&&base_[block_.key=="inputs.cam2"?57:82]==0)||(block_.key=="fuel.guard"&&base_[240]==0)||(block_.page==4&&base_[68]==0)||(block_.key=="fuel.corrections"&&base_.mid(103,25)==QByteArray(25,0));for(int i=0;i<block_.fields.size();++i)setValue(i,extension?block_.fields[i].initial:ParameterCatalog::value(block_.key.startsWith("vvt.")&&base_[64]&&base_[64]!=3?VvtCodec::advanced(base_):base_,block_.fields[i]));loading_=false;edited_=false;}
+    if(!keep){loading_=true;const bool extension=((block_.page==6||block_.page==9||block_.page==12)&&base_[0]==0)||(block_.key.startsWith("vvt.")&&base_[64]==0)||(block_.key=="inputs.pressure"&&base_[38]==0)||(pulseBlock(block_.key)&&base_[block_.key=="inputs.cam2"?57:82]==0)||(block_.key=="fuel.guard"&&base_[240]==0)||(block_.page==4&&(block_.key=="outputs.pwm"?base_[0]:base_[68])==0)||(block_.key=="fuel.corrections"&&base_.mid(103,25)==QByteArray(25,0));for(int i=0;i<block_.fields.size();++i)setValue(i,extension?block_.fields[i].initial:ParameterCatalog::value(block_.key.startsWith("vvt.")&&base_[64]&&base_[64]!=3?VvtCodec::advanced(base_):base_,block_.fields[i]));loading_=false;edited_=false;}
     if(block_.key.endsWith(".outputs")){
         const int count=quint8(h[129]);for(int i=0;i<table_->rowCount();++i){table_->setRowHidden(i,i>=count);table_->item(i,0)->setText(tr("Cylinder %1").arg(i+1));}
         if(block_.key=="coils.outputs"&&h[128]==3){QSet<int> seen;for(int i=0;i<count;++i){const int coil=quint8(h[161+8*i]);if(seen.contains(coil)){table_->setRowHidden(i,true);continue;}seen.insert(coil);for(int j=i+1;j<count;++j)if(h[161+8*j]==h[161+8*i])table_->item(i,0)->setText(tr("Cylinders %1 / %2").arg(i+1).arg(j+1));}}
@@ -199,7 +199,7 @@ void ParameterWidget::refresh(){
             confirmed.load(profileHeader_,profileAux_);
             pending = profile_->json() != confirmed.json();
         } else {
-            const bool extension=((block_.page==6||block_.page==9||block_.page==12)&&base_[0]==0)||(block_.key.startsWith("vvt.")&&base_[64]==0)||(block_.key=="inputs.pressure"&&base_[38]==0)||(pulseBlock(block_.key)&&base_[block_.key=="inputs.cam2"?57:82]==0)||(block_.key=="fuel.guard"&&base_[240]==0)||(block_.page==4&&base_[68]==0)||(block_.key=="fuel.corrections"&&base_.mid(103,25)==QByteArray(25,0));
+            const bool extension=((block_.page==6||block_.page==9||block_.page==12)&&base_[0]==0)||(block_.key.startsWith("vvt.")&&base_[64]==0)||(block_.key=="inputs.pressure"&&base_[38]==0)||(pulseBlock(block_.key)&&base_[block_.key=="inputs.cam2"?57:82]==0)||(block_.key=="fuel.guard"&&base_[240]==0)||(block_.page==4&&(block_.key=="outputs.pwm"?base_[0]:base_[68])==0)||(block_.key=="fuel.corrections"&&base_.mid(103,25)==QByteArray(25,0));
             const auto baseline = block_.key.startsWith("vvt.") && base_[64] && base_[64] != 3
                 ? VvtCodec::advanced(base_) : base_;
             for (int i = 0; i < block_.fields.size(); ++i) {
@@ -233,14 +233,15 @@ void ParameterWidget::save(){if((block_.page==6||block_.page==9||block_.page==12
         if(!(quint8(identity_[19])&128)&&(findChild<QCheckBox*>("angleLock")->isChecked()!=(base_[28]!=0)||findChild<QDoubleSpinBox*>("lockedAngle")->value()!=qint16(SensorCalibrationCodec::u16(base_,30))/100.0)){status(tr("This ECU firmware cannot apply ignition angle lock settings. Update firmware before writing these edits."));return;}
     }
     auto desired=base_;
-    if(block_.page==4&&desired[68]==0)desired=SensorCalibrationCodec::featureDefaults(SensorCalibrationCodec::initialAux(SensorKind::Iat,desired));
+    if(block_.key=="outputs.pwm" && desired[0]==0)desired=SensorCalibrationCodec::tpsDefaults();
+    else if(block_.key!="outputs.pwm"&&block_.page==4&&desired[68]==0)desired=SensorCalibrationCodec::featureDefaults(SensorCalibrationCodec::initialAux(SensorKind::Iat,desired));
     auto mask=ParameterCatalog::ownedMask(block_);
     if(block_.key=="inputs.pressure"){if(!SensorCalibrationCodec::pressureFormat(base_)){status(tr("Invalid pressure configuration."));return;}desired=SensorCalibrationCodec::pressureDefaults(desired);mask[38]=char(255);if(base_[38]==0)for(int i=38;i<57;++i)mask[i]=char(quint8(mask[i])|(quint8(desired[i])^quint8(base_[i])));}
     if(block_.key=="inputs.cam2"){if(!Cam2Codec::format(base_)){status(tr("Invalid CAM 2 configuration."));return;}desired=Cam2Codec::defaults(desired);mask[57]=char(255);if(base_[57]==0)for(int i=57;i<64;++i)mask[i]=char(quint8(mask[i])|(quint8(desired[i])^quint8(base_[i])));}
     else if(pulseBlock(block_.key)){if(!VssCodec::format(base_)){status(tr("Invalid VSS configuration."));return;}desired=VssCodec::defaults(desired);mask[82]=char(255);if(base_[82]==0)for(int i=82;i<96;++i)mask[i]=char(quint8(mask[i])|(quint8(desired[i])^quint8(base_[i])));}
     // Initializing an absent extension is explicit only on Write; existing blocks
     // are always preserved bit-for-bit outside this block's fields.
-    if(block_.page==4&&base_[68]==0)for(int i=0;i<256;++i)mask[i]=char(quint8(mask[i])|(quint8(desired[i])^quint8(base_[i])));
+    if(block_.page==4&&(block_.key=="outputs.pwm"?base_[0]:base_[68])==0)for(int i=0;i<256;++i)mask[i]=char(quint8(mask[i])|(quint8(desired[i])^quint8(base_[i])));
     if(block_.key=="inputs.analog"){desired[70]=1;mask[70]=char(255);}
     if(digitalInput(block_.key)){const int version=block_.key=="inputs.cam1"?98:5;desired[version]=1;mask[version]=char(255);}
     if(block_.key=="fuel.guard"){desired[240]=1;mask[240]=char(255);}
@@ -270,6 +271,25 @@ void ParameterWidget::save(){if((block_.page==6||block_.page==9||block_.page==12
         const auto compatible=VvtCodec::advanced(desired);for(int i=0;i<block_.fields.size();++i)if(block_.fields[i].offset>=124){if(value(i)!=ParameterCatalog::value(compatible,block_.fields[i])){status(tr("These VVT parameters require newer ECU firmware."));return;}for(int n=0;n<block_.fields[i].width;++n)mask[block_.fields[i].offset+n]=0;}
     }
     for(int i=0;i<block_.fields.size();++i)if(!(block_.key.startsWith("vvt.")&&block_.fields[i].offset>=124&&!VvtCodec::advancedSupported(identity_))&&!( block_.key=="ignition.primary"&&(block_.fields[i].key=="angleLock"||block_.fields[i].key=="lockedAngle")&&!(quint8(identity_[19])&128))&&!(block_.key.endsWith(".outputs")&&i>=quint8(base_[129]))&&!ParameterCatalog::put(desired,block_.fields[i],value(i))){status(tr("Invalid parameter value."));return;}
+    if (block_.key == "outputs.pwm" && (desired[1] || desired[3])) {
+        if (!profileHeader_[128] || !desired[5]) {
+            status(tr("Configure the engine profile and TPS before enabling PWM control."));
+            return;
+        }
+        QSet<int> occupied;
+        for (int offset : {150, 151, 152}) occupied.insert(quint8(profileHeader_[offset]));
+        for (int cylinder = 0; cylinder < qMin(12, int(quint8(profileHeader_[129]))); ++cylinder)
+            occupied.insert(1 + quint8(profileHeader_[160 + 8*cylinder]));
+        for (int mode : {1, 3}) {
+            if (!desired[mode]) continue;
+            const int channel = quint8(desired[mode+1]);
+            if (!channel || occupied.contains(channel)) {
+                status(tr("Select a free low-side output for each enabled PWM function."));
+                return;
+            }
+            occupied.insert(channel);
+        }
+    }
     if((block_.key=="vvt.parameters"||block_.key=="vvt.cam2.parameters")&&desired[123]&&desired[64]<2){if(!VvtCodec::tableSupported(identity_)){status(tr("RPM/MAP VVT target requires supporting ECU firmware."));return;}desired[64]=2;mask[64]=char(255);}
     if(block_.key=="inputs.pressure"){QString error;for(auto kind:{SensorKind::FuelPressure,SensorKind::OilPressure})if(!SensorCalibrationCodec::permitted(kind,desired,desired,desired,profileAux_,error)){status(error);return;}}
     if(block_.key=="ignition.primary"&&(desired[28]!=0||SensorCalibrationCodec::u16(desired,30)!=0)){desired[27]=1;mask[27]=char(255);}

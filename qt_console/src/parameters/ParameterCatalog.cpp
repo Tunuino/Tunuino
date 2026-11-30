@@ -86,6 +86,23 @@ QVector<ParameterBlock> ParameterCatalog::blocks(){
         <<number("mapOn","Engage minimum MAP",14,100,10,500,60,"kPa")<<number("mapOff","Release minimum MAP",16,100,10,500,55,"kPa")
         <<number("cltMin","Minimum coolant temperature",18,100,0,149.99,70,"°C")<<number("cltMax","Maximum coolant temperature",20,100,.01,150,110,"°C")
         <<number("runtime","Minimum engine runtime",22,1,0,60000,10000,"ms")<<number("oilOn","Engage minimum oil pressure",24,10,0,2000,200,"kPa")<<number("oilOff","Release minimum oil pressure",26,10,0,2000,150,"kPa");all<<b;
+    b = block("outputs.pwm", "Outputs - PWM outputs", 4,
+              "Idle valve and boost solenoid PWM on Proteus low-side outputs. Select a free channel "
+              "and calibrate TPS before enabling control. Write to ECU applies the settings.");
+    for (bool boost : {false, true}) {
+        const QString key = boost ? "boost" : "idle";
+        const QString label = boost ? "Boost solenoid" : "Idle valve";
+        auto mode = number(key+"Mode", label+" mode", boost ? 3 : 1, 1, 0, 2, 0, {}, false, 1);
+        mode.choices = {"Disabled", "Open loop", "Closed loop"};
+        auto channel = vtecOutput;
+        channel.key = key+"Channel";
+        channel.label = label+" output";
+        channel.offset = boost ? 4 : 2;
+        b.fields << mode << channel
+                 << number(key+"Hz", label+" frequency", boost ? 12 : 10,
+                           1, 10, boost ? 100 : 300, boost ? 30 : 100, "Hz");
+    }
+    all << b;
     const QString vvtHelp="CAM 1 selected edge per 720 degrees and a single low-side VVTi solenoid. None disables control. Opening this window never arms outputs. CAM offset is the measured unpowered reference, not ignition TDC. Preserve the measured travel and synchronization window. Overrides still require all activation, fresh CAM feedback and output interlocks. Dual-solenoid control and oil-temperature acquisition are unavailable.";
     b=block("vvt.parameters","CAM 1 - CAM1 parameters",6,vvtHelp);
     b.fields<<number("reference","CAM offset",82,100,0,719.99,0,"°",false,4)<<number("maximum","Maximum retard/advance",88,100,-90,90,30,"°",true);

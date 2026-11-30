@@ -536,6 +536,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     parameterItem(sensorsCategory, tr("Flex fuel"), "fuel.flex");
 
     auto *outputs = addCategory(tr("Outputs"), {});
+    parameterItem(outputs, tr("PWM outputs"), "outputs.pwm");
     parameterItem(outputs, tr("Fuel pump"), "outputs.pump");
     parameterItem(outputs, tr("Coolant fan"), "outputs.fan");
     parameterItem(outputs, tr("Main relay"), "outputs.main");
@@ -3302,6 +3303,18 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(!tunuino::SensorCalibrationCodec::inputFilterFormat(storedHeader)){error=tr("Invalid analog input filter extension.");return false;}
         if(!tunuino::SensorCalibrationCodec::pressureFormat(storedHeader)){error=tr("Invalid project pressure extension.");return false;}
         for(auto kind:{tunuino::SensorKind::FuelPressure,tunuino::SensorKind::OilPressure}){const auto name=tunuino::SensorCalibrationCodec::name(kind);if(!sensors.contains(name)){const auto c=tunuino::SensorCalibrationCodec::decode(kind,storedHeader,QByteArray(256,0));sensors[name]=QJsonObject{{"input",c.channel},{"volts",QJsonArray{tunuino::SensorCalibrationCodec::voltage(c.raw[0],storedHeader),tunuino::SensorCalibrationCodec::voltage(c.raw[1],storedHeader)}},{"values",QJsonArray{c.values[0],c.values[1]}}};}}
+        if (!parameters.contains("outputs.pwm")) {
+            auto aux = QByteArray::fromHex(document["pages"].toObject()["aux"].toString().toLatin1());
+            if (aux.size() != 256) { error = tr("Invalid auxiliary configuration page."); return false; }
+            if (!aux[0]) aux = tunuino::SensorCalibrationCodec::tpsDefaults();
+            QJsonObject values;
+            for (const auto &block : tunuino::ParameterCatalog::blocks()) {
+                if (block.key != "outputs.pwm") continue;
+                for (const auto &field : block.fields)
+                    values[field.key] = tunuino::ParameterCatalog::value(aux, field);
+            }
+            parameters["outputs.pwm"] = QJsonObject{{"values", values}};
+        }
         if(!parameters.contains("inputs.pressure")){QJsonObject values;for(const auto &block:tunuino::ParameterCatalog::blocks())if(block.key=="inputs.pressure")for(const auto &field:block.fields)values[field.key]=tunuino::ParameterCatalog::value(storedHeader,field);parameters["inputs.pressure"]=QJsonObject{{"values",values}};}
         if(!parameters.contains("inputs.analog")){QJsonObject values;for(const auto &block:tunuino::ParameterCatalog::blocks())if(block.key=="inputs.analog")for(const auto &field:block.fields)values[field.key]=tunuino::ParameterCatalog::value(storedHeader,field);parameters["inputs.analog"]=QJsonObject{{"values",values}};}
         if(!parameters.contains("inputs.primary")){QJsonObject values;for(const auto &block:tunuino::ParameterCatalog::blocks())if(block.key=="inputs.primary")for(const auto &field:block.fields)values[field.key]=tunuino::ParameterCatalog::value(storedHeader,field);parameters["inputs.primary"]=QJsonObject{{"values",values}};}
