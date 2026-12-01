@@ -188,7 +188,9 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     centralIo->refresh();
     const auto beforePinClick=project->capture(error);
     pinout->selectPin(0,5);app.processEvents();
-    auto *primary=dynamic_cast<tunuino::ParameterWidget*>(window.findChild<QMdiArea*>()->activeSubWindow()->widget());
+    auto *crankWindow=window.findChild<QMdiArea*>()->activeSubWindow();
+    auto *crankTabs=qobject_cast<QTabWidget*>(crankWindow->widget());CHECK(crankTabs);
+    auto *primary=dynamic_cast<tunuino::ParameterWidget*>(crankTabs->currentWidget());
     CHECK(primary && primary->block().key=="ignition.primary");
     CHECK(ioTable->item(ioTable->currentRow(),0)->text()=="Crankshaft sensor");
     CHECK(project->capture(error)==beforePinClick);
@@ -207,7 +209,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     openSensor("io.configuration");
     pinout->selectPin(0,4);app.processEvents();
     CHECK(ioTable->item(ioTable->currentRow(),0)->text()=="CAM 1 sensor");
-    CHECK(window.findChild<QMdiArea*>()->activeSubWindow()->widget()==primary);
+    CHECK(window.findChild<QMdiArea*>()->activeSubWindow()==crankWindow && crankTabs->currentWidget()==primary);
     openSensor("outputs.fan");
     auto *fan=window.findChild<QMdiArea*>()->activeSubWindow()->widget();
     auto *on=fan->findChild<QDoubleSpinBox*>("fanOnCenti");
@@ -235,7 +237,7 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
         CHECK(window.grab().save(qEnvironmentVariable("TUNUINO_IO_PREVIEW")+"-workspace.png"));
     }
     openSensor("inputs.analog");auto *inputWindow=window.findChild<QMdiArea*>()->activeSubWindow();CHECK(inputWindow&&inputWindow->windowTitle()=="Sensors and inputs - Analog inputs");inputWindow->close();
-    openSensor("inputs.primary");auto *primaryInputWindow=window.findChild<QMdiArea*>()->activeSubWindow();CHECK(primaryInputWindow&&primaryInputWindow->windowTitle()=="Digital inputs - Primary trigger");auto *primaryFields=primaryInputWindow->widget()->findChild<QTableWidget*>("parameters");CHECK(primaryFields&&primaryFields->rowCount()==4&&primaryFields->isRowHidden(0)&&primaryFields->isRowHidden(1)&&primaryFields->isRowHidden(2)&&!primaryFields->isRowHidden(3));primaryInputWindow->close();
+    openSensor("inputs.primary");auto *primaryInputWindow=window.findChild<QMdiArea*>()->activeSubWindow();CHECK(primaryInputWindow==crankWindow&&primaryInputWindow->windowTitle()=="Crankshaft trigger");auto *primaryFields=crankTabs->currentWidget()->findChild<QTableWidget*>("parameters");CHECK(primaryFields&&primaryFields->rowCount()==4&&primaryFields->isRowHidden(0)&&primaryFields->isRowHidden(1)&&primaryFields->isRowHidden(2)&&!primaryFields->isRowHidden(3));primaryInputWindow->close();
     openSensor("inputs.cam1");auto *camInputWindow=window.findChild<QMdiArea*>()->activeSubWindow();CHECK(camInputWindow&&camInputWindow->windowTitle()=="Digital inputs - CAM 1");auto *camFields=camInputWindow->widget()->findChild<QTableWidget*>("parameters");CHECK(camFields&&camFields->rowCount()==3&&camFields->isRowHidden(0)&&camFields->isRowHidden(1)&&!camFields->isRowHidden(2));camInputWindow->close();
     openSensor("inputs.cam2");CHECK(window.findChild<QMdiArea*>()->activeSubWindow()->windowTitle()=="Digital inputs - CAM 2");
     auto *pressureAssignmentEditor=window.findChild<QWidget*>("inputs.pressure");CHECK(pressureAssignmentEditor&&pressureAssignmentEditor->isHidden());
@@ -288,7 +290,15 @@ int main(int argc,char **argv){QApplication app(argc,argv);app.setStyle(QStyleFa
     captionClick(QStyle::SC_TitleBarMaxButton);CHECK(sub->isMaximized());sub->showNormal();app.processEvents();captionClick(QStyle::SC_TitleBarMinButton);CHECK(sub->isMinimized());sub->showNormal();app.processEvents();captionClick(QStyle::SC_TitleBarCloseButton);CHECK(!sub->isVisible());sub->showNormal();CHECK(firing->findChild<QDoubleSpinBox*>("cylinders")->value()==6);
     checkpoint("trigger presets");
     auto *presets=dynamic_cast<tunuino::TriggerPresetDialog*>(window.findChild<QDialog*>("triggerPresetDialog"));CHECK(presets);
-    QTreeWidgetItemIterator presetItem(tree);while(*presetItem){if((*presetItem)->data(0,Qt::UserRole+1).toString()=="ignition.wizard"){tree->itemClicked(*presetItem,0);break;}++presetItem;}
+    QStringList crankEntries;
+    for(QTreeWidgetItemIterator it(tree);*it;++it){
+        const auto key=(*it)->data(0,Qt::UserRole+1).toString();
+        if(key=="ignition.primary"||key=="inputs.primary"||key=="ignition.wizard") crankEntries<<(*it)->text(0);
+    }
+    CHECK(crankEntries==QStringList{"Crankshaft trigger"});
+    openSensor("ignition.primary");
+    CHECK(mdi->activeSubWindow()==crankWindow&&crankTabs->currentWidget()==primary);
+    crankTabs->findChild<QPushButton*>("crankTriggerPresets")->click();
     app.processEvents();CHECK(presets->isVisible()&&presets->isModal());
     auto *engines=presets->findChild<QComboBox*>("predefinedTriggers");auto *ok=presets->findChild<QPushButton*>("triggerPresetOk");CHECK(engines&&ok&&engines->count()==tunuino::TriggerPresets::catalog().size());
     // Exercise the actual popup: populated model data alone did not catch

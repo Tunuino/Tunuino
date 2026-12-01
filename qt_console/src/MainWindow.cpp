@@ -518,8 +518,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     auto *sensorsCategory = addCategory(tr("Sensors and inputs"), {});
     auto *switchItem=parameterItem(sensorsCategory,tr("Switch inputs"),"inputs.switches");
     auto *digital = new QTreeWidgetItem(sensorsCategory, {tr("Digital inputs")});
-    parameterItem(digital, tr("Crankshaft and CAM 1 capture"), "ignition.primary");
-    parameterItem(digital, tr("Crankshaft signal conditioning"), "inputs.primary");
     parameterItem(digital, tr("CAM 1 signal conditioning"), "inputs.cam1");
     parameterItem(digital, tr("CAM 2 sensor"), "inputs.cam2");
     parameterItem(digital, tr("Vehicle speed sensor"), "inputs.vss");
@@ -560,7 +558,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     auto *engineCategory=addCategory(tr("Engine setup"),{});
     parameterItem(engineCategory,tr("Engine and cylinders"),"ignition.firing");
-    parameterItem(engineCategory,tr("Trigger setup"),"ignition.wizard");
+    parameterItem(engineCategory,tr("Crankshaft trigger"),"ignition.primary");
     parameterItem(engineCategory,tr("Camshaft synchronization"),"ignition.phase");
     parameterItem(engineCategory,tr("Battery compensation"),"voltage.compensation");
 
@@ -2743,9 +2741,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             connect(assistant,&QAction::triggered,this,[=]{(*sensorWizards)[wizardKey]->open();});
         }
     }
+    auto *crankTabs=new QTabWidget;
+    crankTabs->setObjectName("crankshaftTrigger");
+    auto *crankWindow=toolWindow(crankTabs,tr("Crankshaft trigger"));
+    crankWindow->setProperty("desktopWindowId","parameter:ignition.primary");
+    crankWindow->resize(720,520);
     for(const auto &block:tunuino::ParameterCatalog::blocks()){
         auto *panel=new tunuino::ParameterWidget(block);
         parameterPanels->append(panel);
+        if(block.key=="ignition.primary" || block.key=="inputs.primary") {
+            crankTabs->addTab(panel,block.key=="ignition.primary"?tr("Primary trigger"):tr("Signal conditioning"));
+            (*parameterWindows)[block.key]=crankWindow;
+            continue;
+        }
         if(block.key.endsWith(".outputs")||block.key=="inputs.pressure"){
             panel->setParent(this);
             panel->hide();
@@ -2763,10 +2771,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             if(*parameterNavigation)(*parameterNavigation)("io.configuration");
         };
     }
-    auto *manualTriggerWindow=toolWindow(triggerWizard,tr("Triggers - Manual setup"));
-    manualTriggerWindow->resize(triggerWizard->sizeHint()+QSize(12,30));
+    crankTabs->addTab(triggerWizard,tr("Timing setup"));
     auto *triggerPresets=new tunuino::TriggerPresetDialog(this);
-    triggerPresets->openManual=[=]{showTool(manualTriggerWindow);};
+    auto *presetButton=new QPushButton(tr("Trigger wizard…"),crankTabs);
+    presetButton->setObjectName("crankTriggerPresets");
+    crankTabs->setCornerWidget(presetButton);
+    connect(presetButton,&QPushButton::clicked,triggerPresets,&QDialog::open);
+    triggerPresets->openManual=[=]{crankTabs->setCurrentWidget(triggerWizard);showTool(crankWindow);};
     triggerWizard->openScope=[=]{showTool(scopeWindow);};triggerWizard->openFiringOrder=[=]{if(*parameterNavigation)(*parameterNavigation)("ignition.firing");};
     scopeTool->captured=[=](const tunuino::ToolSnapshot &source,const QByteArray &header,const QByteArray &samples){triggerWizard->observeScope(source,header,samples);};
     auto *proteusOutputs = new tunuino::ProjectOutputs(false);
@@ -2804,7 +2815,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             }
             return;
         }
-        if((key=="io.uaefi.pinout"&&ecuSelection->selected()!="UAefi")||(key!="io.uaefi.pinout"&&!ecuSelection->proteus()))return;if((*sensorWizards).contains(key)){(*sensorWizards)[key]->open();return;}if(key=="ignition.wizard"){triggerPresets->open();return;}auto *window=(*parameterWindows).value(key).data();if(!window)return;if(!window->property("parameterOpened").toBool()){if(auto *parameters=dynamic_cast<tunuino::ParameterWidget*>(window->widget()))window->resize(parameters->sizeHint()+QSize(12,30));window->setProperty("parameterOpened",true);}window->showNormal();window->widget()->show();workspace->setActiveSubWindow(window);window->raise();};
+        if((key=="io.uaefi.pinout"&&ecuSelection->selected()!="UAefi")||(key!="io.uaefi.pinout"&&!ecuSelection->proteus()))return;if((*sensorWizards).contains(key)){(*sensorWizards)[key]->open();return;}if(key=="ignition.primary" || key=="inputs.primary" || key=="ignition.wizard"){
+            crankTabs->setCurrentIndex(key=="inputs.primary"?1:0);
+            showTool(crankWindow);
+            return;
+        }auto *window=(*parameterWindows).value(key).data();if(!window)return;if(!window->property("parameterOpened").toBool()){if(auto *parameters=dynamic_cast<tunuino::ParameterWidget*>(window->widget()))window->resize(parameters->sizeHint()+QSize(12,30));window->setProperty("parameterOpened",true);}window->showNormal();window->widget()->show();workspace->setActiveSubWindow(window);window->raise();};
     auto *ioConfiguration = new tunuino::IoConfigurationWidget;
     proteusOutputs->reserved=[=](const QString &contact) {
         if (ioConfiguration->usesContact(contact)) return true;
@@ -3220,7 +3235,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if(sensorReady&&!triggerWizard->hasCurrentBase(sensorBase->header,sensorBase->aux,*ecuIdentity,*ecuGeneration))triggerWizard->load(sensorBase->header,sensorBase->aux,*ecuIdentity,*ecuGeneration);
         triggerWizard->setAvailable(sensorReady);
         if (*writeActionRef) {
-            const auto *window=workspace->activeSubWindow(); auto *page=window?window->widget():nullptr;
+            const auto *window=workspace->activeSubWindow(); auto *page=window==crankWindow?crankTabs->currentWidget():(window?window->widget():nullptr);
             const auto *sensorPage=dynamic_cast<const tunuino::SensorCalibrationWidget*>(page);
             (*writeActionRef)->setEnabled(((page==fuelPage || page==fuelSurface) && fuelSave->isEnabled())
                 || ((page==ignitionPage || page==ignitionSurface) && ignitionSave->isEnabled())
@@ -3753,6 +3768,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(camSecondSave,&QPushButton::clicked,this,[=] { queueMapWrite(8); });
     connect(camTwoSave,&QPushButton::clicked,this,[=] { queueMapWrite(10); });
     connect(camTwoSecondSave,&QPushButton::clicked,this,[=] { queueMapWrite(11); });
+    connect(crankTabs,&QTabWidget::currentChanged,this,[=]{updateWriteAvailability();});
     connect(workspace,&QMdiArea::subWindowActivated,this,[=](QMdiSubWindow*) { updateWriteAvailability(); });
     auto *updateMenu = menuBar()->addMenu(tr("Update"));
     auto *helpMenu = menuBar()->addMenu(tr("Help"));
@@ -3892,7 +3908,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     *writeActionRef=writeActiveMap;writeActiveMap->setShortcut(QKeySequence(QStringLiteral("F2")));
     writeActiveMap->setEnabled(false);
     connect(writeActiveMap,&QAction::triggered,this,[=] {
-        const auto *window=workspace->activeSubWindow();auto *page=window?window->widget():nullptr;
+        const auto *window=workspace->activeSubWindow();auto *page=window==crankWindow?crankTabs->currentWidget():(window?window->widget():nullptr);
         if(page==fuelPage || page==fuelSurface)fuelSave->click();
         else if(page==ignitionPage || page==ignitionSurface)ignitionSave->click();
         else if(page==afrPage || page==afrSurface)afrSave->click();
