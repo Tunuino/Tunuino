@@ -84,10 +84,11 @@ internal sealed partial class StartWindow : Form
 
         var page = new Panel { Dock = DockStyle.Fill, AutoScroll = true, TabIndex = 0 };
         int y = 16;
+        var identityFields=new Dictionary<string,Label>();
         foreach (var key in new[] { "version", "firmware", "hardware", "serial" })
         {
             page.Controls.Add(Caption(L(key), 12, y, 150, 18));
-            page.Controls.Add(Caption(key == "version" ? VersionText : "—", 164, y, 220, 18));
+            page.Controls.Add(identityFields[key]=Caption(key == "version" ? VersionText : "—", 164, y, 220, 18));
             y += 18;
         }
         y += 14;
@@ -169,9 +170,22 @@ internal sealed partial class StartWindow : Form
         Controls.Add(page);
         Controls.Add(navigation);
         Controls.Add(header);
+        DisplayUsb = state => {
+            var board=state.Board;
+            offline.Text=L(state.Status);
+            offline.BackColor=board==null ? Color.FromArgb(177,177,179) : Color.DarkGreen;
+            offline.ForeColor=board==null ? Color.FromArgb(56,56,59) : Color.White;
+            Text="Tunuino "+VersionText+(board==null?"  DISCONNECTED":"  USB");
+            identityFields["firmware"].Text=board?.Firmware??"—";
+            identityFields["hardware"].Text=board==null?"—":"Proteus F427 v0.7";
+            identityFields["serial"].Text=board?.Serial??"—";
+            firmwarePage.Controls.Find("firmwareValue",true).Single().Text=board?.Firmware??"—";
+            if(board!=null && Ecu.SelectedIndex!=0) Ecu.SelectedIndex=0;
+        };
         Shown += (_, _) => Ecu.Focus();
     }
 
+    internal Action<ProteusUsb.State> DisplayUsb { get; }
     internal Action<string,string> Report { get; }
     private static string VersionText => typeof(StartWindow).Assembly.GetName().Version!.ToString(3);
     private string L(string key) => language.Attribute(key)!.Value;

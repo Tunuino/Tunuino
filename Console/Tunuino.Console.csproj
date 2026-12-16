@@ -13,6 +13,7 @@
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="10.0.0" />
     <EmbeddedResource Include="Start.xml" LogicalName="Tunuino.Start.xml" />
     <EmbeddedResource Include="Assets/*.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>

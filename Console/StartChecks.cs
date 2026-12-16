@@ -7,6 +7,23 @@ internal static class StartChecks
     internal static void Run(XElement start, string directory)
     {
         Directory.CreateDirectory(directory);
+        var body=new byte[32];
+        "\0TUNUINO\x01\x01\x01\0\x07"u8.CopyTo(body);
+        body[14]=2; body[15]=3; body[20]=42;
+        var packet=ProteusUsb.Frame(body);
+        var board=ProteusUsb.Decode(packet);
+        if(board?.Firmware!="0.2.3" || Convert.ToHexString(ProteusUsb.Frame("TUNUINO?"u8))!="000854554E55494E4F3F5D9D0668"
+            || ProteusUsb.Matches("VID_0483&PID_DF11") || !ProteusUsb.Matches("VID_CAFE&PID_4001&MI_00"))
+            throw new InvalidOperationException("USB protocol mismatch");
+        packet[10]^=1;
+        if(ProteusUsb.Decode(packet)!=null || ProteusUsb.Decode(packet.AsSpan(0,30))!=null)
+            throw new InvalidOperationException("Corrupt frame accepted");
+        for(int i=0;i<13;i++){
+            body[i]^=1;
+            if(ProteusUsb.Decode(ProteusUsb.Frame(body))!=null) throw new InvalidOperationException("Wrong ECU");
+            body[i]^=1;
+        }
+        _=ProteusUsb.Ports();
         foreach (var code in new[] { "en", "pt", "de", "fr" })
         {
             using var form = new StartWindow(start, code);
@@ -20,6 +37,11 @@ internal static class StartChecks
                 form.SelectedProfile != null || form.Features.Enabled)
                 throw new InvalidOperationException("Unexpected startup state for " + code);
             Capture(form, Path.Combine(directory, code + "-start.png"));
+            form.DisplayUsb(new("connectedUsb",board));
+            if(form.SelectedProfile!="proteus-f4" || form.Controls.Find("firmwareValue",true).Single().Text!="0.2.3")
+                throw new InvalidOperationException("USB identification failed");
+            form.DisplayUsb(new("offlineUsb"));
+            if(form.Controls.Find("firmwareValue",true).Single().Text!="—") throw new InvalidOperationException("Stale USB state");
             form.Ecu.SelectedIndex = 0;
             Application.DoEvents();
             if (form.SelectedProfile != "proteus-f4" || !form.Features.Enabled || form.Features.SelectedIndex != 0)

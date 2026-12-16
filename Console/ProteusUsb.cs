@@ -1,0 +1,132 @@
+using Microsoft.Win32;
+using System.IO.Ports;
+using System.Runtime.InteropServices;
+using System.Buffers.Binary;
+using System.Diagnostics;
+
+namespace Tunuino;
+
+internal sealed class ProteusUsb
+{
+    internal record Identity(string Firmware,string Serial);
+    internal record State(string Status, Identity? Board = null);
+    [DllImport("cfgmgr32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern uint CM_Locate_DevNodeW(out uint node,string instance,uint flags);
+
+    internal static bool Matches(string id) =>
+        id.Equals("VID_CAFE&PID_4001",StringComparison.OrdinalIgnoreCase) ||
+        id.StartsWith("VID_CAFE&PID_4001&MI_",StringComparison.OrdinalIgnoreCase);
+
+    internal static string[] Ports()
+    {
+        using var usb=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB");
+        if(usb==null) return [];
+        var active=SerialPort.GetPortNames();
+        var result=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var id in usb.GetSubKeyNames().Where(Matches))
+        {
+            using var device=usb.OpenSubKey(id);
+            if(device==null) continue;
+            foreach(var instance in device.GetSubKeyNames())
+            {
+                if(CM_Locate_DevNodeW(out _,@"USB\"+id+@"\"+instance,0)!=0) continue;
+                using var settings=device.OpenSubKey(instance+@"\Device Parameters");
+                if(settings?.GetValue("PortName") is string port && active.Contains(port,StringComparer.OrdinalIgnoreCase))
+                    result.Add(port);
+            }
+        }
+        return result.ToArray();
+    }
+
+    static uint Crc(ReadOnlySpan<byte> data)
+    {
+        uint crc=0xffffffff;
+        foreach(byte b in data)
+        {
+            crc^=b;
+            for(int i=0;i<8;i++) crc=(crc>>1)^((crc&1)!=0 ? 0xedb88320u : 0u);
+        }
+        return ~crc;
+    }
+
+    internal static byte[] Frame(ReadOnlySpan<byte> body)
+    {
+        var packet=new byte[body.Length+6];
+        BinaryPrimitives.WriteUInt16BigEndian(packet,checked((ushort)body.Length));
+        body.CopyTo(packet.AsSpan(2));
+        BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(body.Length+2),Crc(body));
+        return packet;
+    }
+
+    internal static Identity? Decode(ReadOnlySpan<byte> packet)
+    {
+        if(packet.Length!=38 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=32) return null;
+        var body=packet.Slice(2,32);
+        if(BinaryPrimitives.ReadUInt32BigEndian(packet[34..])!=Crc(body) ||
+           !body.StartsWith("\0TUNUINO\x01\x01\x01\0\x07"u8)) return null;
+        var uid=body[20..];
+        if(!uid.ContainsAnyExcept((byte)0) || !uid.ContainsAnyExcept((byte)255)) return null;
+        return new Identity($"{body[13]}.{body[14]}.{body[15]}",Convert.ToHexString(uid));
+    }
+
+    SerialPort? port;
+    void Close()
+    {
+        var old=port;
+        port=null;
+        try { old?.Dispose(); } catch(IOException) {}
+    }
+    State Poll()
+    {
+        var names=Ports();
+        if(names.Length!=1)
+        {
+            Close();
+            return new(names.Length==0?"offlineUsb":"manyUsb");
+        }
+        if(port?.PortName!=names[0])
+        {
+            Close();
+            port=new SerialPort(names[0],115200,Parity.None,8,StopBits.One){WriteTimeout=800};
+            port.Open();
+        }
+        port.DiscardInBuffer();
+        var request=Frame("TUNUINO?"u8);
+        port.Write(request,0,request.Length);
+        var packet=new byte[38];
+        var timer=Stopwatch.StartNew();
+        int received=0;
+        while(received<packet.Length)
+        {
+            int remaining=1500-(int)timer.ElapsedMilliseconds;
+            if(remaining<=0) throw new TimeoutException();
+            port.ReadTimeout=remaining;
+            received+=port.Read(packet,received,packet.Length-received);
+        }
+        if(Decode(packet) is not Identity board) { Close(); return new("invalidUsb"); }
+        return new("connectedUsb",board);
+    }
+
+    internal async Task Watch(Action<State> display,CancellationToken cancel)
+    {
+        try
+        {
+            while(!cancel.IsCancellationRequested)
+            {
+                State state;
+                try { state=Poll(); }
+                catch(Exception e) when(e is IOException or TimeoutException or UnauthorizedAccessException
+                    or InvalidOperationException or ArgumentException or System.Security.SecurityException)
+                {
+                    Close();
+                    state=new(e is TimeoutException?"timeoutUsb":e is UnauthorizedAccessException?"busyUsb":"errorUsb");
+                }
+                if(cancel.IsCancellationRequested) break;
+                display(state);
+                await Task.Delay(state.Status=="offlineUsb"?900:2500,cancel);
+            }
+        }
+        catch(OperationCanceledException) when(cancel.IsCancellationRequested) {}
+        finally { Close(); }
+    }
+}

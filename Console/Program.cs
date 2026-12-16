@@ -24,6 +24,15 @@ internal static class Program
         using var window = new StartWindow(start, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
         splash.FormClosed += async (_, _) => await Updates.Check(window);
         splash.LoadWindow(window);
+        using var stop=new CancellationTokenSource();
+        var token=stop.Token;
+        window.Shown += (_,_) => {
+            var ui=SynchronizationContext.Current!;
+            _=Task.Run(()=>new ProteusUsb().Watch(state=>ui.Post(_=>{
+                if(!window.IsDisposed && !token.IsCancellationRequested) window.DisplayUsb(state);
+            },null),token));
+        };
+        window.FormClosed += (_,_)=>stop.Cancel();
         Application.Run(window);
     }
 }

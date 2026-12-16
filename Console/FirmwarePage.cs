@@ -98,6 +98,7 @@ internal sealed partial class StartWindow
             bool absent=key=="wirelessModule" && (string?)profile.Attribute("wifi")=="false"
                 && (string?)profile.Attribute("bluetooth")=="false";
             var value=Caption(absent?L("absent"):"—",250,top,255,19);
+            value.Name=key+"Value";
             value.Font=new Font(Font,FontStyle.Bold);
             info.Controls.Add(value);
             top+=19;
