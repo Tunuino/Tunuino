@@ -6,7 +6,7 @@ using System.Diagnostics;
 
 namespace Tunuino;
 
-internal sealed class ProteusUsb
+internal sealed partial class ProteusUsb
 {
     internal record Identity(string Firmware,string Serial);
     internal record State(string Status, Identity? Board = null);
@@ -17,13 +17,13 @@ internal sealed class ProteusUsb
         id.Equals("VID_CAFE&PID_4001",StringComparison.OrdinalIgnoreCase) ||
         id.StartsWith("VID_CAFE&PID_4001&MI_",StringComparison.OrdinalIgnoreCase);
 
-    internal static string[] Ports()
+    internal static string[] Ports(bool loader=false)
     {
         using var usb=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB");
         if(usb==null) return [];
         var active=SerialPort.GetPortNames();
         var result=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach(var id in usb.GetSubKeyNames().Where(Matches))
+        foreach(var id in usb.GetSubKeyNames().Where(id=>loader ? id is "VID_CAFE&PID_4002" or "VID_CAFE&PID_4002&MI_00" : Matches(id)))
         {
             using var device=usb.OpenSubKey(id);
             if(device==null) continue;
@@ -38,7 +38,7 @@ internal sealed class ProteusUsb
         return result.ToArray();
     }
 
-    static uint Crc(ReadOnlySpan<byte> data)
+    internal static uint Crc(ReadOnlySpan<byte> data)
     {
         uint crc=0xffffffff;
         foreach(byte b in data)
@@ -76,12 +76,15 @@ internal sealed class ProteusUsb
         port=null;
         try { old?.Dispose(); } catch(IOException) {}
     }
+    readonly object gate=new();
     State Poll()
     {
         var names=Ports();
         if(names.Length!=1)
         {
             Close();
+            if(names.Length==0 && Ports(true) is [var loader])
+                return new("fwBoot",new Identity("BOOT",LoaderUid(loader)));
             return new(names.Length==0?"offlineUsb":"manyUsb");
         }
         if(port?.PortName!=names[0])
@@ -113,6 +116,7 @@ internal sealed class ProteusUsb
         {
             while(!cancel.IsCancellationRequested)
             {
+                lock(gate) {
                 State state;
                 try { state=Poll(); }
                 catch(Exception e) when(e is IOException or TimeoutException or UnauthorizedAccessException
@@ -123,10 +127,11 @@ internal sealed class ProteusUsb
                 }
                 if(cancel.IsCancellationRequested) break;
                 display(state);
-                await Task.Delay(state.Status=="offlineUsb"?900:2500,cancel);
+                }
+                await Task.Delay(port==null?900:2500,cancel);
             }
         }
         catch(OperationCanceledException) when(cancel.IsCancellationRequested) {}
-        finally { Close(); }
+        finally { lock(gate) Close(); }
     }
 }

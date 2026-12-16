@@ -2,6 +2,59 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
+    internal ProteusUsb Usb { get; }=new();
+    internal bool Flashing { get; private set; }
+    ProteusUsb.Identity? target;
+    async Task ManualUpdate(Button button)
+    {
+        if(Flashing || Updates.Busy || target is not {} board) return;
+        using var picker=new OpenFileDialog { Title=L("ecuManual"),Filter="Tunuino Proteus (*.firmware)|*.firmware" };
+        if(picker.ShowDialog(this)!=DialogResult.OK) return;
+        ProteusUsb.Image image;
+        try
+        {
+            using var input=File.OpenRead(picker.FileName);
+            if(input.Length>98304) throw new InvalidDataException();
+            byte[] data=new byte[(int)input.Length];
+            input.ReadExactly(data);
+            image=ProteusUsb.Validate(data);
+        }
+        catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this,L("fwInvalid"),L("ecuManual"),MessageBoxButtons.OK,MessageBoxIcon.Error);
+            return;
+        }
+        string question=$"Proteus F427 v0.7   {board.Serial}\n{picker.SafeFileName}\n{board.Firmware} → {image.Version}\n\n"+L("fwConfirm");
+        if(MessageBox.Show(this,question,L("ecuManual"),MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+        if(target!=board || Updates.Busy) { MessageBox.Show(this,L("fwFail")); return; }
+        Flashing=true;
+        button.Enabled=false;
+        button.Text=L("fwBoot");
+        var progress=new Progress<string>(key=>{ if(Flashing) button.Text=L(key); });
+        try
+        {
+            await Task.Run(()=>Usb.Install(board,image,((IProgress<string>)progress).Report));
+            DisplayUsb(new("connectedUsb",new(image.Version,board.Serial)));
+            MessageBox.Show(this,L("fwOk")+" "+image.Version,L("ecuManual"));
+        }
+        catch(Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            DisplayUsb(new("offlineUsb"));
+            MessageBox.Show(this,L("fwFail"),L("ecuManual"),MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            Flashing=false;
+            button.Text=L("ecuManual")+"...";
+            button.Enabled=CanInstall(target);
+        }
+    }
+
+    internal static bool CanInstall(ProteusUsb.Identity? board) =>
+        board?.Firmware=="BOOT" || (Version.TryParse(board?.Firmware,out var v) && v.Major==0 && v.Minor==1 && v.Build>=1);
+
     private Panel FirmwarePage()
     {
         var page = new Panel { Dock = DockStyle.Fill, Name = "manualPage" };
@@ -35,7 +88,7 @@ internal sealed partial class StartWindow
             stack.Controls.Add(box);
             return box;
         }
-        // Keep ECU operations unavailable until the Tunuino firmware protocol exists.
+        // Bootloader and secondary processor operations are separate from application updates.
         void Inactive(Panel parent,string key,int y,int width)
         {
             var button=new Button { Name=key+"Action", Text=L(key)+(key=="ecuManual"?"...":""),
@@ -51,7 +104,12 @@ internal sealed partial class StartWindow
         var manual=Section("ecuManual",96);
         manual.Controls.Add(Caption(L("fwDesc"),21,22,510,16));
         manual.Controls.Add(Caption(L("fwWarning"),21,38,510,16));
-        Inactive(manual,"ecuManual",57,270);
+        var install=new Button { Name="ecuManualAction",Text=L("ecuManual")+"...",Enabled=false,
+            FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(48,48,53),Bounds=new Rectangle(20,57,310,26) };
+        install.FlatAppearance.BorderColor=Color.DimGray;
+        manual.Controls.Add(install);
+        install.Click+=async (_,_)=>await ManualUpdate(install);
+        FormClosing+=(_,e)=>{ if(Flashing) e.Cancel=true; };
         var advanced=Section("advancedDev",387);
         advanced.Controls.Add(Caption(L("showDev"),12,22,219,23));
         var help=Caption("?",232,22,15,23);

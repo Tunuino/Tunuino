@@ -172,6 +172,8 @@ internal sealed partial class StartWindow : Form
         Controls.Add(header);
         DisplayUsb = state => {
             var board=state.Board;
+            target=board;
+            firmwarePage.Controls.Find("ecuManualAction",true).Single().Enabled=!Flashing && CanInstall(board);
             offline.Text=L(state.Status);
             offline.BackColor=board==null ? Color.FromArgb(177,177,179) : Color.DarkGreen;
             offline.ForeColor=board==null ? Color.FromArgb(56,56,59) : Color.White;

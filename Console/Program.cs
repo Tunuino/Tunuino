@@ -28,7 +28,7 @@ internal static class Program
         var token=stop.Token;
         window.Shown += (_,_) => {
             var ui=SynchronizationContext.Current!;
-            _=Task.Run(()=>new ProteusUsb().Watch(state=>ui.Post(_=>{
+            _=Task.Run(()=>window.Usb.Watch(state=>ui.Post(_=>{
                 if(!window.IsDisposed && !token.IsCancellationRequested) window.DisplayUsb(state);
             },null),token));
         };

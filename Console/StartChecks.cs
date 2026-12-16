@@ -23,6 +23,7 @@ internal static class StartChecks
             if(ProteusUsb.Decode(ProteusUsb.Frame(body))!=null) throw new InvalidOperationException("Wrong ECU");
             body[i]^=1;
         }
+        CheckTransfer();
         _=ProteusUsb.Ports();
         foreach (var code in new[] { "en", "pt", "de", "fr" })
         {
@@ -92,6 +93,13 @@ internal static class StartChecks
                 new[]{"ecuManualAction","bootUpdateAction","slaveUpdateAction","slaveBootAction","showMemoryAction"}
                 .Any(key=>Find(key).Enabled) || Enumerable.Range(1,8).Any(i=>Find("test"+i).Enabled))
                 throw new InvalidOperationException("Firmware operations must be offline");
+            foreach(var version in new[]{"0.1.2","BOOT","0.1.0","0.2.3"})
+            {
+                form.DisplayUsb(new("connectedUsb",new(version,board.Serial)));
+                if(Find("ecuManualAction").Enabled!=(version is "0.1.2" or "BOOT") || Find("bootUpdateAction").Enabled)
+                    throw new InvalidOperationException("Firmware eligibility");
+            }
+            form.DisplayUsb(new("offlineUsb"));
             if(code=="en") {
                 form.ClientSize = new Size(960,900);
                 Application.DoEvents();
@@ -111,6 +119,41 @@ internal static class StartChecks
             using var reopened = new StartWindow(start, code);
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");
+        }
+    }
+
+    private static void CheckTransfer()
+    {
+        var b=new byte[944];
+        void Put(int offset,uint value)=>System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(offset),value);
+        "TNF42707"u8.CopyTo(b);
+        Put(8,1); Put(12,0x08008200); Put(16,432); Put(24,0x102);
+        b.AsSpan(32,480).Fill(255);
+        Put(512,0x2002fff0);
+        foreach(int i in new[]{1,15,83}) Put(512+i*4,0x080083ad);
+        Put(20,ProteusUsb.Crc(b.AsSpan(512)));
+        Put(28,ProteusUsb.Crc(b.AsSpan(0,28)));
+        var img=ProteusUsb.Validate(b);
+        if(img.Version!="0.1.2" || Convert.ToHexString(ProteusUsb.Frame("TUNUINO:BOOT"u8))!="000C54554E55494E4F3A424F4F5493B2B640")
+            throw new InvalidOperationException();
+        foreach(int i in new[]{0,8,12,16,20,24,28,511,512,943})
+        {
+            var bad=b.ToArray(); bad[i]^=1;
+            try { ProteusUsb.Validate(bad); throw new InvalidOperationException("Invalid package"); }
+            catch(InvalidDataException) {}
+        }
+        for(int fail=0;fail<=3;fail++)
+        {
+            string[] replies=["TUNUINO F427 0.7 BOOT 1","SEND","READY"];
+            var writes=new List<byte[]>();
+            int n=0;
+            try {
+                ProteusUsb.SendImage(img,writes.Add,()=>n==fail?"INVALID":replies[n++],_=>{});
+                if(fail!=3 || writes.Count!=4 || !writes[0].AsSpan().SequenceEqual("TNINFO000001"u8) ||
+                    !writes[1].AsSpan(0,8).SequenceEqual("TNUPDATE"u8) || BitConverter.ToInt32(writes[1],8)!=b.Length ||
+                    !writes[2].SequenceEqual(b) || !writes[3].AsSpan(0,8).SequenceEqual("TNCOMMIT"u8) ||
+                    !writes[3].AsSpan(8).SequenceEqual(b.AsSpan(20,4))) throw new InvalidOperationException();
+            } catch(IOException) when(fail<3 && writes.Count==fail+1) {}
         }
     }
 

@@ -10,9 +10,10 @@ internal static class Updates
     internal record Release(string Version, string Sha256, int Parts = 0);
 
     private static bool busy;
+    internal static bool Busy=>busy;
     internal static async Task Check(StartWindow owner)
     {
-        if (busy || owner.IsDisposed) return;
+        if (owner.Flashing || busy || owner.IsDisposed) return;
         busy = true;
         owner.Report("checking","");
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
