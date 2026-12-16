@@ -13,11 +13,17 @@ internal static class Program
         var start = XElement.Load(stream);
         if (args is ["--verify", var directory])
         {
+            LaunchPanel.Export();
             StartChecks.Run(start, directory);
             return;
         }
 
+        using var splash = new LaunchPanel();
+        splash.Show();
+        splash.Refresh();
         using var window = new StartWindow(start, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        window.Shown += async (_, _) => await Updates.Check(window);
+        splash.LoadWindow(window);
         Application.Run(window);
     }
 }

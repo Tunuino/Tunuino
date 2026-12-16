@@ -14,19 +14,37 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Fetch pinned Tunuino artwork
+        run: |
+          New-Item -ItemType Directory Console/Assets -Force
+          foreach ($file in 'engine-panel.png','tunuino.png','tunuino.ico') {
+            Invoke-WebRequest "https://raw.githubusercontent.com/Tunuino/Tunuino_Q6/67ec27a1543baf8367dc27ea9b931e1157dc7a90/qt_console/assets/$file" -OutFile "Console/Assets/$file"
+          }
       - name: Publish standalone Windows x64
-        run: dotnet publish Console/Tunuino.Console.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+        run: dotnet publish Console/Tunuino.Console.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=0.1.$env:GITHUB_RUN_NUMBER -o dist
       - name: Check offline startup and Proteus F4 selection
         run: |
           $process = Start-Process ./dist/Tunuino.Console.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
           if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 8) { throw 'Start verification failed' }
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
+      - name: Build and verify Windows installer
+        run: |
+          $v = "0.1.$env:GITHUB_RUN_NUMBER"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppSource=$pwd\dist" "/DAppVersion=$v" installer/TunuinoConsole.iss
+          if ($LASTEXITCODE) {throw 'ISCC failed'}
+          $exe = "installer/output/Tunuino-Console-Setup-$v.exe"
+          $p = Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$env:RUNNER_TEMP\test" -Wait -PassThru
+          if ($p.ExitCode -or (Get-FileHash "$env:RUNNER_TEMP\test\Tunuino.Console.exe").Hash -ne (Get-FileHash dist/Tunuino.Console.exe).Hash) {throw 'Installation failed'}
+          @{Version=$v;Sha256=(Get-FileHash $exe).Hash} | ConvertTo-Json | Set-Content installer/output/latest.json
+          Get-Content installer/output/latest.json
       - uses: actions/upload-artifact@v4
         with:
-          name: Tunuino-Console-win-x64
-          path: dist/Tunuino.Console.exe
-          if-no-files-found: error
+          name: Tunuino-Setup
+          path: installer/output/
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
           name: Start-preview
-          path: screens/*.png
+          path: |
+            screens/*.png
+            installer/assets/*.png

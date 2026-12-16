@@ -8,10 +8,12 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>Tunuino.Console</AssemblyName>
     <RootNamespace>Tunuino</RootNamespace>
+    <ApplicationIcon>Assets/tunuino.ico</ApplicationIcon>
     <Product>Tunuino Console</Product>
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Start.xml" LogicalName="Tunuino.Start.xml" />
+    <EmbeddedResource Include="Assets/*.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
