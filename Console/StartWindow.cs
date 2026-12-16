@@ -67,6 +67,9 @@ internal sealed partial class StartWindow : Form
         var engine = config.Nodes.Add(L("engine"));
         var editor = EnginePage();
         editor.Visible = false;
+        var logging = config.Nodes.Add(L("logging"));
+        var logger = LoggingPage();
+        logger.Visible = false;
         var update = config.Nodes.Add(L("update"));
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
@@ -145,10 +148,12 @@ internal sealed partial class StartWindow : Form
         tree.AfterSelect += (_,_) => {
             page.Visible = tree.SelectedNode == home;
             editor.Visible = tree.SelectedNode == engine;
+            logger.Visible = tree.SelectedNode == logging;
             updates.Visible = tree.SelectedNode == update;
             tree.Invalidate();
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node == config && tree.SelectedNode?.Parent == config) tree.SelectedNode = home; };
+        Controls.Add(logger);
         Controls.Add(editor);
         Controls.Add(updates);
         Controls.Add(page);

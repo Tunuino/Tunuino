@@ -40,6 +40,20 @@ internal static class StartChecks
                 StartWindow.CubicCm(1)!=16 || StartWindow.ValidAngles([0,20,20],720) ||
                 !StartWindow.ValidAngles([0,120,240],360)) throw new InvalidOperationException("Engine edit");
             tree.SelectedNode = tree.Nodes[1].Nodes[1];
+            if(!Find("select").Visible || Find("download").Enabled || Find("conditions").Visible ||
+                Find("channels").Text!="6") throw new InvalidOperationException("Logging defaults");
+            ((ComboBox)Find("enableLog")).SelectedIndex=1;
+            if(code=="en") {
+                form.ClientSize=new Size(1000,760);
+                Application.DoEvents();
+                Capture(form,Path.Combine(directory,"logging.png"));
+            }
+            ((ComboBox)Find("startLog")).SelectedIndex=4;
+            if(!Find("aboveRPM").Visible || !Find("aboveMap").Visible || !Find("delay").Visible)
+                throw new InvalidOperationException("Logging conditions");
+            ((ComboBox)Find("startLog")).SelectedIndex=0;
+            if(Find("conditions").Visible) throw new InvalidOperationException("Conditions still visible");
+            tree.SelectedNode = tree.Nodes[1].Nodes[2];
             if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
                 throw new InvalidOperationException("Update navigation failed");
             if(code == "en") Capture(form, Path.Combine(directory,"update.png"));

@@ -34,7 +34,7 @@ jobs:
       - name: Check offline startup and Proteus F4 selection
         run: |
           $process = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
-          if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 10) { throw 'Start verification failed' }
+          if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 11) { throw 'Start verification failed' }
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
       - name: Build and verify Windows installer
         run: |
