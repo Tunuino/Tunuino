@@ -70,7 +70,11 @@ internal static class StartChecks
                 new[]{"ecuManualAction","bootUpdateAction","slaveUpdateAction","slaveBootAction","showMemoryAction"}
                 .Any(key=>Find(key).Enabled) || Enumerable.Range(1,8).Any(i=>Find("test"+i).Enabled))
                 throw new InvalidOperationException("Firmware operations must be offline");
-            if(code=="en") { Application.DoEvents(); Capture(form,Path.Combine(directory,"manual.png")); }
+            if(code=="en") {
+                form.ClientSize = new Size(960,900);
+                Application.DoEvents();
+                Capture(form,Path.Combine(directory,"manual.png"));
+            }
             dev.SelectedIndex=0;
             if(Find("test1").Visible || !Find("fwInfo").Visible) throw new InvalidOperationException("Development settings");
             dev.SelectedIndex=1;
