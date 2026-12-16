@@ -25,6 +25,15 @@ internal static class StartChecks
             if (form.SelectedProfile != "proteus-f4" || !form.Features.Enabled || form.Features.SelectedIndex != 0)
                 throw new InvalidOperationException("Profile selection failed");
             Capture(form, Path.Combine(directory, code + "-proteus.png"));
+            var tree = form.Controls.Find("navigation",true).OfType<TreeView>().Single();
+            tree.Nodes[1].Expand();
+            tree.SelectedNode = tree.Nodes[1].Nodes[0];
+            Application.DoEvents();
+            if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
+                throw new InvalidOperationException("Update navigation failed");
+            if(code == "en") Capture(form, Path.Combine(directory,"update.png"));
+            tree.SelectedNode = tree.Nodes[0];
+            if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
             using var reopened = new StartWindow(start, code);
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)

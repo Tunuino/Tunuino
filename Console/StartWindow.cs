@@ -52,18 +52,20 @@ internal sealed class StartWindow : Form
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, BackColor = PanelColor,
             ForeColor = ForeColor, HideSelection = false, ItemHeight = 21, Indent = 15,
             LineColor = Color.Silver, DrawMode = TreeViewDrawMode.OwnerDrawText,
-            AccessibleName = L("tuning"), TabIndex = 1
+            Name = "navigation", AccessibleName = L("tuning"), TabIndex = 1
         };
         tree.DrawNode += (_, e) =>
         {
             if (e.Node == null) return;
-            using var brush = new SolidBrush(Accent);
+            using var brush = new SolidBrush(e.Node == tree.SelectedNode ? Accent : tree.BackColor);
             e.Graphics.FillRectangle(brush, e.Bounds);
             TextRenderer.DrawText(e.Graphics, e.Node.Text, tree.Font, e.Bounds, Color.White,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         };
-        tree.SelectedNode = tree.Nodes.Add(L("title"));
-        tree.NodeMouseClick += (_, _) => Ecu.Focus();
+        var home = tree.Nodes.Add(L("title"));
+        var config = tree.Nodes.Add(L("config"));
+        var update = config.Nodes.Add(L("update"));
+        tree.SelectedNode = home;
         outline.Controls.Add(tree);
         navigation.Controls.Add(outline);
         navigation.Controls.Add(heading);
@@ -104,12 +106,53 @@ internal sealed class StartWindow : Form
             Features.Enabled = SelectedProfile != null;
             Features.SelectedIndex = Features.Enabled ? 0 : -1;
         };
+        var updates = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
+        var title = Caption(L("update"),12,8,380,24);
+        title.Font = new Font(Font.FontFamily,11,FontStyle.Bold);
+        updates.Controls.Add(title);
+        var group = new Panel { BackColor = PanelColor, Bounds = new Rectangle(12,44,updates.ClientSize.Width-24,126),
+            Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right };
+        group.Paint += (_,e) => {
+            using var pen = new Pen(Accent,1.5f);
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.DrawRoundedRectangle(pen,new Rectangle(1,1,group.Width-3,group.Height-3),new Size(6,6));
+        };
+        group.Resize += (_,_) => group.Invalidate();
+        group.Controls.Add(Caption(L("installed"),14,12,175,24));
+        group.Controls.Add(Caption(VersionText,194,12,150,24));
+        var check = new Button { Name = "check", Text = L("check"), Bounds = new Rectangle(14,45,208,29),
+            FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(54,54,58) };
+        check.FlatAppearance.BorderColor = Color.DimGray;
+        var status = Caption("",14,80,group.Width-28,38);
+        status.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right;
+        group.Controls.Add(check);
+        group.Controls.Add(status);
+        updates.Controls.Add(group);
+        check.Click += async (_,_) => await Updates.Check(this);
+        Report = (key, value) => {
+            if (IsDisposed) return;
+            check.Enabled = key != "checking" && key != "downloading";
+            status.Text = L(key) + value;
+        };
+        tree.BeforeSelect += (_,e) => {
+            if(e.Node != config) return;
+            e.Cancel = true;
+            config.Toggle();
+        };
+        tree.AfterSelect += (_,_) => {
+            page.Visible = tree.SelectedNode == home;
+            updates.Visible = tree.SelectedNode == update;
+            tree.Invalidate();
+        };
+        tree.BeforeCollapse += (_,e) => { if(e.Node == config && tree.SelectedNode == update) tree.SelectedNode = home; };
+        Controls.Add(updates);
         Controls.Add(page);
         Controls.Add(navigation);
         Controls.Add(header);
         Shown += (_, _) => Ecu.Focus();
     }
 
+    internal Action<string,string> Report { get; }
     private static string VersionText => typeof(StartWindow).Assembly.GetName().Version!.ToString(3);
     private string L(string key) => language.Attribute(key)!.Value;
     private static ComboBox Selector() => new()

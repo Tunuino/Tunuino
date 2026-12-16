@@ -34,7 +34,7 @@ jobs:
       - name: Check offline startup and Proteus F4 selection
         run: |
           $process = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
-          if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 8) { throw 'Start verification failed' }
+          if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 9) { throw 'Start verification failed' }
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
       - name: Build and verify Windows installer
         run: |
@@ -44,6 +44,7 @@ jobs:
           $exe = "installer/output/Tunuino-Setup-$v.exe"
           $p = Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$env:RUNNER_TEMP\test" -Wait -PassThru
           if ($p.ExitCode -or (Get-FileHash "$env:RUNNER_TEMP\test\Tunuino.exe").Hash -ne (Get-FileHash dist/Tunuino.exe).Hash) {throw 'Installation failed'}
+          if ((Get-FileHash "$env:RUNNER_TEMP\test\LICENSE").Hash -ne (Get-FileHash LICENSE).Hash) {throw 'License missing'}
           @{Version=$v;Sha256=(Get-FileHash $exe).Hash} | ConvertTo-Json | Set-Content installer/output/latest.json
           Get-Content installer/output/latest.json
       - uses: actions/upload-artifact@v4

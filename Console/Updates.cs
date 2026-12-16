@@ -9,15 +9,26 @@ internal static class Updates
     const string Channel = "https://raw.githubusercontent.com/Tunuino/Tunuino_Q6/master/distribution/tunuino/";
     internal record Release(string Version, string Sha256, int Parts = 0);
 
-    internal static async Task Check(Form owner)
+    private static bool busy;
+    internal static async Task Check(StartWindow owner)
     {
+        if (busy || owner.IsDisposed) return;
+        busy = true;
+        owner.Report("checking","");
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-        bool accepted = false;
+
         try
         {
             var release = await http.GetFromJsonAsync<Release>(Channel+"latest.json");
-            if (owner.IsDisposed || release == null || !Version.TryParse(release.Version,out var version)
-                || version <= Version.Parse(LaunchPanel.Build)) return;
+            if (owner.IsDisposed) return;
+            if (release == null || !Version.TryParse(release.Version,out var version))
+                throw new InvalidDataException();
+            if (version <= Version.Parse(LaunchPanel.Build))
+            {
+                owner.Report("current","");
+                return;
+            }
+            owner.Report("available","  "+version);
             var question = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch {
                 "pt" => "Transferir e instalar a versão ",
                 "de" => "Herunterladen und installieren – Version ",
@@ -25,7 +36,7 @@ internal static class Updates
             };
             if (MessageBox.Show(owner, question + version + "?", "Tunuino", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) != DialogResult.Yes) return;
-            accepted = true;
+            owner.Report("downloading","");
             var name = $"Tunuino-Setup-{version}.exe";
             if (release.Parts is < 0 or > 100) throw new InvalidDataException("Invalid package");
             using var buffer = new MemoryStream();
@@ -46,13 +57,11 @@ internal static class Updates
             Process.Start(new ProcessStartInfo(file,"/NORESTART") { UseShellExecute=true });
             owner.Close();
         }
-        catch (Exception ex) when (!accepted && ex is (HttpRequestException or TaskCanceledException or System.Text.Json.JsonException))
-        {
-            Debug.WriteLine(ex.Message);
-        }
         catch (Exception ex)
         {
-            if (!owner.IsDisposed) MessageBox.Show(owner,ex.Message,"Tunuino");
+            Debug.WriteLine(ex);
+            owner.Report("failed","");
         }
+        finally { busy = false; }
     }
 }
