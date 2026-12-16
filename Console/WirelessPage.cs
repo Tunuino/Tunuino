@@ -13,7 +13,7 @@ internal sealed partial class StartWindow
         title.Margin = new Padding(0,0,0,2);
         var stack = new TableLayoutPanel {
             Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1,
-            Padding = new Padding(12, 4, 12, 12), MinimumSize = new Size(480, 0)
+            Padding = new Padding(12, 4, 12, 12), MinimumSize = new Size(734, 0)
         };
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         page.Controls.Add(stack);
@@ -25,8 +25,8 @@ internal sealed partial class StartWindow
         Panel Section(string text, int rows)
         {
             var box = new Panel {
-                Dock = DockStyle.Top, Height = 32 + 27 * rows, BackColor = PanelColor,
-                Margin = new Padding(0,0,0,5)
+                Dock = DockStyle.Top, Height = 30 + 25 * rows, BackColor = PanelColor,
+                Margin = new Padding(0,0,0,2)
             };
             var label = Caption(text,10,0,220,20);
             label.AutoSize = true;
@@ -41,52 +41,75 @@ internal sealed partial class StartWindow
             stack.Controls.Add(box);
             return box;
         }
-        ComboBox Toggle(bool digital = false)
+        ComboBox Toggle(bool digital = false, bool tune = false)
         {
             var field = Selector();
-            field.Items.AddRange([L("disabled"),L("enabled")]);
+            field.Width = digital ? 146 : 130;
+            field.Items.AddRange([L(tune ? "disabled" : "radioOff"),L(tune ? "enabled" : "radioOn")]);
             if(digital) field.Items.Add(L("byInput"));
             field.SelectedIndex = 0;
             return field;
         }
-        void Row(Panel box, int row, string name, string label, Control field, bool available)
+        void Row(Panel box, int row, string name, string label, Control field, bool available, string? hint = null)
         {
-            int y = 24 + row * 27;
-            var caption = Caption(label,12,y,169,23);
-            var help = Caption("?",183,y,17,23);
+            int y = 24 + row * 25;
+            var caption = Caption(label,11,y,129,21);
+            var help = Caption("?",142,y,16,21);
             help.ForeColor = Color.DeepSkyBlue;
             help.Cursor = Cursors.Help;
-            string detail = available ? label : reason;
+            string detail = available ? hint ?? label : reason;
             tips.SetToolTip(help,detail);
             help.Click += (_,_) => tips.Show(detail,help,0,help.Height,4000);
             field.Name = name;
             field.AccessibleName = label;
             field.AccessibleDescription = detail;
-            field.Location = new Point(203,y);
+            field.Location = new Point(159,y);
             field.Enabled = available;
             box.Controls.AddRange([caption,help,field]);
+            if (hint != null)
+                box.Controls.Add(Caption("("+hint+")",field.Right+6,y,name=="wifiPassword" ? 188 : 380,21));
         }
         TextBox Entry(bool secret = false) => new() {
-            Width = 210, UseSystemPasswordChar = secret, BorderStyle = BorderStyle.FixedSingle,
+            Width = 100, UseSystemPasswordChar = secret, BorderStyle = BorderStyle.FixedSingle,
             BackColor = Color.WhiteSmoke
         };
         var network = Section(L("wifiGroup"),3);
-        Row(network,0,"wifi","Wi-Fi",Toggle(true),wifi);
-        Row(network,1,"ssid",L("wifiName"),Entry(),wifi);
-        Row(network,2,"wifiPassword",L("wifiPass"),Entry(true),wifi);
+        Row(network,0,"wifi","WiFi",Toggle(true),wifi);
+        Row(network,1,"ssid",L("wifiName"),Entry(),wifi,L("ssidHint"));
+        Row(network,2,"wifiPassword",L("wifiPass"),Entry(true),wifi,L("passHint"));
+        var generate = new Button { Name="generate",Text=L("generate"),Enabled=wifi,
+            Bounds=new Rectangle(456,73,145,23),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(52,52,55) };
+        generate.FlatAppearance.BorderColor=Color.DimGray;
+        generate.Click+=(_,_)=>{
+            if(wifi) network.Controls["wifiPassword"]!.Text =
+                System.Security.Cryptography.RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789",16);
+        };
+        network.Controls.Add(generate);
         var bt = Section(L("btGroup"),3);
-        Row(bt,0,"bluetooth","Bluetooth",Toggle(),bluetooth);
-        Row(bt,1,"pin",L("pin"),Entry(true),bluetooth);
-        Row(bt,2,"tuneSwitch",L("tuneSwitch"),Toggle(),bluetooth);
-        for(int i=1;i<=8;i++)
+        Row(bt,0,"bluetooth","Bluetooth",Toggle(),bluetooth,L("restartBt"));
+        Row(bt,1,"pin",L("pin"),Entry(true),bluetooth,L("restartPin"));
+        Row(bt,2,"tuneSwitch",L("tuneSwitch"),Toggle(tune:true),bluetooth,L("tuneHint"));
+        var switches = Section(L("btGroupSwitches"),12);
+        for(int i=1;i<=12;i++)
         {
-            var box = Section(L("btSwitch")+" "+i,2);
+            int y=24+(i-1)*25;
+            var name=Entry();
+            name.Text=i<=4 ? "BTSwitch"+i : "Switch "+i;
+            Row(switches,i-1,"btName"+i,L("btSwitch")+" "+i,name,bluetooth);
             var input = Selector();
-            input.Items.Add(L("disabled"));
-            input.SelectedIndex = 0;
-            input.Width = 245;
-            Row(box,0,"btName"+i,L("switchName"),Entry(),bluetooth);
-            Row(box,1,"btFunction"+i,L("switchFunction"),input,bluetooth);
+            input.Name="btFunction"+i;
+            input.AccessibleName=L("switchFunction")+" "+i;
+            input.Items.Add(L("noDirect"));
+            input.SelectedIndex=0;
+            input.Bounds=new Rectangle(302,y,405,21);
+            input.Enabled=bluetooth;
+            var help=Caption("?",286,y,16,21);
+            help.ForeColor=Color.DeepSkyBlue;
+            help.Cursor=Cursors.Help;
+            string detail=bluetooth ? L("switchFunction") : reason;
+            tips.SetToolTip(help,detail);
+            help.Click+=(_,_)=>tips.Show(detail,help,0,help.Height,4000);
+            switches.Controls.AddRange([help,input]);
         }
         return page;
     }

@@ -58,12 +58,12 @@ internal static class StartChecks
             static IEnumerable<Control> Fields(Control parent) =>
                 parent.Controls.Cast<Control>().SelectMany(c => c is ComboBox or TextBox ? new[]{c} : Fields(c));
             var radios = Fields(wireless).ToArray();
-            if(!wireless.Visible || radios.Length != 22 || radios.Any(c => c.Enabled)
+            if(!wireless.Visible || radios.Length != 30 || Find("generate").Enabled || !Find("btFunction12").Visible || radios.Any(c => c.Enabled)
                 || radios.OfType<ComboBox>().Any(c=>c.SelectedIndex!=0)
-                || radios.OfType<TextBox>().Any(c=>c.TextLength!=0)
+                || new[]{"ssid","wifiPassword","pin"}.Any(key=>Find(key).Text.Length!=0)
                 || !((TextBox)Find("pin")).UseSystemPasswordChar || !((TextBox)Find("wifiPassword")).UseSystemPasswordChar)
                 throw new InvalidOperationException("Wireless controls must stay disabled on Proteus F4");
-            if(code=="en") { Application.DoEvents(); Capture(form,Path.Combine(directory,"wireless.png")); }
+            if(code=="en") { form.ClientSize=new Size(1096,760); Application.DoEvents(); Capture(form,Path.Combine(directory,"wireless.png")); }
             tree.SelectedNode = tree.Nodes[1].Nodes[3];
             if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
                 throw new InvalidOperationException("Update navigation failed");
