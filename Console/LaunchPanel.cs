@@ -62,6 +62,7 @@ internal sealed class LaunchPanel : Form
         }
         double scale = Math.Min(234d/logo.Width,71d/logo.Height);
         int w=(int)(logo.Width*scale), h=(int)(logo.Height*scale);
+        logo.MakeTransparent(Color.Black);
         g.DrawImage(logo,(setup?175:506)-w/2,(setup?82:64)-h/2,w,h);
         if (setup)
         {
@@ -69,10 +70,10 @@ internal sealed class LaunchPanel : Form
             Label("VERSION  "+Build,new(310,89,415,30),16,Brushes.IndianRed);
             return;
         }
-        g.DrawImage(engine,new Rectangle(4,17,256,114),12,109,941,420,GraphicsUnit.Pixel);
+        g.DrawImage(engine,new Rectangle(5,14,248,111),12,109,941,420,GraphicsUnit.Pixel);
         Label(Build,new(16,129,100,26),17,Brushes.Red);
         using var fill = new LinearGradientBrush(new Rectangle(256,120,480,26),Color.FromArgb(255,86,86),Color.FromArgb(185,19,30),90f);
-        for(int i=0;i<24;i++) g.FillRectangle(i<bars ? fill : Brushes.DarkSlateGray,256+i*20,120,19,26);
+        for(int i=0;i<24;i++) g.FillRectangle(i<bars ? fill : Brushes.DimGray,256+i*20,120,19,26);
         Label("Tunuino is loading...",new(256,120,480,26),13,Brushes.White);
     }
 

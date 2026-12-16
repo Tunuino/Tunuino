@@ -22,7 +22,7 @@ internal static class Program
         splash.Show();
         splash.Refresh();
         using var window = new StartWindow(start, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
-        window.Shown += async (_, _) => await Updates.Check(window);
+        splash.FormClosed += async (_, _) => await Updates.Check(window);
         splash.LoadWindow(window);
         Application.Run(window);
     }
