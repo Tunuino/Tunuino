@@ -1,4 +1,4 @@
-; Tunuino Console Windows setup (Inno Setup 6)
+; Tunuino Windows setup (Inno Setup 6)
 ; Example: iscc /DAppSource="C:\\tunuino-stage" /DAppVersion="0.1.0" installer\\TunuinoConsole.iss
 #ifndef AppSource
   #error AppSource must point to the deployed Windows application directory
@@ -7,8 +7,8 @@
   #define AppVersion "0.1.0"
 #endif
 
-#define AppName "Tunuino Console"
-#define AppExe "Tunuino.Console.exe"
+#define AppName "Tunuino"
+#define AppExe "Tunuino.exe"
 
 [Setup]
 AppId={{CC404250-4B12-4680-8864-31BF9C14CB86}
@@ -16,10 +16,10 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=Tunuino
-DefaultDirName={localappdata}\Programs\Tunuino Console Proteus
-DefaultGroupName=Tunuino Proteus
+DefaultDirName={localappdata}\Programs\Tunuino
+DefaultGroupName=Tunuino
 OutputDir=output
-OutputBaseFilename=Tunuino-Console-Setup-{#AppVersion}
+OutputBaseFilename=Tunuino-Setup-{#AppVersion}
 Compression=zip
 SolidCompression=yes
 WizardStyle=modern dark
@@ -39,8 +39,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel1=Welcome to Tunuino Console
-WelcomeLabel2=Setup will install Tunuino Console {#AppVersion} on your computer.%n%nPlease close Tunuino Console before continuing. Your device firmware will not be changed by this installation.
+WelcomeLabel1=Welcome to Tunuino
+WelcomeLabel2=Setup will install Tunuino {#AppVersion} on your computer.%n%nPlease close Tunuino before continuing. Your device firmware will not be changed by this installation.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -51,8 +51,8 @@ Source: "{#AppSource}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\Console\Assets\tunuino.ico"; DestDir: "{app}"; DestName: "Tunuino-Desktop.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName} Proteus"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\Tunuino-Desktop.ico"
-Name: "{autodesktop}\{#AppName} Proteus"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\Tunuino-Desktop.ico"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\Tunuino-Desktop.ico"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\Tunuino-Desktop.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

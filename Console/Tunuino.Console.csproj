@@ -6,10 +6,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <AssemblyName>Tunuino.Console</AssemblyName>
+    <AssemblyName>Tunuino</AssemblyName>
     <RootNamespace>Tunuino</RootNamespace>
     <ApplicationIcon>Assets/tunuino.ico</ApplicationIcon>
-    <Product>Tunuino Console</Product>
+    <Product>Tunuino</Product>
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>

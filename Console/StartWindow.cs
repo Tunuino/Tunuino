@@ -19,7 +19,7 @@ internal sealed class StartWindow : Form
         var languages = start.Elements("language");
         language = languages.SingleOrDefault(x => (string?)x.Attribute("id") == locale)
             ?? languages.Single(x => (string?)x.Attribute("id") == "en");
-        Text = "Tunuino Console " + VersionText + "  DISCONNECTED";
+        Text = "Tunuino " + VersionText + "  DISCONNECTED";
         BackColor = Canvas;
         ForeColor = Color.WhiteSmoke;
         AutoScaleDimensions = new SizeF(96, 96);

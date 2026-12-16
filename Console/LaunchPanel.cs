@@ -65,7 +65,7 @@ internal sealed class LaunchPanel : Form
         g.DrawImage(logo,(setup?175:506)-w/2,(setup?82:64)-h/2,w,h);
         if (setup)
         {
-            Label("Tunuino Console Setup",new(310,43,415,44),26,Brushes.White);
+            Label("Tunuino Setup",new(310,43,415,44),26,Brushes.White);
             Label("VERSION  "+Build,new(310,89,415,30),16,Brushes.IndianRed);
             return;
         }

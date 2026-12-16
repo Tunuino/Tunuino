@@ -6,7 +6,7 @@ namespace Tunuino;
 
 internal static class Updates
 {
-    const string Channel = "https://raw.githubusercontent.com/Tunuino/Tunuino_documents/main/console/";
+    const string Channel = "https://raw.githubusercontent.com/Tunuino/Tunuino_Q6/master/distribution/tunuino/";
     internal record Release(string Version, string Sha256);
 
     internal static async Task Check(Form owner)
@@ -22,9 +22,9 @@ internal static class Updates
                 "de" => "Herunterladen und installieren – Version ",
                 _ => "Download and install version "
             };
-            if (MessageBox.Show(owner, question + version + "?", "Tunuino Console", MessageBoxButtons.YesNo,
+            if (MessageBox.Show(owner, question + version + "?", "Tunuino", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) != DialogResult.Yes) return;
-            var name = $"Tunuino-Console-Setup-{version}.exe";
+            var name = $"Tunuino-Setup-{version}.exe";
             var bytes = await http.GetByteArrayAsync(Channel+name);
             if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(bytes),Convert.FromHexString(release.Sha256)))
                 throw new InvalidDataException("SHA-256");
@@ -41,7 +41,7 @@ internal static class Updates
         }
         catch (Exception ex)
         {
-            if (!owner.IsDisposed) MessageBox.Show(owner,ex.Message,"Tunuino Console");
+            if (!owner.IsDisposed) MessageBox.Show(owner,ex.Message,"Tunuino");
         }
     }
 }
