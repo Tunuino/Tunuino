@@ -10,14 +10,14 @@ internal sealed partial class StartWindow
         var page = new Panel { Name = "wirelessPage", Dock = DockStyle.Fill, AutoScroll = true };
         var title = Caption(L("wireless"), 12, 4, 420, 25);
         title.Font = new Font(Font.FontFamily, 11, FontStyle.Bold);
-        page.Controls.Add(title);
+        title.Margin = new Padding(0,0,0,2);
         var stack = new TableLayoutPanel {
             Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1,
-            Padding = new Padding(12, 31, 12, 12), MinimumSize = new Size(480, 0)
+            Padding = new Padding(12, 4, 12, 12), MinimumSize = new Size(480, 0)
         };
         stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         page.Controls.Add(stack);
-        title.BringToFront();
+        stack.Controls.Add(title);
         string reason = string.Format(L("unavailable"), (string?)profile.Attribute("name"));
         var tips = new ToolTip();
         page.Disposed += (_,_) => tips.Dispose();
