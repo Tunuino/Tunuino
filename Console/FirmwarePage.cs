@@ -8,7 +8,9 @@ internal sealed partial class StartWindow
     async Task ManualUpdate(Button button)
     {
         if(Flashing || Updates.Busy || target is not {} board) return;
-        using var picker=new OpenFileDialog { Title=L("ecuManual"),Filter="Tunuino Proteus (*.firmware)|*.firmware" };
+        string folder=Path.Combine(AppContext.BaseDirectory,"Firmware");
+        using var picker=new OpenFileDialog { InitialDirectory=Directory.Exists(folder)?folder:AppContext.BaseDirectory,
+            RestoreDirectory=true, Title=L("ecuManual"),Filter="Tunuino Proteus (*.firmware)|*.firmware" };
         if(picker.ShowDialog(this)!=DialogResult.OK) return;
         ProteusUsb.Image image;
         try
@@ -107,6 +109,13 @@ internal sealed partial class StartWindow
         var install=new Button { Name="ecuManualAction",Text=L("ecuManual")+"...",Enabled=false,
             FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(48,48,53),Bounds=new Rectangle(20,57,310,26) };
         install.FlatAppearance.BorderColor=Color.DimGray;
+        install.Paint+=(_,e)=>{
+            if(install.Enabled) return;
+            e.Graphics.Clear(install.BackColor);
+            e.Graphics.DrawRectangle(Pens.DimGray,0,0,install.Width-1,install.Height-1);
+            TextRenderer.DrawText(e.Graphics,install.Text,install.Font,install.ClientRectangle,Color.Silver,
+                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+        };
         manual.Controls.Add(install);
         install.Click+=async (_,_)=>await ManualUpdate(install);
         FormClosing+=(_,e)=>{ if(Flashing) e.Cancel=true; };
@@ -148,11 +157,12 @@ internal sealed partial class StartWindow
         show.SelectedIndex=1;
         var memory=Section("tableMemory",62);
         Inactive(memory,"showMemory",24,200);
-        var info=Section("fwInfo",164);
+        var info=Section("fwInfo",183);
         int top=22;
-        foreach(string key in new[]{"firmware","fwChecksum","hardwareId","bootVersion","keysSet","fwFeatures","wirelessModule"})
+        foreach(string key in new[]{"firmware","fwChecksum","hardware","serial","bootVersion","keysSet","fwFeatures","wirelessModule"})
         {
-            info.Controls.Add(Caption(L(key),12,top,229,19));
+            string label=key=="serial" ? L("hardwareId")+" / "+L("serial") : L(key);
+            info.Controls.Add(Caption(label,12,top,229,19));
             bool absent=key=="wirelessModule" && (string?)profile.Attribute("wifi")=="false"
                 && (string?)profile.Attribute("bluetooth")=="false";
             var value=Caption(absent?L("absent"):"—",250,top,255,19);

@@ -24,6 +24,7 @@ internal static class StartChecks
             body[i]^=1;
         }
         CheckTransfer();
+        if(ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.2.firmware")).Version!="0.1.2") throw new InvalidDataException();
         _=ProteusUsb.Ports();
         foreach (var code in new[] { "en", "pt", "de", "fr" })
         {
@@ -39,10 +40,12 @@ internal static class StartChecks
                 throw new InvalidOperationException("Unexpected startup state for " + code);
             Capture(form, Path.Combine(directory, code + "-start.png"));
             form.DisplayUsb(new("connectedUsb",board));
-            if(form.SelectedProfile!="proteus-f4" || form.Controls.Find("firmwareValue",true).Single().Text!="0.2.3")
+            if(form.Controls.Find("hardwareValue",true).Single().Text!="Proteus F427 v0.7" ||
+                form.Controls.Find("serialValue",true).Single().Text!=board.Serial ||
+                form.SelectedProfile!="proteus-f4" || form.Controls.Find("firmwareValue",true).Single().Text!="0.2.3")
                 throw new InvalidOperationException("USB identification failed");
             form.DisplayUsb(new("offlineUsb"));
-            if(form.Controls.Find("firmwareValue",true).Single().Text!="—") throw new InvalidOperationException("Stale USB state");
+            if(new[]{"firmware","hardware","serial"}.Any(k=>form.Controls.Find(k+"Value",true).Single().Text!="—")) throw new InvalidOperationException("Stale USB state");
             form.Ecu.SelectedIndex = 0;
             Application.DoEvents();
             if (form.SelectedProfile != "proteus-f4" || !form.Features.Enabled || form.Features.SelectedIndex != 0)

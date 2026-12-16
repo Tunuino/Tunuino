@@ -181,7 +181,8 @@ internal sealed partial class StartWindow : Form
             identityFields["firmware"].Text=board?.Firmware??"—";
             identityFields["hardware"].Text=board==null?"—":"Proteus F427 v0.7";
             identityFields["serial"].Text=board?.Serial??"—";
-            firmwarePage.Controls.Find("firmwareValue",true).Single().Text=board?.Firmware??"—";
+            foreach(var key in new[]{"firmware","hardware","serial"})
+                firmwarePage.Controls.Find(key+"Value",true).Single().Text=identityFields[key].Text;
             if(board!=null && Ecu.SelectedIndex!=0) Ecu.SelectedIndex=0;
         };
         Shown += (_, _) => Ecu.Focus();
