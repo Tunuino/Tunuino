@@ -1,0 +1,32 @@
+name: Tunuino Console
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish standalone Windows x64
+        run: dotnet publish Console/Tunuino.Console.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+      - name: Check offline startup and Proteus F4 selection
+        run: |
+          $process = Start-Process ./dist/Tunuino.Console.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
+          if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 8) { throw 'Start verification failed' }
+          Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tunuino-Console-win-x64
+          path: dist/Tunuino.Console.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Start-preview
+          path: screens/*.png
