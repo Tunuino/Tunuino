@@ -76,6 +76,8 @@ internal sealed partial class StartWindow : Form
         var manual = config.Nodes.Add(L("manualUpdate"));
         var firmwarePage = FirmwarePage();
         firmwarePage.Visible = false;
+        var notes = config.Nodes.Add(L("notes"));
+        var notesPage=NotesPage();
         var update = config.Nodes.Add(L("update"));
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
@@ -158,6 +160,7 @@ internal sealed partial class StartWindow : Form
             logger.Visible = tree.SelectedNode == logging;
             radios.Visible = tree.SelectedNode == wireless;
             firmwarePage.Visible = tree.SelectedNode == manual;
+            notesPage.Visible=tree.SelectedNode==notes;
             updates.Visible = tree.SelectedNode == update;
             tree.Invalidate();
         };
@@ -166,6 +169,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(radios);
         Controls.Add(logger);
         Controls.Add(editor);
+        Controls.Add(notesPage);
         Controls.Add(updates);
         Controls.Add(page);
         Controls.Add(navigation);
@@ -173,6 +177,7 @@ internal sealed partial class StartWindow : Form
         DisplayUsb = state => {
             var board=state.Board;
             target=board;
+            notesState(state);
             firmwarePage.Controls.Find("ecuManualAction",true).Single().Enabled=!Flashing && CanInstall(board);
             offline.Text=L(state.Status);
             offline.BackColor=board==null ? Color.FromArgb(177,177,179) : Color.DarkGreen;
@@ -190,7 +195,7 @@ internal sealed partial class StartWindow : Form
             Field("bootVersion",info?.Loader>0 ? info.Loader.ToString() : null);
             Field("keysSet",info?.Keys==0 ? L("noKeysSupport") : null);
             Field("fwFeatures",info?.Features switch {
-                1 => L("usbId"), 2 => L("usbFlash"), 3 => L("usbBoth"), _ => null
+                1 => L("usbId"), 2 => L("usbFlash"), 3 => L("usbBoth"), 7 => "USB + "+L("notes"), _ => null
             });
             if(board!=null && Ecu.SelectedIndex!=0) Ecu.SelectedIndex=0;
         };

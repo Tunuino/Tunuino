@@ -35,6 +35,19 @@ internal static class StartChecks
         try { ProteusUsb.DecodeDetails(fixture,board); throw new InvalidOperationException(); } catch(IOException) {}
         fixture[11]^=1;
         try { ProteusUsb.DecodeDetails(fixture,testBoard); throw new InvalidOperationException(); } catch(IOException) {}
+        if(ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.4.firmware")).Version!="0.1.4")
+            throw new InvalidDataException();
+        var note=new ProteusUsb.Note(7,"Motor ä / afinação\r\n123");
+        var request=ProteusUsb.NoteRequest(testBoard,note);
+        if(!request.AsSpan(0,8).SequenceEqual("TNWRITE1"u8) || request.Length!=2056 ||
+           !ProteusUsb.NoteRequest(testBoard,null).AsSpan(0,8).SequenceEqual("TNREAD01"u8)) throw new InvalidOperationException();
+        "TNNOTE01"u8.CopyTo(request);
+        var reply=ProteusUsb.Frame(request);
+        if(ProteusUsb.DecodeNote(testBoard,reply)!=note) throw new InvalidOperationException();
+        try { ProteusUsb.DecodeNote(board,reply); throw new InvalidOperationException(); } catch(InvalidDataException) {}
+        reply[100]^=1;
+        try { ProteusUsb.DecodeNote(testBoard,reply); throw new InvalidOperationException(); } catch(InvalidDataException) {}
+        try { ProteusUsb.NoteRequest(testBoard,new(1,new string('ä',1016))); throw new InvalidOperationException(); } catch(ArgumentException) {}
         _=ProteusUsb.Ports();
         foreach (var code in new[] { "en", "pt", "de", "fr" })
         {
@@ -129,6 +142,12 @@ internal static class StartChecks
             dev.SelectedIndex=1;
             if(!Find("test8").Visible) throw new InvalidOperationException("Development settings hidden");
             tree.SelectedNode = tree.Nodes[1].Nodes[4];
+            if(!Find("notesPage").Visible || !((TextBox)Find("notesText")).ReadOnly) throw new InvalidOperationException("Notes offline");
+            form.DisplayUsb(new("connectedUsb",testBoard,details));
+            if(!((TextBox)Find("notesText")).ReadOnly) throw new InvalidOperationException("Old firmware");
+            form.DisplayUsb(new("offlineUsb"));
+            if(code=="en") Capture(form,Path.Combine(directory,"notes.png"));
+            tree.SelectedNode = tree.Nodes[1].Nodes[5];
             if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
                 throw new InvalidOperationException("Update navigation failed");
             if(code == "en") Capture(form, Path.Combine(directory,"update.png"));

@@ -110,17 +110,17 @@ internal sealed partial class ProteusUsb
         return new("connectedUsb",board,details);
     }
 
-    static byte[] Query(SerialPort port,ReadOnlySpan<byte> command)
+    static byte[] Query(SerialPort port,ReadOnlySpan<byte> command,int length=38,int timeout=1500)
     {
         port.DiscardInBuffer();
         var request=Frame(command);
         port.Write(request,0,request.Length);
-        var packet=new byte[38];
+        var packet=new byte[length];
         var timer=Stopwatch.StartNew();
         int received=0;
         while(received<packet.Length)
         {
-            int remaining=1500-(int)timer.ElapsedMilliseconds;
+            int remaining=timeout-(int)timer.ElapsedMilliseconds;
             if(remaining<=0) throw new TimeoutException();
             port.ReadTimeout=remaining;
             received+=port.Read(packet,received,packet.Length-received);

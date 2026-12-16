@@ -7,7 +7,7 @@ internal sealed partial class StartWindow
     ProteusUsb.Identity? target;
     async Task ManualUpdate(Button button)
     {
-        if(Flashing || Updates.Busy || target is not {} board) return;
+        if(notesBusy || Flashing || Updates.Busy || target is not {} board) return;
         string folder=Path.Combine(AppContext.BaseDirectory,"Firmware");
         using var picker=new OpenFileDialog { InitialDirectory=Directory.Exists(folder)?folder:AppContext.BaseDirectory,
             RestoreDirectory=true, Title=L("ecuManual"),Filter="Tunuino Proteus (*.firmware)|*.firmware" };
