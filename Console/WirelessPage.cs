@@ -67,7 +67,7 @@ internal sealed partial class StartWindow
             field.Enabled = available;
             box.Controls.AddRange([caption,help,field]);
             if (hint != null)
-                box.Controls.Add(Caption("("+hint+")",field.Right+6,y,name=="wifiPassword" ? 188 : 380,21));
+                box.Controls.Add(Caption("("+hint+")",field.Right+6,y,name=="wifiPassword" ? 222 : 380,21));
         }
         TextBox Entry(bool secret = false) => new() {
             Width = 100, UseSystemPasswordChar = secret, BorderStyle = BorderStyle.FixedSingle,
@@ -78,8 +78,15 @@ internal sealed partial class StartWindow
         Row(network,1,"ssid",L("wifiName"),Entry(),wifi,L("ssidHint"));
         Row(network,2,"wifiPassword",L("wifiPass"),Entry(true),wifi,L("passHint"));
         var generate = new Button { Name="generate",Text=L("generate"),Enabled=wifi,
-            Bounds=new Rectangle(456,73,145,23),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(52,52,55) };
+            Bounds=new Rectangle(490,73,145,23),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(52,52,55) };
         generate.FlatAppearance.BorderColor=Color.DimGray;
+        generate.Paint+=(_,e)=>{
+            if(generate.Enabled) return;
+            e.Graphics.Clear(generate.BackColor);
+            e.Graphics.DrawRectangle(Pens.DimGray,0,0,generate.Width-1,generate.Height-1);
+            TextRenderer.DrawText(e.Graphics,generate.Text,generate.Font,generate.ClientRectangle,
+                Color.Silver,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+        };
         generate.Click+=(_,_)=>{
             if(wifi) network.Controls["wifiPassword"]!.Text =
                 System.Security.Cryptography.RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789",16);
