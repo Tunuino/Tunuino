@@ -25,6 +25,16 @@ internal static class StartChecks
         }
         CheckTransfer();
         if(ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.2.firmware")).Version!="0.1.2") throw new InvalidDataException();
+        var image=ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.3.firmware"));
+        // TNINFO01 reply from the 0.1.3 ARM parser with a synthetic UID.
+        var fixture=Convert.FromHexString("0020544e494e464f3031bffdcbd90100030000000000000102030405060708090a0b541e4899");
+        var testBoard=new ProteusUsb.Identity("0.1.3","000102030405060708090A0B");
+        var details=ProteusUsb.DecodeDetails(fixture,testBoard);
+        if(image.Version!=testBoard.Firmware || details.Checksum!=BitConverter.ToUInt32(image.Bytes,20)
+            || details.Loader!=1 || details.Keys!=0 || details.Features!=3) throw new InvalidDataException();
+        try { ProteusUsb.DecodeDetails(fixture,board); throw new InvalidOperationException(); } catch(IOException) {}
+        fixture[11]^=1;
+        try { ProteusUsb.DecodeDetails(fixture,testBoard); throw new InvalidOperationException(); } catch(IOException) {}
         _=ProteusUsb.Ports();
         foreach (var code in new[] { "en", "pt", "de", "fr" })
         {
@@ -39,7 +49,13 @@ internal static class StartChecks
                 form.SelectedProfile != null || form.Features.Enabled)
                 throw new InvalidOperationException("Unexpected startup state for " + code);
             Capture(form, Path.Combine(directory, code + "-start.png"));
+            form.DisplayUsb(new("connectedUsb",testBoard,details));
+            string ValueOf(string k)=>form.Controls.Find(k+"Value",true).Single().Text;
+            if(ValueOf("fwChecksum")!="CRC32  0xBFFDCBD9" || ValueOf("bootVersion")!="1" ||
+               ValueOf("fwFeatures")=="—" || ValueOf("keysSet")=="—") throw new InvalidOperationException("Details");
             form.DisplayUsb(new("connectedUsb",board));
+            if(new[]{"fwChecksum","bootVersion","fwFeatures","keysSet"}.Any(k=>ValueOf(k)!="—"))
+                throw new InvalidOperationException("Stale details");
             if(form.Controls.Find("hardwareValue",true).Single().Text!="Proteus F427 v0.7" ||
                 form.Controls.Find("serialValue",true).Single().Text!=board.Serial ||
                 form.SelectedProfile!="proteus-f4" || form.Controls.Find("firmwareValue",true).Single().Text!="0.2.3")

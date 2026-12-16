@@ -78,7 +78,7 @@ internal sealed partial class ProteusUsb
         write(cmd);
     }
 
-    internal void Install(Identity expected,Image image,Action<string> progress)
+    internal State Install(Identity expected,Image image,Action<string> progress)
     {
         lock(gate)
         {
@@ -114,7 +114,10 @@ internal sealed partial class ProteusUsb
                 {
                     Thread.Sleep(300);
                     if(Ports().Length!=1) continue;
-                    if(Poll().Board==new Identity(image.Version,expected.Serial)) return;
+                    var result=Poll();
+                    if(result.Board==new Identity(image.Version,expected.Serial) &&
+                        (result.Info!=null ? result.Info.Checksum==Word(image.Bytes,20)
+                            : image.Version is "0.1.1" or "0.1.2")) return result;
                     throw new IOException();
                 }
                 throw new TimeoutException();

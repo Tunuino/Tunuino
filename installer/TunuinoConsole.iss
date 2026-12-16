@@ -47,7 +47,7 @@ WelcomeLabel2=Setup will install Tunuino {#AppVersion} on your computer.%n%nPlea
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\Firmware\Tunuino-Proteus-0.1.2.firmware"; DestDir: "{app}\Firmware"; Flags: ignoreversion
+Source: "..\Firmware\Tunuino-Proteus-0.1.3.firmware"; DestDir: "{app}\Firmware"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\setup-panel.bmp"; Flags: dontcopy
 Source: "{#AppSource}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion

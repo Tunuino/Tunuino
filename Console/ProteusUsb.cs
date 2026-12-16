@@ -9,7 +9,17 @@ namespace Tunuino;
 internal sealed partial class ProteusUsb
 {
     internal record Identity(string Firmware,string Serial);
-    internal record State(string Status, Identity? Board = null);
+    internal record Details(uint Checksum,byte Loader,byte Keys,byte Features);
+    internal record State(string Status, Identity? Board = null,Details? Info = null);
+
+    internal static Details DecodeDetails(byte[] packet, Identity board)
+    {
+        if(packet.Length!=38 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=32 ||
+            !packet.AsSpan(2,8).SequenceEqual("TNINFO01"u8) ||
+            BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(34))!=Crc(packet.AsSpan(2,32)) ||
+            Convert.ToHexString(packet.AsSpan(22,12))!=board.Serial) throw new IOException("TNINFO01");
+        return new(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(10)),packet[14],packet[15],packet[16]);
+    }
     [DllImport("cfgmgr32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
     static extern uint CM_Locate_DevNodeW(out uint node,string instance,uint flags);
 
@@ -93,8 +103,17 @@ internal sealed partial class ProteusUsb
             port=new SerialPort(names[0],115200,Parity.None,8,StopBits.One){WriteTimeout=800};
             port.Open();
         }
+        var packet=Query(port,"TUNUINO?"u8);
+        if(Decode(packet) is not Identity board) { Close(); return new("invalidUsb"); }
+        var details=packet.AsSpan(18,4).SequenceEqual("TN01"u8)
+            ? DecodeDetails(Query(port,"TNINFO01"u8),board) : null;
+        return new("connectedUsb",board,details);
+    }
+
+    static byte[] Query(SerialPort port,ReadOnlySpan<byte> command)
+    {
         port.DiscardInBuffer();
-        var request=Frame("TUNUINO?"u8);
+        var request=Frame(command);
         port.Write(request,0,request.Length);
         var packet=new byte[38];
         var timer=Stopwatch.StartNew();
@@ -106,8 +125,7 @@ internal sealed partial class ProteusUsb
             port.ReadTimeout=remaining;
             received+=port.Read(packet,received,packet.Length-received);
         }
-        if(Decode(packet) is not Identity board) { Close(); return new("invalidUsb"); }
-        return new("connectedUsb",board);
+        return packet;
     }
 
     internal async Task Watch(Action<State> display,CancellationToken cancel)

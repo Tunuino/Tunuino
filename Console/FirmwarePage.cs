@@ -36,8 +36,8 @@ internal sealed partial class StartWindow
         var progress=new Progress<string>(key=>{ if(Flashing) button.Text=L(key); });
         try
         {
-            await Task.Run(()=>Usb.Install(board,image,((IProgress<string>)progress).Report));
-            DisplayUsb(new("connectedUsb",new(image.Version,board.Serial)));
+            var result=await Task.Run(()=>Usb.Install(board,image,((IProgress<string>)progress).Report));
+            DisplayUsb(result);
             MessageBox.Show(this,L("fwOk")+" "+image.Version,L("ecuManual"));
         }
         catch(Exception ex)

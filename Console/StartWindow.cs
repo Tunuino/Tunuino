@@ -183,6 +183,15 @@ internal sealed partial class StartWindow : Form
             identityFields["serial"].Text=board?.Serial??"—";
             foreach(var key in new[]{"firmware","hardware","serial"})
                 firmwarePage.Controls.Find(key+"Value",true).Single().Text=identityFields[key].Text;
+            void Field(string key,string? value) =>
+                firmwarePage.Controls.Find(key+"Value",true).Single().Text=value??"—";
+            var info=state.Info;
+            Field("fwChecksum",info==null ? null : $"CRC32  0x{info.Checksum:X8}");
+            Field("bootVersion",info?.Loader>0 ? info.Loader.ToString() : null);
+            Field("keysSet",info?.Keys==0 ? L("noKeysSupport") : null);
+            Field("fwFeatures",info?.Features switch {
+                1 => L("usbId"), 2 => L("usbFlash"), 3 => L("usbBoth"), _ => null
+            });
             if(board!=null && Ecu.SelectedIndex!=0) Ecu.SelectedIndex=0;
         };
         Shown += (_, _) => Ecu.Focus();
