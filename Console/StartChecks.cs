@@ -65,6 +65,17 @@ internal static class StartChecks
                 throw new InvalidOperationException("Wireless controls must stay disabled on Proteus F4");
             if(code=="en") { form.ClientSize=new Size(1096,760); Application.DoEvents(); Capture(form,Path.Combine(directory,"wireless.png")); }
             tree.SelectedNode = tree.Nodes[1].Nodes[3];
+            var dev=(ComboBox)Find("showDev");
+            if(!Find("manualPage").Visible || !Find("test8").Visible ||
+                new[]{"ecuManualAction","bootUpdateAction","slaveUpdateAction","slaveBootAction","showMemoryAction"}
+                .Any(key=>Find(key).Enabled) || Enumerable.Range(1,8).Any(i=>Find("test"+i).Enabled))
+                throw new InvalidOperationException("Firmware operations must be offline");
+            if(code=="en") { Application.DoEvents(); Capture(form,Path.Combine(directory,"manual.png")); }
+            dev.SelectedIndex=0;
+            if(Find("test1").Visible || !Find("fwInfo").Visible) throw new InvalidOperationException("Development settings");
+            dev.SelectedIndex=1;
+            if(!Find("test8").Visible) throw new InvalidOperationException("Development settings hidden");
+            tree.SelectedNode = tree.Nodes[1].Nodes[4];
             if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
                 throw new InvalidOperationException("Update navigation failed");
             if(code == "en") Capture(form, Path.Combine(directory,"update.png"));

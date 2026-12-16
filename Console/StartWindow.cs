@@ -73,6 +73,9 @@ internal sealed partial class StartWindow : Form
         var wireless = config.Nodes.Add(L("wireless"));
         var radios = WirelessPage();
         radios.Visible = false;
+        var manual = config.Nodes.Add(L("manualUpdate"));
+        var firmwarePage = FirmwarePage();
+        firmwarePage.Visible = false;
         var update = config.Nodes.Add(L("update"));
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
@@ -153,10 +156,12 @@ internal sealed partial class StartWindow : Form
             editor.Visible = tree.SelectedNode == engine;
             logger.Visible = tree.SelectedNode == logging;
             radios.Visible = tree.SelectedNode == wireless;
+            firmwarePage.Visible = tree.SelectedNode == manual;
             updates.Visible = tree.SelectedNode == update;
             tree.Invalidate();
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node == config && tree.SelectedNode?.Parent == config) tree.SelectedNode = home; };
+        Controls.Add(firmwarePage);
         Controls.Add(radios);
         Controls.Add(logger);
         Controls.Add(editor);
