@@ -29,6 +29,17 @@ internal static class StartChecks
             tree.Nodes[1].Expand();
             tree.SelectedNode = tree.Nodes[1].Nodes[0];
             Application.DoEvents();
+            Control Find(string name)=>form.Controls.Find(name,true).Single();
+            if(!Find("count").Visible || Find("angle1").Visible || ((ComboBox)Find("fire1")).SelectedIndex!=2)
+                throw new InvalidOperationException("Engine defaults");
+            if(code=="en") Capture(form,Path.Combine(directory,"engine.png"));
+            ((ComboBox)Find("count")).SelectedIndex=5;
+            ((ComboBox)Find("angleMode")).SelectedIndex=1;
+            ((ComboBox)Find("fire0")).SelectedIndex=4;
+            if(((ComboBox)Find("fire4")).SelectedIndex!=0 || !Find("angle5").Visible || Find("angle6").Visible ||
+                StartWindow.CubicCm(1)!=16 || StartWindow.ValidAngles([0,20,20],720) ||
+                !StartWindow.ValidAngles([0,120,240],360)) throw new InvalidOperationException("Engine edit");
+            tree.SelectedNode = tree.Nodes[1].Nodes[1];
             if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
                 throw new InvalidOperationException("Update navigation failed");
             if(code == "en") Capture(form, Path.Combine(directory,"update.png"));

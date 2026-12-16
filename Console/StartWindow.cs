@@ -2,7 +2,7 @@ using System.Xml.Linq;
 
 namespace Tunuino;
 
-internal sealed class StartWindow : Form
+internal sealed partial class StartWindow : Form
 {
     private static readonly Color Canvas = Color.FromArgb(12, 12, 14);
     private static readonly Color PanelColor = Color.FromArgb(30, 30, 32);
@@ -64,6 +64,9 @@ internal sealed class StartWindow : Form
         };
         var home = tree.Nodes.Add(L("title"));
         var config = tree.Nodes.Add(L("config"));
+        var engine = config.Nodes.Add(L("engine"));
+        var editor = EnginePage();
+        editor.Visible = false;
         var update = config.Nodes.Add(L("update"));
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
@@ -141,10 +144,12 @@ internal sealed class StartWindow : Form
         };
         tree.AfterSelect += (_,_) => {
             page.Visible = tree.SelectedNode == home;
+            editor.Visible = tree.SelectedNode == engine;
             updates.Visible = tree.SelectedNode == update;
             tree.Invalidate();
         };
-        tree.BeforeCollapse += (_,e) => { if(e.Node == config && tree.SelectedNode == update) tree.SelectedNode = home; };
+        tree.BeforeCollapse += (_,e) => { if(e.Node == config && tree.SelectedNode?.Parent == config) tree.SelectedNode = home; };
+        Controls.Add(editor);
         Controls.Add(updates);
         Controls.Add(page);
         Controls.Add(navigation);
