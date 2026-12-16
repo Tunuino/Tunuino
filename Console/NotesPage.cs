@@ -60,7 +60,7 @@ internal sealed partial class StartWindow
             catch(Exception ex)
             {
                 if(IsDisposed) return;
-                status.Text=L(ex is ArgumentException && write?"notesSize":"notesError");
+                status.Text=L(!write?"notesReadError":ex is ArgumentException?"notesSize":"notesError");
                 if(write) MessageBox.Show(this,status.Text,L("notes"),MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }
             finally

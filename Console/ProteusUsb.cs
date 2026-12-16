@@ -79,6 +79,10 @@ internal sealed partial class ProteusUsb
         return new Identity($"{body[13]}.{body[14]}.{body[15]}",Convert.ToHexString(uid));
     }
 
+    // TinyUSB CDC can overwrite queued TX bytes without DTR on multi-packet replies.
+    internal static SerialPort CreatePort(string name) =>
+        new(name,115200,Parity.None,8,StopBits.One){WriteTimeout=3000,DtrEnable=true};
+
     SerialPort? port;
     void Close()
     {
@@ -100,7 +104,7 @@ internal sealed partial class ProteusUsb
         if(port?.PortName!=names[0])
         {
             Close();
-            port=new SerialPort(names[0],115200,Parity.None,8,StopBits.One){WriteTimeout=800};
+            port=CreatePort(names[0]);
             port.Open();
         }
         var packet=Query(port,"TUNUINO?"u8);

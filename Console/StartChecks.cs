@@ -48,6 +48,8 @@ internal static class StartChecks
         reply[100]^=1;
         try { ProteusUsb.DecodeNote(testBoard,reply); throw new InvalidOperationException(); } catch(InvalidDataException) {}
         try { ProteusUsb.NoteRequest(testBoard,new(1,new string('ä',1016))); throw new InvalidOperationException(); } catch(ArgumentException) {}
+        using(var unopened=ProteusUsb.CreatePort("COM1"))
+            if(!unopened.DtrEnable) throw new InvalidOperationException("Notes require CDC DTR");
         _=ProteusUsb.Ports();
         foreach (var code in new[] { "en", "pt", "de", "fr" })
         {
