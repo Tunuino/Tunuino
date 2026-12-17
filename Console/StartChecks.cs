@@ -96,6 +96,8 @@ internal static class StartChecks
             var path=Path.Combine(directory,code+"-settings.xml");
             if(code=="pt")File.WriteAllText(Path.ChangeExtension(path,"oil-cut.json"),
                 """{"Rpm":[1000,2000,4000,6000,8000],"Kpa":[0,0,0,0,0]}""");
+            if(code=="de")File.WriteAllText(Path.ChangeExtension(path,"injection.json"),
+                """{"inj3":0,"inj4":0,"inj5":0,"inj18":2,"inj19":3}""");
             using var form = new StartWindow(start, code,new Preferences(),path);
             form.WindowState = FormWindowState.Normal;
             form.ClientSize = new Size(920, 480);
@@ -427,6 +429,18 @@ internal static class StartChecks
             Application.DoEvents();
             Capture(form,Path.Combine(directory,code+"-tables.png"));
             ((Panel)Find("angleR7").Parent!.Parent!).AutoScrollPosition=Point.Empty;
+            var mapUse=(ComboBox)Find("inj5");
+            int ChoiceIndex(string name)=>((ComboBox)Find(name)).SelectedIndex;
+            if(mapUse.Items.Count!=2 || mapUse.SelectedIndex!=(code=="de"?1:0) ||
+               ChoiceIndex("inj3")!=(code=="de"?0:4) || ChoiceIndex("inj4")!=(code=="de"?0:1) ||
+               ChoiceIndex("inj18")!=(code=="de"?1:0) || ChoiceIndex("inj19")!=(code=="de"?2:0))
+                throw new InvalidOperationException("MAP and injector defaults or stored choices");
+            if(code=="en" && (mapUse.Text!="Yes" || mapUse.Items[1]?.ToString()!="Disable MAP sensor (only for TPS-based fuel)"))
+                throw new InvalidOperationException("MAP choices");
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-fuel-general.png"));
+            mapUse.SelectedIndex=code=="de"?0:1;
+            SelectSetting("inj18",2);
             SelectSetting("inj3",6);
             SelectSetting("inj8",6);
             SelectSetting("inj32",1);
@@ -526,6 +540,9 @@ internal static class StartChecks
                 throw new InvalidOperationException("Secondary persistence");
             if(((DataGridView)reopened.Controls.Find("tuneProblemList",true).Single()).Rows.Count!=1)
                 throw new InvalidOperationException("Restored staged warning");
+            if(((ComboBox)reopened.Controls.Find("inj5",true).Single()).SelectedIndex!=(code=="de"?0:1) ||
+               ((ComboBox)reopened.Controls.Find("inj18",true).Single()).SelectedIndex!=2)
+                throw new InvalidOperationException("MAP and injector count persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");

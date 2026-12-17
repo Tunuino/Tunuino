@@ -9,7 +9,7 @@ internal sealed partial class StartWindow
         string F(int id)=>L("fi"+id);
         var page=new Panel {Name=secondary?"stagedPage":"injectionPage",Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
-        var title=Caption(F(secondary?6:0),0,0,500,26);
+        var title=Caption(F(secondary?6:63),0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
         title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
         title.Dock=DockStyle.Top;
@@ -133,12 +133,17 @@ internal sealed partial class StartWindow
         ComboBox Pick(int id,string[] options,int width=162,bool locked=false){
             var p=Selector();p.Width=width;p.Name="inj"+id;p.Enabled=!locked;
             p.Items.AddRange(options);
-            p.SelectedIndex=locked?0:(int)Read(p.Name,secondary && id==36?1:0,0,options.Length-1,0);
+            // Existing settings store MAP use as 1, while Yes is the first visible item.
+            int first=id is 18 or 19?1:0;
+            int initial=id switch {3=>4,4 or 5=>1,36 when secondary=>1,_=>first};
+            int saved=locked?0:(int)Read(p.Name,initial,first,options.Length-1+first,0);
+            p.SelectedIndex=id==5?1-saved:saved-first;
+            p.DropDownWidth=Math.Max(width,options.Max(t=>TextRenderer.MeasureText(t,p.Font).Width)+32);
             if(!locked) p.SelectedIndexChanged+=(_,_)=>{
                 if(p.SelectedIndex<0)return;
-                data["inj"+id]=p.SelectedIndex;Arrange();Save();
+                data["inj"+id]=id==5?1-p.SelectedIndex:p.SelectedIndex+first;Arrange();Save();
             };
-            Row(id,p,id==16?F(17):"");
+            Row(id,p,id switch {16=>F(17),18 or 19=>"("+F((secondary?76:74)+id-18)+")",_=>""});
             return p;
         }
         NumericUpDown Number(string key,decimal value,int digits,decimal min=0,decimal max=50000,bool pressure=false)
@@ -191,9 +196,12 @@ internal sealed partial class StartWindow
         }else{
         Group(1);
         Pick(2,["VE","DUAL VE"]);
-        Pick(3,[F(46)+" 720",F(47)+" 720",F(47)+" 360",F(47)+" 180",F(48)+" 360 (4T)",
-            F(48)+" 360 (2T / Wankel)",F(48)+" 720",F(48)+" 720 "+F(49)],320);
-        Pick(4,toggle);Pick(5,toggle);var staged=Pick(6,toggle);
+        Pick(3,[F(46)+" 720",F(47)+" 720",F(47)+" 360",F(47)+" 180",F(48)+" 360° ("+F(66)+")",
+            F(48)+" 360° ("+F(67)+")",F(48)+" 720",F(48)+" 720 "+F(49)],320);
+        string[] switches=[L("aw2"),L("aw3")];
+        Pick(4,switches);
+        Pick(5,[F(64),F(65)],380);
+        var staged=Pick(6,switches);
         onStaging?.Invoke(staged.SelectedIndex==1);
         staged.SelectedIndexChanged+=(_,_)=>onStaging?.Invoke(staged.SelectedIndex==1);
         }
@@ -323,16 +331,17 @@ internal sealed partial class StartWindow
             }
         };
         Pick(16,[toggle[0]],136,true);
-        Row(18,Number("inj18",1,0,1,16));Row(19,Number("inj19",1,0,1,16));
+        foreach(int countId in new[]{18,19})
+            Pick(countId,Enumerable.Range(1,16).Select(n=>n+" "+F(n==1?68:69)+" "+F(countId==18?70:71)).ToArray(),188);
         Group(20);
         Display(25);manualOnly=true;
         var flow=Pick(21,[F(22),F(23),F(24)],385);
-        Row(25,Number("inj25",secondary?1690:819,2),"cc/min @ 3 bar",()=>flow.SelectedIndex==0);
+        Row(25,Number("inj25",secondary?1690:819,2),F(73),()=>flow.SelectedIndex==0);
         Line("flowP","kPa",oldFlow?[100,200,300,400,500]:[300,400,500,600,700,800],1,()=>flow.SelectedIndex!=0,true,0,true);
         Line("flowV","cc/min",oldFlow?new decimal[5]:[1000,1100,1200,1300,1400,1500],2,()=>flow.SelectedIndex==1);
         Line("flowT","cc/min",oldFlow?new decimal[5]:[1000,1100,1200,1300,1400,1500],2,()=>flow.SelectedIndex==2);
         manualOnly=false;
-        var tracking=Pick(26,[F(27),F(28),F(29)+" 1",F(29)+" 2"],335);
+        var tracking=Pick(26,[F(72),F(28),F(29)+" 1",F(29)+" 2"],385);
         Row(30,Number("inj30",300,1,0,5000,true),prefs["pressureUnit"],()=>tracking.SelectedIndex<2);
         Group(31);
         Display(35);manualOnly=true;
