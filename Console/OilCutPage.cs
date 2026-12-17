@@ -11,7 +11,7 @@ internal sealed partial class StartWindow
         public decimal Runtime {get;set;}=5;
         public decimal Delay {get;set;}=1;
         public int[] Rpm {get;set;}=[1000,2000,4000,6000,8000];
-        public decimal[] Kpa {get;set;}=new decimal[5];
+        public decimal[] Kpa {get;set;}=[100,200,500,500,500];
         internal bool Valid()=>Runtime is >=0 and <=600 && Delay is >=0 and <=600 &&
             Rpm is {Length:5} && Kpa is {Length:5} && Kpa.All(p=>p is >=0 and <=5000) &&
             Rpm.All(r=>r is >=0 and <=30000) && Rpm.Zip(Rpm.Skip(1)).All(p=>p.First<p.Second);
@@ -150,6 +150,8 @@ internal sealed partial class StartWindow
             r.ValueChanged+=(_,_)=>{cfg.Rpm[i]=(int)r.Value; Save();};
             table.Controls.AddRange([p,r]);
         }
+        ShadeCells(cells);
+        ShadeCells(table.Controls.OfType<NumericUpDown>().Except(cells),true);
         void Units()
         {
             syncing=true;

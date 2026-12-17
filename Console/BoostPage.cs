@@ -179,8 +179,7 @@ internal sealed partial class StartWindow
         {
             int low=v.Skip(18).Min(),high=v.Skip(18).Max();
             for(int i=18;i<38;i++) {
-                decimal t=high==low?0.5m:(decimal)(v[i]-low)/(high-low);
-                numbers[i].BackColor=Color.FromArgb(146+(int)(109*Math.Min(1,2*t)),255-(int)(93*Math.Max(0,2*t-1)),168);
+                numbers[i].BackColor=TableShade(v[i],low,high);
             }
         }
         NumericUpDown Number(int i)

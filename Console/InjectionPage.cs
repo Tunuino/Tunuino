@@ -32,7 +32,27 @@ internal sealed partial class StartWindow
         var current=data.Keys.FirstOrDefault(k=>k.StartsWith(prefix,StringComparison.Ordinal));
         var profile=catalog.FirstOrDefault(p=>prefix+p.Name==current);
         if(current!=null && profile==null){status.Text=L("revError");scroll.Enabled=false;}
-        var axes=new List<string>();
+        var axes=new List<(string key,int count)>();
+        bool legacy=!data.ContainsKey("tableVersion") && data.ContainsKey("angleR4") && !data.ContainsKey("angleR5");
+        bool oldDead=legacy && Enumerable.Range(0,5).Any(i=>data.GetValueOrDefault("deadMs"+i)!=0 || data.GetValueOrDefault("deadV"+i)!=8+i*2 || Enumerable.Range(1,5).Any(j=>data.GetValueOrDefault("deadP"+j+"_"+i)!=0));
+        bool oldFlow=legacy && Enumerable.Range(0,5).Any(i=>data.GetValueOrDefault("flowP"+i)!=100+i*100 || data.GetValueOrDefault("flowV"+i)!=0 || data.GetValueOrDefault("flowT"+i)!=0);
+        bool oldAngles=legacy && Enumerable.Range(0,5).Any(i=>data.GetValueOrDefault("angleR"+i)!=new int[]{1000,2000,4000,6000,8000}[i] || data.GetValueOrDefault("angleY"+i)!=0);
+        bool oldPulse=legacy && Enumerable.Range(0,5).Any(i=>data.GetValueOrDefault("pulseX"+i)!=i || data.GetValueOrDefault("pulseY"+i)!=0);
+        if(legacy){
+            foreach(var key in data.Keys.ToArray()){
+                if(!oldDead && key.StartsWith("dead") || !oldFlow && key.StartsWith("flow") ||
+                    !oldAngles && key.StartsWith("angle") || !oldPulse && key.StartsWith("pulse"))data.Remove(key);
+            }
+            if(data.GetValueOrDefault("inj25")==0)data.Remove("inj25");
+            if(data.GetValueOrDefault("inj30")==0)data.Remove("inj30");
+        }
+        bool Keep(string key,bool flag){
+            if(flag)data[key]=1;
+            return data.ContainsKey(key);
+        }
+        oldDead=Keep("keepDead",oldDead);oldFlow=Keep("keepFlow",oldFlow);
+        oldPulse=Keep("keepPulse",oldPulse);oldAngles=Keep("keepAngles",oldAngles);
+        data["tableVersion"]=1;
         var units=new List<Action>();
         bool syncing=false;
         void Arrange()
@@ -48,7 +68,7 @@ internal sealed partial class StartWindow
                 }
                 box.Visible=top>23;
                 if(top==23)continue;
-                box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(680,scroll.ClientSize.Width-28),top+6);
+                box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(Math.Max(680,scroll.ClientSize.Width-28),rows.SelectMany(r=>r.fields).Where(c=>c is NumericUpDown && c.Visible).Select(c=>c.Right+10).DefaultIfEmpty(0).Max()),top+6);
                 y+=box.Height+4;
             }
             scroll.ResumeLayout();
@@ -56,7 +76,7 @@ internal sealed partial class StartWindow
         void Save()
         {
             if(file==null || !scroll.Enabled) return;
-            if(axes.Any(key=>Enumerable.Range(1,4).Any(i=>data[key+i]<=data[key+(i-1)]))){
+            if(axes.Any(a=>Enumerable.Range(1,a.count-1).Any(i=>data[a.key+i]<=data[a.key+(i-1)]))){
                 status.Text=F(45);return;
             }
             var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -140,15 +160,19 @@ internal sealed partial class StartWindow
         }
         void Line(string key,string name,decimal[] values,int digits,Func<bool>? show=null,bool axis=false,decimal min=0,bool pressure=false)
         {
-            if(axis)axes.Add(key);
+            int count=values.Length;
+            if(axis)axes.Add((key,count));
             var caption=Caption(pressure?prefs["pressureUnit"]:name,12,0,207,22);
             if(pressure)units.Add(()=>caption.Text=prefs["pressureUnit"]);
             var fields=new List<Control>{caption};
-            for(int i=0;i<5;i++){
+            int width=count<=6?74:count<=8?59:62;
+            for(int i=0;i<count;i++){
                 var n=Number(key+i,values[i],digits,min,pressure?5000:50000,pressure);
-                n.Left=225+89*i;n.Width=88;n.AccessibleName=name+" "+(i+1);
+                n.Left=(count<=6?225:188)+width*i;n.Width=width;n.ThousandsSeparator=false;
+                if(count>6)caption.Width=173;n.AccessibleName=name+" "+(i+1);
                 fields.Add(n);
             }
+            ShadeCells(fields.OfType<NumericUpDown>(),axis);
             Add(fields.ToArray(),show);
         }
         string[] toggle=[L("oil2"),L("oil3")];
@@ -159,15 +183,17 @@ internal sealed partial class StartWindow
         Pick(4,toggle);Pick(5,toggle);Pick(6,toggle);
         Group(7);
         var type=Pick(8,[F(9)+" (14.7)","E100 (9.0)","E85 (9.7)","E75 (10.2)",F(10)+" (6.4)","Flex fuel",F(11)],225);
+        var afrCells=new List<NumericUpDown>();
         foreach(int rpm in new[]{18000,0}){
             var fields=new List<Control>{Caption("RPM "+rpm,12,0,200,22)};
             for(int i=0;i<2;i++){
                 var n=Number("afr"+rpm+"_"+i,14.7m,2,0.01m,100);
-                n.Left=225+i*110;fields.Add(n);
+                afrCells.Add(n);n.Left=225+i*110;fields.Add(n);
             }
             Add(fields.ToArray(),()=>type.SelectedIndex==6);
         }
         Add([Caption("DIN 1 Active       0                         1",130,0,350,22)],()=>type.SelectedIndex==6);
+        ShadeCells(afrCells);
         Pick(12,toggle);
         Group(13);
         var injector=Selector();
@@ -204,7 +230,7 @@ internal sealed partial class StartWindow
                 if(curve==null){
                     if(id!=25)continue;
                     Column(F(25)+" (cc/min @ 3 bar)",320);
-                    grid.Rows.Add(new object[]{profile.Flow});grid.Height=51;continue;
+                    grid.Rows.Add(new object[]{profile.Flow});grid[0,0].Style.BackColor=TableShade(profile.Flow,profile.Flow,profile.Flow);grid.Height=51;continue;
                 }
                 bool hasPressure=curve.Y.Length>1 || curve.Y[0]!=0;
                 Column((hasPressure?prefs["pressureUnit"]+" / ":"")+(id==25?prefs["pressureUnit"]:id==35?"V":"ms"),130);
@@ -214,7 +240,14 @@ internal sealed partial class StartWindow
                     var row=new object[curve.X.Length+1];
                     row[0]=hasPressure?pressure(curve.Y[r]):id==25?"cc/min":"ms";
                     for(int i=0;i<curve.X.Length;i++)row[i+1]=curve.Values[r*curve.X.Length+i];
-                    grid.Rows.Add(row);
+                    int rowIndex=grid.Rows.Add(row);
+                    grid[0,rowIndex].Style.BackColor=Color.FromArgb(233,237,245);
+                    for(int i=0;i<curve.X.Length;i++){
+                        var style=grid[i+1,rowIndex].Style;
+                        style.BackColor=TableShade((decimal)row[i+1],curve.Values.Min(),curve.Values.Max());
+                        style.SelectionBackColor=Color.FromArgb(189,182,251);
+                        style.SelectionForeColor=Color.Black;
+                    }
                 }
                 grid.Height=30+grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible)+
                     (130+width*curve.X.Length>640?SystemInformation.HorizontalScrollBarHeight:0);
@@ -274,37 +307,40 @@ internal sealed partial class StartWindow
         Group(20);
         Display(25);manualOnly=true;
         var flow=Pick(21,[F(22),F(23),F(24)],385);
-        Row(25,Number("inj25",0,2),"cc/min @ 3 bar",()=>flow.SelectedIndex==0);
-        Line("flowP","kPa",[100,200,300,400,500],1,()=>flow.SelectedIndex!=0,true,0,true);
-        Line("flowV","cc/min",new decimal[5],2,()=>flow.SelectedIndex==1);
-        Line("flowT","cc/min",new decimal[5],2,()=>flow.SelectedIndex==2);
+        Row(25,Number("inj25",819,2),"cc/min @ 3 bar",()=>flow.SelectedIndex==0);
+        Line("flowP","kPa",oldFlow?[100,200,300,400,500]:[300,400,500,600,700,800],1,()=>flow.SelectedIndex!=0,true,0,true);
+        Line("flowV","cc/min",oldFlow?new decimal[5]:[1000,1100,1200,1300,1400,1500],2,()=>flow.SelectedIndex==1);
+        Line("flowT","cc/min",oldFlow?new decimal[5]:[1000,1100,1200,1300,1400,1500],2,()=>flow.SelectedIndex==2);
         manualOnly=false;
         var tracking=Pick(26,[F(27),F(28),F(29)+" 1",F(29)+" 2"],335);
-        Row(30,Number("inj30",0,1,0,5000,true),prefs["pressureUnit"],()=>tracking.SelectedIndex<2);
+        Row(30,Number("inj30",300,1,0,5000,true),prefs["pressureUnit"],()=>tracking.SelectedIndex<2);
         Group(31);
         Display(35);manualOnly=true;
         var method=Pick(32,[F(33),F(34)],310);
-        Line("deadV",F(50)+" (V)",[8,10,12,14,16],1,null,true);
-        Line("deadMs",F(35)+" (ms)",new decimal[5],3,()=>method.SelectedIndex==0);
-        for(int j=1;j<=5;j++){
-            int kpa=j*100;
+        Line("deadMs",F(35)+" (ms)",oldDead?new decimal[5]:[2.68m,1.83m,1.39m,1.14m,0.98m,0.83m],2,()=>method.SelectedIndex==0);
+        decimal[][] times=[[2.68m,2.31m,1.94m,1.57m,1.2m,0.83m],[3.002m,2.588m,2.173m,1.759m,1.344m,0.93m],[3.323m,2.864m,2.405m,1.947m,1.488m,1.029m],[3.645m,3.142m,2.639m,2.135m,1.632m,1.129m],[3.966m,3.418m,2.871m,2.323m,1.776m,1.228m],[4.288m,3.696m,3.104m,2.512m,1.92m,1.328m]];
+        for(int j=1;j<=(oldDead?5:6);j++){
+            int kpa=(oldDead?j:j+2)*100;
             string PressureLabel()=>(kpa*prefs.PressureFactor).ToString("0.###")+" "+prefs["pressureUnit"]+" (ms)";
-            Line("deadP"+j+"_",PressureLabel(),new decimal[5],3,()=>method.SelectedIndex==1);
+            Line("deadP"+j+"_",PressureLabel(),oldDead?new decimal[5]:times[j-1],3,()=>method.SelectedIndex==1);
             var label=groups[^1].rows[^1].fields[0];
             units.Add(()=>label.Text=PressureLabel());
         }
+        Line("deadV",F(50)+" (V)",oldDead?[8,10,12,14,16]:[8,10,12,14,16,18],2,null,true);
         manualOnly=false;Group(36);Display(36);manualOnly=true;
-        Line("pulseX","ms",[0,1,2,3,4],3,null,true);
-        Line("pulseY",F(36)+" (ms)",new decimal[5],3,null,false,-100);
+        var pulse=Pick(36,[F(51),F(52)]);
+        Line("pulseY",F(36)+" (ms)",oldPulse?new decimal[5]:[0m,0.291m,0.239m,0.193m,0.151m,0.116m,0.086m,0.063m,0.044m,0.03m,0.02m,0.013m,0.009m,0.007m,0.006m,0.006m,0.006m,0.007m,0.007m,0.007m,0.007m,0.006m,0.005m,0.003m,0.002m,0.001m,0m,0m,0m],3,()=>pulse.SelectedIndex==1,false,-100);
+        Line("pulseX","ms",oldPulse?[0,1,2,3,4]:[0m,0.125m,0.25m,0.375m,0.5m,0.625m,0.75m,0.875m,1m,1.125m,1.25m,1.375m,1.5m,1.625m,1.75m,1.875m,2m,2.125m,2.25m,2.375m,2.5m,2.625m,2.75m,2.875m,3m,3.125m,3.25m,3.375m,3.5m],3,()=>pulse.SelectedIndex==1,true);
         manualOnly=false;Group(37);Display(37);manualOnly=true;
-        Line("minV",F(50)+" (V)",[8,10,12,14,16],1,null,true);
-        Line("minMs","ms",new decimal[5],3);
+        var minimum=Pick(37,[F(51),F(52)]);
+        Line("minMs","ms",new decimal[5],3,()=>minimum.SelectedIndex==1);
+        Line("minV",F(50)+" (V)",[8,10,12,14,16],1,()=>minimum.SelectedIndex==1,true);
         manualOnly=false;RenderProfile();
         Group(38);
         Pick(39,["° BTDC","° ATDC"]);Pick(40,[F(41),F(42)]);
         Group(43);
-        Line("angleR","RPM",[1000,2000,4000,6000,8000],0,null,true);
-        Line("angleY","°",new decimal[5],1,null,false,-720);
+        Line("angleY","°",new decimal[oldAngles?5:8],1,null,false,-720);
+        Line("angleR","RPM",oldAngles?[1000,2000,4000,6000,8000]:[1000,2000,3000,4000,5000,6000,7000,8000],0,null,true);
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
         scroll.Resize+=(_,_)=>Arrange();
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};

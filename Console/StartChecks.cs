@@ -381,6 +381,7 @@ internal static class StartChecks
             SelectSetting("oilEnable",1);
             SelectSetting("oilMode",1);
             var oilCell=(NumericUpDown)Find("oilPressure1");
+            if(oilCell.Value!=200 || oilCell.BackColor==Find("oilPressure2").BackColor)throw new InvalidOperationException("Oil colors");
             oilCell.Value=185;
             SelectSetting("pressureUnit",1);
             if(oilCell.Value!=1.85m) throw new InvalidOperationException("Oil units");
@@ -393,6 +394,22 @@ internal static class StartChecks
             Application.DoEvents();
             if(!Find("inj16").Visible || Find("inj16").Enabled || Find("afr0_0").Visible)
                 throw new InvalidOperationException("External driver lock");
+            NumericUpDown Inj(string key)=>(NumericUpDown)Find(key);
+            if(Inj("deadMs0").Value!=2.68m || Inj("deadMs5").Value!=0.83m || Inj("deadV5").Value!=18 ||
+                Inj("angleR7").Value!=8000 || Inj("angleR2").Value!=3000 || Inj("inj25").Value!=819 ||
+                Inj("inj30").Value!=300 || Inj("deadMs0").BackColor==Inj("deadMs5").BackColor)
+                throw new InvalidOperationException("Injection table defaults");
+            var hot=Inj("deadMs0").BackColor;
+            Inj("deadMs0").Value=0.1m;
+            if(Inj("deadMs0").BackColor==hot)throw new InvalidOperationException("Table colors");
+            Inj("deadMs0").Value=2.68m;
+            SelectSetting("inj36",1);
+            if(!Inj("pulseX28").Visible || Inj("pulseY1").Value!=0.291m)throw new InvalidOperationException("Pulse table");
+            SelectSetting("inj36",0);
+            ((Panel)Find("angleR7").Parent!.Parent!).ScrollControlIntoView(Find("angleR7").Parent!);
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-tables.png"));
+            ((Panel)Find("angleR7").Parent!.Parent!).AutoScrollPosition=Point.Empty;
             SelectSetting("inj3",6);
             SelectSetting("inj8",6);
             SelectSetting("inj32",1);

@@ -21,7 +21,7 @@ internal sealed partial class StartWindow
         var tips=new ToolTip();
         page.Disposed+=(_,_)=>tips.Dispose();
         int[] values=[0,7000,5000,0,0,0,0,0,400,0,0,1,200,0,0,0,0,250,100,0,20,80,200,300,0,300,50,0,
-            0,20,40,60,80,100,7000,7000,7000,7000,7000,7000];
+            0,25,45,65,95,120,6000,6000,6500,7500,7500,5000];
         var path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"proteus-rev.bin");
         bool readable=true,ready=false,dirty=false;
         var checks=new List<Func<bool>>();
@@ -146,7 +146,7 @@ internal sealed partial class StartWindow
         Choice(3,"revTC",toggle,second);
         Section("revTab",table);
         Choice(27,"revAxis",["revCool","revTPS","revSpeed"]);
-        for(int r=0;r<2;r++) {
+        for(int r=1;r>=0;r--) {
             var cells=new List<Control>();
             var caption=Caption(r==0?L("revAxis"):"RPM",12,0,145,23);
             cells.Add(caption);
@@ -156,6 +156,7 @@ internal sealed partial class StartWindow
                 n.AccessibleName=caption.Text+" "+(j+1);
                 cells.Add(n);
             }
+            ShadeCells(cells.OfType<NumericUpDown>(),r==0);
             sections[^1].box.Controls.AddRange(cells.ToArray());
             sections[^1].rows.Add((cells.ToArray(),()=>true));
         }
