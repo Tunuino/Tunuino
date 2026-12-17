@@ -407,6 +407,25 @@ internal static class StartChecks
             SelectSetting("pressureUnit",0);
             Application.DoEvents();
             Capture(form,Path.Combine(directory,code+"-injection.png"));
+            var injectorBox=(ComboBox)Find("inj14");
+            if(!injectorBox.Enabled || injectorBox.Items.Count!=99)throw new InvalidOperationException("Injector list");
+            ((NumericUpDown)Find("inj25")).Value=481;
+            foreach(var preset in InjectorProfile.All){
+                injectorBox.SelectedItem=preset.Name;
+                if(Find("inj16").Enabled || Find("inj25").Visible || !Find("preset35").Visible)
+                    throw new InvalidOperationException(preset.Name);
+            }
+            injectorBox.SelectedIndex=0;
+            if(!Find("inj25").Visible || ((NumericUpDown)Find("inj25")).Value!=481)
+                throw new InvalidOperationException("Manual flow restoration");
+            injectorBox.SelectedItem="ID1050XDS Injector Dynamics";
+            if(((DataGridView)Find("preset35")).Rows.Count!=6 || ((DataGridView)Find("preset36")).Columns.Count!=30)
+                throw new InvalidOperationException("Dynamic profile");
+            injectorBox.SelectedItem="Bosch 1000cc@3bar (0280 158 279)";
+            Application.DoEvents();
+            if((decimal)((DataGridView)Find("preset25"))[0,0].Value! !=821 ||
+                ((DataGridView)Find("preset35")).Columns.Count!=7)throw new InvalidOperationException("Injector profile");
+            Capture(form,Path.Combine(directory,code+"-injector.png"));
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
@@ -427,6 +446,8 @@ internal static class StartChecks
                 throw new InvalidOperationException("Oil persistence");
             if(((NumericUpDown)reopened.Controls.Find("afr0_0",true).Single()).Value!=9.7m ||
                 reopened.Controls.Find("inj16",true).Single().Enabled) throw new InvalidOperationException("Injection persistence");
+            if(((ComboBox)reopened.Controls.Find("inj14",true).Single()).SelectedIndex<=0)
+                throw new InvalidOperationException("Saved injector");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");

@@ -27,6 +27,11 @@ internal sealed partial class StartWindow
             }
         }
         var groups=new List<(Panel box,List<(Control[] fields,Func<bool> show)> rows)>();
+        var catalog=InjectorProfile.All;
+        const string prefix="injector:";
+        var current=data.Keys.FirstOrDefault(k=>k.StartsWith(prefix,StringComparison.Ordinal));
+        var profile=catalog.FirstOrDefault(p=>prefix+p.Name==current);
+        if(current!=null && profile==null){status.Text=L("revError");scroll.Enabled=false;}
         var axes=new List<string>();
         var units=new List<Action>();
         bool syncing=false;
@@ -39,8 +44,10 @@ internal sealed partial class StartWindow
                 foreach(var (fields,show) in rows) {
                     bool visible=show();
                     foreach(var c in fields){c.Visible=visible;if(visible)c.Top=top;}
-                    if(visible) top+=27;
+                    if(visible) top+=Math.Max(27,fields.Max(c=>c.Height)+3);
                 }
+                box.Visible=top>23;
+                if(top==23)continue;
                 box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(680,scroll.ClientSize.Width-28),top+6);
                 y+=box.Height+4;
             }
@@ -74,10 +81,13 @@ internal sealed partial class StartWindow
             box.Resize+=(_,_)=>box.Invalidate();
             scroll.Controls.Add(box);groups.Add((box,new()));
         }
+        bool manualOnly=false;
         void Add(Control[] fields,Func<bool>? show=null){
             groups[^1].box.Controls.AddRange(fields);
-            groups[^1].rows.Add((fields,show??(()=>true)));
+            bool custom=manualOnly;
+            groups[^1].rows.Add((fields,()=> (!custom || profile==null) && (show?.Invoke()??true)));
         }
+        Label? driverNote=null;
         void Row(int id,Control field,string suffix="",Func<bool>? show=null)
         {
             int x=language.Attribute("id")!.Value=="en"?182:225;
@@ -87,6 +97,7 @@ internal sealed partial class StartWindow
             help.Click+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
                 "https://www.maxxecu.com/webhelp/settings-fuel-fuel_inj_general.html"){UseShellExecute=true});
             var label=Caption(suffix,x+field.Width+6,0,Math.Max(30,670-x-field.Width),22);
+            if(id==16)driverNote=label;
             if(id==30) units.Add(()=>label.Text=prefs["pressureUnit"]);
             Add([Caption(F(id),12,0,x-32,22),help,field,label],show);
         }
@@ -159,18 +170,119 @@ internal sealed partial class StartWindow
         Add([Caption("DIN 1 Active       0                         1",130,0,350,22)],()=>type.SelectedIndex==6);
         Pick(12,toggle);
         Group(13);
-        Pick(14,[F(15)],220,true);
+        var injector=Selector();
+        injector.Name="inj14";injector.Width=408;injector.MaxDropDownItems=18;
+        injector.DropDownStyle=ComboBoxStyle.DropDown;
+        var names=new[]{F(15)}.Concat(catalog.Select(p=>p.Name)).ToArray();
+        injector.Items.AddRange(names);
+        injector.SelectedItem=profile?.Name??names[0];
+        Row(14,injector);
+        var displays=new Dictionary<int,DataGridView>();
+        void Display(int field)
+        {
+            var grid=new DataGridView {Name="preset"+field,Left=12,Width=650,Height=78,
+                ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
+                RowHeadersVisible=false,BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,
+                ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                ColumnHeadersHeight=23,DefaultCellStyle=new DataGridViewCellStyle {ForeColor=Color.Black,BackColor=Color.WhiteSmoke}};
+            displays.Add(field,grid);
+            Add([grid],()=>profile!=null && grid.Columns.Count>0);
+        }
+        void RenderProfile()
+        {
+            if(driverNote!=null)driverNote.ForeColor=profile?.ExternalDriver==true?Color.Gold:ForeColor;
+            foreach(var (id,grid) in displays) {
+                grid.Columns.Clear();
+                if(profile==null)continue;
+                var curve=profile.Curves.SingleOrDefault(t=>t.Field==id);
+                void Column(string name,int width){
+                    int index=grid.Columns.Add("c"+grid.Columns.Count,name);
+                    grid.Columns[index].Width=width;
+                    grid.Columns[index].SortMode=DataGridViewColumnSortMode.NotSortable;
+                }
+                string pressure(decimal v)=>(v*prefs.PressureFactor).ToString("0.###");
+                if(curve==null){
+                    if(id!=25)continue;
+                    Column(F(25)+" (cc/min @ 3 bar)",320);
+                    grid.Rows.Add(new object[]{profile.Flow});grid.Height=51;continue;
+                }
+                bool hasPressure=curve.Y.Length>1 || curve.Y[0]!=0;
+                Column((hasPressure?prefs["pressureUnit"]+" / ":"")+(id==25?prefs["pressureUnit"]:id==35?"V":"ms"),130);
+                int width=Math.Clamp(512/curve.X.Length,65,112);
+                foreach(var x in curve.X)Column(id==25?pressure(x):x.ToString(),width);
+                for(int r=0;r<curve.Y.Length;r++){
+                    var row=new object[curve.X.Length+1];
+                    row[0]=hasPressure?pressure(curve.Y[r]):id==25?"cc/min":"ms";
+                    for(int i=0;i<curve.X.Length;i++)row[i+1]=curve.Values[r*curve.X.Length+i];
+                    grid.Rows.Add(row);
+                }
+                grid.Height=30+grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible)+
+                    (130+width*curve.X.Length>640?SystemInformation.HorizontalScrollBarHeight:0);
+                grid.AccessibleName=F(id);
+            }
+        }
+        bool filtering=false;
+        void Filter(string query)
+        {
+            filtering=true;
+            try{
+                injector.BeginUpdate();
+                injector.Items.Clear();
+                string compact(string s)=>string.Concat(s.Where(char.IsLetterOrDigit));
+                var token=compact(query);
+                injector.Items.AddRange(names.Where(n=>compact(n).Contains(token,StringComparison.OrdinalIgnoreCase)).ToArray());
+                injector.Text=query;
+                injector.SelectionStart=query.Length;
+                injector.SelectionLength=0;
+            }finally{injector.EndUpdate();filtering=false;}
+        }
+        void Restore(){
+            Filter("");
+            injector.SelectedItem=profile?.Name??names[0];
+        }
+        injector.TextUpdate+=(_,_)=>{
+            if(filtering)return;
+            var query=injector.Text;
+            Filter(query);
+            injector.DroppedDown=injector.Items.Count>0;
+            Cursor.Current=Cursors.Default;
+            injector.SelectionStart=query.Length;injector.SelectionLength=0;
+        };
+        injector.SelectedIndexChanged+=(_,_)=>{
+            if(filtering || injector.SelectedItem is not string item)return;
+            var selected=catalog.FirstOrDefault(p=>p.Name==item);
+            if(selected==profile)return;
+            if(profile!=null)data.Remove(prefix+profile.Name);
+            profile=selected;
+            if(profile!=null)data[prefix+profile.Name]=1;
+            RenderProfile();Arrange();Save();
+        };
+        injector.Leave+=(_,_)=>Restore();
+        injector.DropDownClosed+=(_,_)=>{
+            if(!filtering && injector.IsHandleCreated)injector.BeginInvoke(new Action(()=>{
+                if(!injector.IsDisposed && !injector.DroppedDown && injector.SelectedIndex>=0)Restore();
+            }));
+        };
+        injector.KeyDown+=(_,e)=>{
+            if(e.KeyCode==Keys.Escape){Restore();e.SuppressKeyPress=true;}
+            if(e.KeyCode==Keys.Enter && injector.Items.Count==1){
+                injector.SelectedIndex=0;injector.DroppedDown=false;Restore();e.SuppressKeyPress=true;
+            }
+        };
         Pick(16,[toggle[0]],136,true);
         Row(18,Number("inj18",1,0,1,16));Row(19,Number("inj19",1,0,1,16));
         Group(20);
+        Display(25);manualOnly=true;
         var flow=Pick(21,[F(22),F(23),F(24)],385);
         Row(25,Number("inj25",0,2),"cc/min @ 3 bar",()=>flow.SelectedIndex==0);
         Line("flowP","kPa",[100,200,300,400,500],1,()=>flow.SelectedIndex!=0,true,0,true);
         Line("flowV","cc/min",new decimal[5],2,()=>flow.SelectedIndex==1);
         Line("flowT","cc/min",new decimal[5],2,()=>flow.SelectedIndex==2);
+        manualOnly=false;
         var tracking=Pick(26,[F(27),F(28),F(29)+" 1",F(29)+" 2"],335);
         Row(30,Number("inj30",0,1,0,5000,true),prefs["pressureUnit"],()=>tracking.SelectedIndex<2);
         Group(31);
+        Display(35);manualOnly=true;
         var method=Pick(32,[F(33),F(34)],310);
         Line("deadV",F(50)+" (V)",[8,10,12,14,16],1,null,true);
         Line("deadMs",F(35)+" (ms)",new decimal[5],3,()=>method.SelectedIndex==0);
@@ -181,18 +293,19 @@ internal sealed partial class StartWindow
             var label=groups[^1].rows[^1].fields[0];
             units.Add(()=>label.Text=PressureLabel());
         }
-        Group(36);
+        manualOnly=false;Group(36);Display(36);manualOnly=true;
         Line("pulseX","ms",[0,1,2,3,4],3,null,true);
         Line("pulseY",F(36)+" (ms)",new decimal[5],3,null,false,-100);
-        Group(37);
+        manualOnly=false;Group(37);Display(37);manualOnly=true;
         Line("minV",F(50)+" (V)",[8,10,12,14,16],1,null,true);
         Line("minMs","ms",new decimal[5],3);
+        manualOnly=false;RenderProfile();
         Group(38);
         Pick(39,["° BTDC","° ATDC"]);Pick(40,[F(41),F(42)]);
         Group(43);
         Line("angleR","RPM",[1000,2000,4000,6000,8000],0,null,true);
         Line("angleY","°",new decimal[5],1,null,false,-720);
-        PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();}finally{syncing=false;}};
+        PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
         scroll.Resize+=(_,_)=>Arrange();
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
         Arrange();return page;
