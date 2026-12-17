@@ -14,7 +14,8 @@ internal static class Program
         if (args is ["--verify", var directory])
         {
             LaunchPanel.Export();
-            StartChecks.Run(start, directory);
+            try { StartChecks.Run(start, directory); }
+            catch(Exception ex) { File.WriteAllText("verify-error.txt",ex.ToString()); Environment.ExitCode=1; }
             return;
         }
 
