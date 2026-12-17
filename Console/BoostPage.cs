@@ -143,6 +143,9 @@ internal sealed partial class StartWindow
             };
             points.CopyTo(v,i==7?9:14);
         }
+        var tableTitle=Caption("",12,23,240,23);
+        table.Controls.Add(tableTitle);
+        string[] sources=[L("bcEthanol"),L("revCool"),L("revTPS"),"RPM"];
         ComboBox Pick(int i,params string[] items)
         {
             var box=Selector(); box.Name="bcChoice"+i;
@@ -200,9 +203,6 @@ internal sealed partial class StartWindow
         Number(2); Number(3);
         Pick(4,L("bcBelow"),L("bcChange"));
         Number(5); Number(6);
-        var tableTitle=Caption("",12,23,240,23);
-        table.Controls.Add(tableTitle);
-        string[] sources=[L("bcEthanol"),L("revCool"),L("revTPS"),"RPM"];
         var horizontal=Pick(7,sources);
         var vertical=Pick(8,sources);
         horizontal.Location=new Point(207,191);
