@@ -4,7 +4,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    // TNREV001 matches config/rev_limit.h in the Proteus bench tests.
+    // TNREV002 stores the full desktop matrix separately from the legacy bench curve.
     private Panel RevPage()
     {
         var page=new Panel { Name="revPage",Dock=DockStyle.Fill,Visible=false };
@@ -21,8 +21,12 @@ internal sealed partial class StartWindow
         var tips=new ToolTip();
         page.Disposed+=(_,_)=>tips.Dispose();
         int[] values=[0,7000,5000,0,0,0,0,0,400,0,0,1,200,0,0,0,0,250,100,0,20,80,200,300,0,300,50,0,
-            0,25,45,65,95,120,6000,6000,6500,7500,7500,5000];
-        var path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"proteus-rev.bin");
+            0,25,45,65,95,120,6000,6000,6500,7500,7500,5000,
+            6000,6000,6500,7500,7500,5000,5333,5333,5667,7500,7500,5000,
+            4667,4667,4833,7500,7500,5000,4000,4000,4000,7500,7500,5000,0,25,50,75,100];
+        var legacy=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"proteus-rev.bin");
+        var path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"rev-table-v2.bin");
+        bool BadAxes()=>Enumerable.Range(29,5).Concat(Enumerable.Range(65,4)).Any(i=>values[i]<=values[i-1]);
         bool readable=true,ready=false,dirty=false;
         var checks=new List<Func<bool>>();
         var setters=new List<Action>();
@@ -53,14 +57,14 @@ internal sealed partial class StartWindow
         void SaveBench()
         {
             if(!ready || !readable || !dirty || path==null) return;
-            if(Enumerable.Range(29,5).Any(i=>values[i]<=values[i-1])) {
+            if(BadAxes()) {
                 hint.Text=L("revAxisError"); hint.ForeColor=Color.Gold; return;
             }
             string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
                 using(var writer=new BinaryWriter(File.Create(tmp))) {
-                    writer.Write("TNREV001"u8);
+                    writer.Write("TNREV002"u8);
                     foreach(var v in values) writer.Write(v);
                 }
                 File.Move(tmp,path,true);
@@ -146,20 +150,29 @@ internal sealed partial class StartWindow
         Choice(3,"revTC",toggle,second);
         Section("revTab",table);
         Choice(27,"revAxis",["revCool","revTPS","revSpeed"]);
-        for(int r=1;r>=0;r--) {
+        var matrix=new List<NumericUpDown>();
+        for(int r=4;r>=-1;r--) {
+            bool axis=r<0;
             var cells=new List<Control>();
-            var caption=Caption(r==0?L("revAxis"):"RPM",12,0,145,23);
-            cells.Add(caption);
-            for(int j=0;j<6;j++) {
-                var n=r==0?Field(28+j,-100,1000):Field(34+j,1,30000);
-                n.Width=73; n.Left=158+j*76;
-                n.AccessibleName=caption.Text+" "+(j+1);
-                cells.Add(n);
+            if(axis) cells.Add(Caption(L("revAxis"),12,0,145,23));
+            else {
+                cells.Add(Caption("TPS %",12,0,61,23));
+                var tps=Field(64+r,0,100);
+                tps.Left=76;tps.Width=77;tps.AccessibleName="TPS % "+(r+1);
+                cells.Add(tps);ShadeCells([tps],true);
             }
-            ShadeCells(cells.OfType<NumericUpDown>(),r==0);
+            for(int j=0;j<6;j++){
+                var n=axis?Field(28+j,-100,1000):Field(34+r*6+j,1,30000);
+                n.Width=75;n.Left=158+j*76;
+                n.AccessibleName=(axis?L("revAxis"):"RPM "+(r+1))+" "+(j+1);
+                cells.Add(n);
+                if(!axis)matrix.Add(n);
+            }
+            if(axis)ShadeCells(cells.OfType<NumericUpDown>(),true);
             sections[^1].box.Controls.AddRange(cells.ToArray());
             sections[^1].rows.Add((cells.ToArray(),()=>true));
         }
+        ShadeCells(matrix);
         void Mode(int offset)
         {
             Choice(7+offset,"revType",["revFuel","revIgn","revFI","revIF"]);
@@ -188,13 +201,23 @@ internal sealed partial class StartWindow
         Choice(24,"revPredict",toggle,help:"revPredictHelp");
         Row("revMax",Field(25,0,10000),predictive,"rpm");
         Row("revFactor",Field(26,0,1000),predictive,"ms");
-        if(path!=null && File.Exists(path)) {
+        bool fromLegacy=!File.Exists(path);
+        var sourceFile=fromLegacy?legacy:path;
+        if(sourceFile!=null && File.Exists(sourceFile)) {
             var defaults=values.ToArray();
             try {
-                var b=File.ReadAllBytes(path);
-                if(b.Length!=168 || !b.AsSpan(0,8).SequenceEqual("TNREV001"u8)) throw new InvalidDataException();
-                for(int i=0;i<values.Length;i++) values[i]=BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(8+i*4));
-                if(checks.Any(check=>!check()) || Enumerable.Range(29,5).Any(i=>values[i]<=values[i-1])) throw new InvalidDataException();
+                var b=File.ReadAllBytes(sourceFile);
+                int count=fromLegacy?40:values.Length;
+                if(b.Length!=8+count*4 || !b.AsSpan(0,8).SequenceEqual(fromLegacy?"TNREV001"u8:"TNREV002"u8)) throw new InvalidDataException();
+                for(int i=0;i<count;i++) values[i]=BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(8+i*4));
+                if(fromLegacy) {
+                    int[] initial=[0,20,40,60,80,100,7000,7000,7000,7000,7000,7000];
+                    if(values[27]==0 && values.Skip(28).Take(12).SequenceEqual(initial))
+                        Array.Copy(defaults,28,values,28,12);
+                    if(values[27]!=0 || !values.Skip(28).Take(12).SequenceEqual(defaults.Skip(28).Take(12)))
+                        for(int r=1;r<5;r++)Array.Copy(values,34,values,34+r*6,6);
+                }
+                if(checks.Any(check=>!check()) || BadAxes()) throw new InvalidDataException();
             } catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException) {
                 values=defaults; readable=false; scroll.Enabled=false;
                 hint.Text=L("revError"); hint.ForeColor=Color.Gold;

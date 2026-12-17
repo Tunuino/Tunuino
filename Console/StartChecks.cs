@@ -94,6 +94,8 @@ internal static class StartChecks
         foreach (var code in new[] { "en", "pt", "de", "fr" })
         {
             var path=Path.Combine(directory,code+"-settings.xml");
+            if(code=="pt")File.WriteAllText(Path.ChangeExtension(path,"oil-cut.json"),
+                """{"Rpm":[1000,2000,4000,6000,8000],"Kpa":[0,0,0,0,0]}""");
             using var form = new StartWindow(start, code,new Preferences(),path);
             form.WindowState = FormWindowState.Normal;
             form.ClientSize = new Size(920, 480);
@@ -250,11 +252,15 @@ internal static class StartChecks
             if(!Find("revValue17").Visible || !Find("revValue20").Visible || !Find("revValue25").Visible ||
                 Find("revValue8").Visible || Find("revValue1").Visible || !Find("revTabGroup").Visible)
                 throw new InvalidOperationException("Rev table and regulator");
+            decimal ReadCell(string key)=>((NumericUpDown)Find(key)).Value;
+            if(ReadCell("revValue46")!=5333 || ReadCell("revValue58")!=4000 || ReadCell("revValue68")!=100)
+                throw new InvalidOperationException("Rev matrix");
+            Capture(form,Path.Combine(directory,code+"-rev-table.png"));
             var axis=(NumericUpDown)Find("revValue29");
-            var bench=Path.ChangeExtension(path,"proteus-rev.bin");
+            var bench=Path.ChangeExtension(path,"rev-table-v2.bin");
             var original=File.ReadAllBytes(bench);
             axis.Value=0;
-            if(original.Length!=168 || !File.ReadAllBytes(bench).SequenceEqual(original)) throw new InvalidOperationException("Invalid axis persisted");
+            if(original.Length!=284 || !File.ReadAllBytes(bench).SequenceEqual(original)) throw new InvalidOperationException("Invalid axis persisted");
             axis.Value=21;
             if(code=="en") Capture(form,Path.Combine(directory,"regulator.png"));
             form.ClientSize=new Size(1000,710);
@@ -271,23 +277,23 @@ internal static class StartChecks
             SelectSetting("bcChoice1",1);
             if(!Find("bcTableGroup").Visible || Find("bcValue2").Visible) throw new InvalidOperationException("Boost table");
             var cell=(NumericUpDown)Find("bcValue25");
-            if(cell.Value!=275) throw new InvalidOperationException("Boost example");
+            if(cell.Value!=250 || ReadCell("bcValue9")!=1000 || ReadCell("bcValue17")!=399.9m || ReadCell("bcValue37")!=450) throw new InvalidOperationException("Boost example");
             SelectSetting("pressureUnit",1);
             SelectSetting("tempUnit",1);
-            if(cell.Value!=2.75m || ((NumericUpDown)Find("bcValue14")).Value!=140) throw new InvalidOperationException("Boost units");
+            if(cell.Value!=2.5m || ReadCell("bcValue14")!=0.999m) throw new InvalidOperationException("Boost units");
+            Capture(form,Path.Combine(directory,code+"-boost.png"));
             cell.Value=2.76m;
             SelectSetting("pressureUnit",0);
             SelectSetting("tempUnit",0);
             if(cell.Value!=276) throw new InvalidOperationException("Boost conversion");
-            var bcFile=Path.ChangeExtension(path,"proteus-boost.bin");
+            var bcFile=Path.ChangeExtension(path,"boost-table-v2.bin");
             var snapshot=File.ReadAllBytes(bcFile);
             ((NumericUpDown)Find("bcValue10")).Value=0;
             if(snapshot.Length!=160 || !snapshot.SequenceEqual(File.ReadAllBytes(bcFile))) throw new InvalidOperationException("Boost axis validation");
-            ((NumericUpDown)Find("bcValue10")).Value=25;
+            ((NumericUpDown)Find("bcValue10")).Value=2750;
             Application.DoEvents();
-            Capture(form,Path.Combine(directory,code+"-boost.png"));
-            SelectSetting("bcChoice7",1);
-            if(((ComboBox)Find("bcChoice8")).SelectedIndex!=0) throw new InvalidOperationException("Axis swap");
+            SelectSetting("bcChoice7",4);
+            if(((ComboBox)Find("bcChoice8")).SelectedIndex!=3) throw new InvalidOperationException("Axis swap");
             tree.SelectedNode=tree.Nodes[2].Nodes[2];
             if(!Find("lcPage").Visible || Find("lcField1").Visible) throw new InvalidOperationException("Lean disabled");
             SelectSetting("lcField0",1);
@@ -379,16 +385,20 @@ internal static class StartChecks
             Application.DoEvents();
             if(!Find("oilEnable").Visible || Find("oilMode").Visible) throw new InvalidOperationException("Oil disabled");
             SelectSetting("oilEnable",1);
-            SelectSetting("oilMode",1);
+
             var oilCell=(NumericUpDown)Find("oilPressure1");
             if(oilCell.Value!=200 || oilCell.BackColor==Find("oilPressure2").BackColor)throw new InvalidOperationException("Oil colors");
+            if(!Enumerable.Range(0,5).Select(i=>ReadCell("oilPressure"+i)).SequenceEqual(new decimal[]{100,200,500,500,500}) ||
+               !Enumerable.Range(0,5).Select(i=>ReadCell("oilRpm"+i)).SequenceEqual(new decimal[]{1000,2000,4000,6000,8000}))
+                throw new InvalidOperationException("Oil pressure reference");
+            Capture(form,Path.Combine(directory,code+"-oil.png"));
+            SelectSetting("oilMode",1);
             oilCell.Value=185;
             SelectSetting("pressureUnit",1);
             if(oilCell.Value!=1.85m) throw new InvalidOperationException("Oil units");
             SelectSetting("pressureUnit",0);
             if(!oilCell.Visible || oilCell.Value!=185) throw new InvalidOperationException("Oil table");
             Application.DoEvents();
-            Capture(form,Path.Combine(directory,code+"-oil.png"));
             tree.Nodes[3].Expand();
             tree.SelectedNode=tree.Nodes[3].Nodes[0];
             Application.DoEvents();
@@ -403,6 +413,13 @@ internal static class StartChecks
             Inj("deadMs0").Value=0.1m;
             if(Inj("deadMs0").BackColor==hot)throw new InvalidOperationException("Table colors");
             Inj("deadMs0").Value=2.68m;
+            SelectSetting("inj37",1);
+            if(Inj("minMs0").Value!=0)throw new InvalidOperationException("Minimum pulse");
+            SelectSetting("inj37",0);
+            SelectSetting("inj21",2);
+            if(Inj("flowP5").Value!=800 || Inj("flowT5").Value!=1500 || Inj("deadP6_0").Value!=4.288m)
+                throw new InvalidOperationException("Injection reference");
+            SelectSetting("inj21",0);
             SelectSetting("inj36",1);
             if(!Inj("pulseX28").Visible || Inj("pulseY1").Value!=0.291m)throw new InvalidOperationException("Pulse table");
             SelectSetting("inj36",0);

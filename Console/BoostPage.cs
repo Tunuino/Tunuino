@@ -4,7 +4,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    // TNBC0001 matches config/boost_cut.h in the Proteus bench tests.
+    // TNBC0002 is desktop-only and adds the Boost Target MAP axis.
     private Panel BoostPage()
     {
         var page=new Panel { Name="bcPage",Dock=DockStyle.Fill,Visible=false };
@@ -20,12 +20,15 @@ internal sealed partial class StartWindow
         page.Controls.AddRange([scroll,title,hint]);
         var tips=new ToolTip();
         page.Disposed+=(_,_)=>tips.Dispose();
-        // TNBC0001: 38 little-endian integers. Tenths of kPa, %, °C and RPM, ms.
-        int[] v=[0,0,2000,0,0,200,300,0,1,0,250,500,750,1000,600,800,1000,1050,
+        // Local table: 38 little-endian integers. Tenths of kPa, %, °C and RPM, ms.
+        int[] previous=[0,0,2000,0,0,200,300,0,1,0,250,500,750,1000,600,800,1000,1050,
             2000,2000,2000,2000,2000,2500,2625,2750,2875,3000,
             2500,2625,2750,2875,3000,2000,2000,2000,2000,2000];
-        int[] lower=[0,0,1,0,0,0,1,0,0],upper=[2,1,10000,60000,1,1000,1000,3,3];
-        int[] maxAxis=[1000,2000,1000,300000];
+        int[] v=[0,0,2000,0,0,200,300,3,4,10000,27500,45000,62500,80000,999,1999,2999,3999,
+            1500,1500,1500,1500,1500,2500,2500,2500,2500,2500,
+            3500,3500,3500,3500,3500,4500,4500,4500,4500,4500];
+        int[] lower=[0,0,1,0,0,0,1,0,0],upper=[2,1,10000,60000,1,1000,1000,4,4];
+        int[] maxAxis=[1000,2000,1000,300000,20000];
         bool Valid(int[] a)
         {
             for(int i=0;i<9;i++) if(a[i]<lower[i] || a[i]>upper[i]) return false;
@@ -37,14 +40,18 @@ internal sealed partial class StartWindow
             }
             return a.Skip(18).All(p=>p>=1 && p<=10000);
         }
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"proteus-boost.bin");
-        if(file!=null && File.Exists(file)) {
+        var legacy=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"proteus-boost.bin");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"boost-table-v2.bin");
+        bool fromLegacy=!File.Exists(file);
+        var inputFile=fromLegacy?legacy:file;
+        if(inputFile!=null && File.Exists(inputFile)) {
             try {
-                byte[] bytes=File.ReadAllBytes(file);
-                if(bytes.Length!=160 || !bytes.AsSpan(0,8).SequenceEqual("TNBC0001"u8)) throw new InvalidDataException();
+                byte[] bytes=File.ReadAllBytes(inputFile);
+                if(bytes.Length!=160 || !bytes.AsSpan(0,8).SequenceEqual(fromLegacy?"TNBC0001"u8:"TNBC0002"u8)) throw new InvalidDataException();
                 var decoded=Enumerable.Range(0,38).Select(i=>BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(8+i*4))).ToArray();
                 if(!Valid(decoded)) throw new InvalidDataException();
-                v=decoded;
+                if(fromLegacy && decoded.Skip(7).SequenceEqual(previous.Skip(7)))Array.Copy(decoded,v,7);
+                else v=decoded;
             } catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException) {
                 scroll.Enabled=false;
                 hint.Text=L("revError"); hint.ForeColor=Color.Gold;
@@ -59,7 +66,7 @@ internal sealed partial class StartWindow
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 using(var writer=new BinaryWriter(File.Create(tmp))) {
-                    writer.Write("TNBC0001"u8);
+                    writer.Write("TNBC0002"u8);
                     foreach(var x in v) writer.Write(x);
                 }
                 File.Move(tmp,file,true);
@@ -138,14 +145,15 @@ internal sealed partial class StartWindow
         {
             int[] points=(v[i],i) switch {
                 (1,8)=>[600,800,1000,1050],(1,7)=>[0,400,600,800,1000],
-                (3,7)=>[10000,25000,40000,55000,70000],(3,8)=>[10000,30000,50000,70000],
+                (4,8)=>[999,1999,2999,3999],(4,7)=>[999,1999,2999,3999,4999],
+                (3,7)=>[10000,27500,45000,62500,80000],(3,8)=>[10000,30000,50000,70000],
                 (_,7)=>[0,250,500,750,1000],_=>[0,300,600,1000]
             };
             points.CopyTo(v,i==7?9:14);
         }
         var tableTitle=Caption("",12,23,240,23);
         table.Controls.Add(tableTitle);
-        string[] sources=[L("bcEthanol"),L("revCool"),L("revTPS"),"RPM"];
+        string[] sources=[L("bcEthanol"),L("revCool"),L("revTPS"),"RPM",L("bcTargetMap")];
         ComboBox Pick(int i,params string[] items)
         {
             var box=Selector(); box.Name="bcChoice"+i;
@@ -170,7 +178,7 @@ internal sealed partial class StartWindow
         }
         decimal Display(int i,int raw)
         {
-            if(i==2 || i>=18) return raw*prefs.PressureFactor/10;
+            if(i==2 || i>=18 || i>=9 && v[i<14?7:8]==4) return raw*prefs.PressureFactor/10;
             if(i==3) return raw/1000m;
             if(i>=9 && v[i<14?7:8]==1 && prefs["tempUnit"]=="Fahrenheit") return raw*0.18m+32;
             return raw/10m;
@@ -231,6 +239,7 @@ internal sealed partial class StartWindow
                 combo.Items[0]=sources[0]+" (%)";
                 combo.Items[1]=sources[1]+(prefs["tempUnit"]=="Fahrenheit"?" (°F)":" (°C)");
                 combo.Items[2]=sources[2]+" (%)";
+                combo.Items[4]=sources[4]+" ("+prefs["pressureUnit"]+")";
                 combo.SelectedIndex=v[i];
             }
             foreach(var (i,n) in numbers) {
@@ -238,7 +247,7 @@ internal sealed partial class StartWindow
                 int source=i>=9 && i<18?v[i<14?7:8]:-1;
                 int min=pressure?1:source>=0?(source==1?-600:0):lower[i];
                 int max=pressure?10000:source>=0?maxAxis[source]:upper[i];
-                n.DecimalPlaces=pressure?(prefs["pressureUnit"]=="bar"?3:prefs["pressureUnit"]=="psi"?2:1):i==3?3:1;
+                n.DecimalPlaces=pressure || source==4?(prefs["pressureUnit"]=="bar"?3:prefs["pressureUnit"]=="psi"?2:1):i==3?3:1;
                 n.Minimum=Display(i,min); n.Maximum=Display(i,max);
                 n.Increment=Display(i,1)-Display(i,0);
                 n.Value=Display(i,v[i]);

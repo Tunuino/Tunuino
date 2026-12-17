@@ -52,6 +52,8 @@ internal sealed partial class StartWindow
         }
         oldDead=Keep("keepDead",oldDead);oldFlow=Keep("keepFlow",oldFlow);
         oldPulse=Keep("keepPulse",oldPulse);oldAngles=Keep("keepAngles",oldAngles);
+        bool customMin=Keep("keepMin",Enumerable.Range(0,5).Any(i=>data.GetValueOrDefault("minMs"+i)!=0 ||
+            data.TryGetValue("minV"+i,out var volts) && volts!=8+i*2));
         data["tableVersion"]=1;
         var units=new List<Action>();
         bool syncing=false;
@@ -333,8 +335,8 @@ internal sealed partial class StartWindow
         Line("pulseX","ms",oldPulse?[0,1,2,3,4]:[0m,0.125m,0.25m,0.375m,0.5m,0.625m,0.75m,0.875m,1m,1.125m,1.25m,1.375m,1.5m,1.625m,1.75m,1.875m,2m,2.125m,2.25m,2.375m,2.5m,2.625m,2.75m,2.875m,3m,3.125m,3.25m,3.375m,3.5m],3,()=>pulse.SelectedIndex==1,true);
         manualOnly=false;Group(37);Display(37);manualOnly=true;
         var minimum=Pick(37,[F(51),F(52)]);
-        Line("minMs","ms",new decimal[5],3,()=>minimum.SelectedIndex==1);
-        Line("minV",F(50)+" (V)",[8,10,12,14,16],1,()=>minimum.SelectedIndex==1,true);
+        Line("minMs","ms",new decimal[customMin?5:1],3,()=>minimum.SelectedIndex==1);
+        Line("minV",F(50)+" (V)",[8,10,12,14,16],1,()=>customMin && minimum.SelectedIndex==1,true);
         manualOnly=false;RenderProfile();
         Group(38);
         Pick(39,["° BTDC","° ATDC"]);Pick(40,[F(41),F(42)]);

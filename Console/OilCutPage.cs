@@ -11,6 +11,7 @@ internal sealed partial class StartWindow
         public decimal Runtime {get;set;}=5;
         public decimal Delay {get;set;}=1;
         public int[] Rpm {get;set;}=[1000,2000,4000,6000,8000];
+        public int TableVersion {get;set;}
         public decimal[] Kpa {get;set;}=[100,200,500,500,500];
         internal bool Valid()=>Runtime is >=0 and <=600 && Delay is >=0 and <=600 &&
             Rpm is {Length:5} && Kpa is {Length:5} && Kpa.All(p=>p is >=0 and <=5000) &&
@@ -64,6 +65,8 @@ internal sealed partial class StartWindow
             try {
                 var saved=JsonSerializer.Deserialize<OilSettings>(File.ReadAllText(file));
                 if(saved==null || !saved.Valid()) throw new InvalidDataException();
+                if(saved.TableVersion==0 && saved.Kpa.All(x=>x==0) && saved.Rpm.SequenceEqual(cfg.Rpm))
+                    saved.Kpa=cfg.Kpa;
                 cfg=saved;
             } catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) {
                 status.Text=L("revError"); scroll.Enabled=false;
@@ -76,6 +79,7 @@ internal sealed partial class StartWindow
             var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+                cfg.TableVersion=1;
                 File.WriteAllText(tmp,JsonSerializer.Serialize(cfg));
                 File.Move(tmp,file,true);
                 status.Text=L("aw37");
