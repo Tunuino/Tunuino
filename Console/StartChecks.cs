@@ -460,6 +460,28 @@ internal static class StartChecks
             if((decimal)((DataGridView)Find("preset25"))[0,0].Value! !=821 ||
                 ((DataGridView)Find("preset35")).Columns.Count!=7)throw new InvalidOperationException("Injector profile");
             Capture(form,Path.Combine(directory,code+"-injector.png"));
+            var fuelNodes=tree.Nodes[3].Nodes;
+            if(fuelNodes.Count!=1)throw new InvalidOperationException("Staging disabled");
+            SelectSetting("inj6",1);
+            if(fuelNodes.Count!=2)throw new InvalidOperationException("Staging enabled");
+            tree.SelectedNode=fuelNodes[1];
+            Application.DoEvents();
+            if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
+                Inj("sec_inj25").Value!=1690 || Inj("sec_deadMs0").Value!=1.63m ||
+                Inj("sec_deadMs5").Value!=0.71m || Inj("sec_pulseY1").Value!=0.291m ||
+                ((ComboBox)Find("sec_inj14")).Items.Count!=99)
+                throw new InvalidOperationException("Secondary defaults");
+            Capture(form,Path.Combine(directory,code+"-staged.png"));
+            SelectSetting("sec_inj54",2);
+            SelectSetting("sec_inj32",1);
+            if(!Inj("sec_stageVolts4").Visible || Inj("sec_deadP6_4").Value!=1.1m)
+                throw new InvalidOperationException("Secondary dead time");
+            Inj("sec_stageMin").Value=0.25m;
+            Inj("sec_inj25").Value=1688;
+            tree.SelectedNode=fuelNodes[0];
+            SelectSetting("inj6",0);
+            if(fuelNodes.Count!=1 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
@@ -482,6 +504,10 @@ internal static class StartChecks
                 reopened.Controls.Find("inj16",true).Single().Enabled) throw new InvalidOperationException("Injection persistence");
             if(((ComboBox)reopened.Controls.Find("inj14",true).Single()).SelectedIndex<=0)
                 throw new InvalidOperationException("Saved injector");
+            if(((ComboBox)reopened.Controls.Find("sec_inj54",true).Single()).SelectedIndex!=2 ||
+                ((NumericUpDown)reopened.Controls.Find("sec_stageMin",true).Single()).Value!=0.25m ||
+                ((NumericUpDown)reopened.Controls.Find("sec_inj25",true).Single()).Value!=1688)
+                throw new InvalidOperationException("Secondary persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");

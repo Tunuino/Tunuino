@@ -4,12 +4,12 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel InjectionPage()
+    private Panel InjectionPage(bool secondary,Action<bool>? onStaging=null)
     {
         string F(int id)=>L("fi"+id);
-        var page=new Panel {Name="injectionPage",Visible=false,Dock=DockStyle.Fill};
+        var page=new Panel {Name=secondary?"stagedPage":"injectionPage",Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
-        var title=Caption(F(0),0,0,500,26);
+        var title=Caption(F(secondary?6:0),0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
         title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
         title.Dock=DockStyle.Top;
@@ -17,7 +17,7 @@ internal sealed partial class StartWindow
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"injection.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,secondary?"secondary-injection.json":"injection.json");
         var data=new Dictionary<string,decimal>();
         if(file!=null && File.Exists(file)) {
             try {
@@ -92,7 +92,7 @@ internal sealed partial class StartWindow
         void Group(int id)
         {
             var box=new Panel {BackColor=PanelColor};
-            var label=Caption(F(id),10,0,500,18);
+            var label=Caption(F(secondary && id==13?59:id),10,0,500,18);
             label.AutoSize=true; label.Padding=new Padding(5,0,5,0);
             box.Controls.Add(label);
             box.Paint+=(_,e)=>{
@@ -117,7 +117,7 @@ internal sealed partial class StartWindow
             var help=Caption("?",x-18,0,16,22);
             help.ForeColor=Color.DeepSkyBlue; help.Cursor=Cursors.Help;
             help.Click+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                "https://www.maxxecu.com/webhelp/settings-fuel-fuel_inj_general.html"){UseShellExecute=true});
+                secondary?"https://www.maxxecu.com/webhelp/settings-fuel-staged_injection.html":"https://www.maxxecu.com/webhelp/settings-fuel-fuel_inj_general.html"){UseShellExecute=true});
             var label=Caption(suffix,x+field.Width+6,0,Math.Max(30,670-x-field.Width),22);
             if(id==16)driverNote=label;
             if(id==30) units.Add(()=>label.Text=prefs["pressureUnit"]);
@@ -133,10 +133,10 @@ internal sealed partial class StartWindow
         ComboBox Pick(int id,string[] options,int width=162,bool locked=false){
             var p=Selector();p.Width=width;p.Name="inj"+id;p.Enabled=!locked;
             p.Items.AddRange(options);
-            p.SelectedIndex=locked?0:(int)Read(p.Name,0,0,options.Length-1,0);
+            p.SelectedIndex=locked?0:(int)Read(p.Name,secondary && id==36?1:0,0,options.Length-1,0);
             if(!locked) p.SelectedIndexChanged+=(_,_)=>{
                 if(p.SelectedIndex<0)return;
-                data[p.Name]=p.SelectedIndex;Arrange();Save();
+                data["inj"+id]=p.SelectedIndex;Arrange();Save();
             };
             Row(id,p,id==16?F(17):"");
             return p;
@@ -178,13 +178,30 @@ internal sealed partial class StartWindow
             Add(fields.ToArray(),show);
         }
         string[] toggle=[L("oil2"),L("oil3")];
+        if(secondary){
+            Group(61);
+            var warning=Caption(F(62),12,0,650,40);
+            warning.ForeColor=Color.Gold;warning.AutoEllipsis=false;
+            Add([warning]);
+            Group(53);
+            var stageMode=Pick(54,[F(55),F(56),F(57)],438);
+            stageMode.DropDownWidth=550;
+            Add([Caption(F(60),12,0,650,30)],()=>stageMode.SelectedIndex!=0);
+            Row(58,Number("stageMin",0,3),"ms");
+        }else{
         Group(1);
         Pick(2,["VE","DUAL VE"]);
         Pick(3,[F(46)+" 720",F(47)+" 720",F(47)+" 360",F(47)+" 180",F(48)+" 360 (4T)",
             F(48)+" 360 (2T / Wankel)",F(48)+" 720",F(48)+" 720 "+F(49)],320);
-        Pick(4,toggle);Pick(5,toggle);Pick(6,toggle);
+        Pick(4,toggle);Pick(5,toggle);var staged=Pick(6,toggle);
+        onStaging?.Invoke(staged.SelectedIndex==1);
+        staged.SelectedIndexChanged+=(_,_)=>onStaging?.Invoke(staged.SelectedIndex==1);
+        }
         Group(7);
         var type=Pick(8,[F(9)+" (14.7)","E100 (9.0)","E85 (9.7)","E75 (10.2)",F(10)+" (6.4)","Flex fuel",F(11)],225);
+        if(secondary){
+            Row(8,Number("secondaryAfr",14.7m,2,0.01m,100),"AFR",()=>type.SelectedIndex==6);
+        }else{
         var afrCells=new List<NumericUpDown>();
         foreach(int rpm in new[]{18000,0}){
             var fields=new List<Control>{Caption("RPM "+rpm,12,0,200,22)};
@@ -196,6 +213,7 @@ internal sealed partial class StartWindow
         }
         Add([Caption("DIN 1 Active       0                         1",130,0,350,22)],()=>type.SelectedIndex==6);
         ShadeCells(afrCells);
+        }
         Pick(12,toggle);
         Group(13);
         var injector=Selector();
@@ -309,7 +327,7 @@ internal sealed partial class StartWindow
         Group(20);
         Display(25);manualOnly=true;
         var flow=Pick(21,[F(22),F(23),F(24)],385);
-        Row(25,Number("inj25",819,2),"cc/min @ 3 bar",()=>flow.SelectedIndex==0);
+        Row(25,Number("inj25",secondary?1690:819,2),"cc/min @ 3 bar",()=>flow.SelectedIndex==0);
         Line("flowP","kPa",oldFlow?[100,200,300,400,500]:[300,400,500,600,700,800],1,()=>flow.SelectedIndex!=0,true,0,true);
         Line("flowV","cc/min",oldFlow?new decimal[5]:[1000,1100,1200,1300,1400,1500],2,()=>flow.SelectedIndex==1);
         Line("flowT","cc/min",oldFlow?new decimal[5]:[1000,1100,1200,1300,1400,1500],2,()=>flow.SelectedIndex==2);
@@ -319,30 +337,39 @@ internal sealed partial class StartWindow
         Group(31);
         Display(35);manualOnly=true;
         var method=Pick(32,[F(33),F(34)],310);
-        Line("deadMs",F(35)+" (ms)",oldDead?new decimal[5]:[2.68m,1.83m,1.39m,1.14m,0.98m,0.83m],2,()=>method.SelectedIndex==0);
+        Line("deadMs",F(35)+" (ms)",secondary ? [1.63m,1.30m,1.03m,0.91m,0.80m,0.71m]:oldDead?new decimal[5]:[2.68m,1.83m,1.39m,1.14m,0.98m,0.83m],2,()=>method.SelectedIndex==0);
         decimal[][] times=[[2.68m,2.31m,1.94m,1.57m,1.2m,0.83m],[3.002m,2.588m,2.173m,1.759m,1.344m,0.93m],[3.323m,2.864m,2.405m,1.947m,1.488m,1.029m],[3.645m,3.142m,2.639m,2.135m,1.632m,1.129m],[3.966m,3.418m,2.871m,2.323m,1.776m,1.228m],[4.288m,3.696m,3.104m,2.512m,1.92m,1.328m]];
         for(int j=1;j<=(oldDead?5:6);j++){
             int kpa=(oldDead?j:j+2)*100;
             string PressureLabel()=>(kpa*prefs.PressureFactor).ToString("0.###")+" "+prefs["pressureUnit"]+" (ms)";
-            Line("deadP"+j+"_",PressureLabel(),oldDead?new decimal[5]:times[j-1],3,()=>method.SelectedIndex==1);
+            Line("deadP"+j+"_",PressureLabel(),secondary ? [1.1m,1.1m,1.1m,1.1m,1.1m]:oldDead?new decimal[5]:times[j-1],3,()=>method.SelectedIndex==1);
             var label=groups[^1].rows[^1].fields[0];
             units.Add(()=>label.Text=PressureLabel());
         }
-        Line("deadV",F(50)+" (V)",oldDead?[8,10,12,14,16]:[8,10,12,14,16,18],2,null,true);
+        Line("deadV",F(50)+" (V)",oldDead?[8,10,12,14,16]:[8,10,12,14,16,18],2,()=>!secondary || method.SelectedIndex==0,true);
+        if(secondary)Line("stageVolts",F(50)+" (V)",[8,10,12,14,16],2,()=>method.SelectedIndex==1,true);
         manualOnly=false;Group(36);Display(36);manualOnly=true;
         var pulse=Pick(36,[F(51),F(52)]);
         Line("pulseY",F(36)+" (ms)",oldPulse?new decimal[5]:[0m,0.291m,0.239m,0.193m,0.151m,0.116m,0.086m,0.063m,0.044m,0.03m,0.02m,0.013m,0.009m,0.007m,0.006m,0.006m,0.006m,0.007m,0.007m,0.007m,0.007m,0.006m,0.005m,0.003m,0.002m,0.001m,0m,0m,0m],3,()=>pulse.SelectedIndex==1,false,-100);
         Line("pulseX","ms",oldPulse?[0,1,2,3,4]:[0m,0.125m,0.25m,0.375m,0.5m,0.625m,0.75m,0.875m,1m,1.125m,1.25m,1.375m,1.5m,1.625m,1.75m,1.875m,2m,2.125m,2.25m,2.375m,2.5m,2.625m,2.75m,2.875m,3m,3.125m,3.25m,3.375m,3.5m],3,()=>pulse.SelectedIndex==1,true);
+        manualOnly=false;
+        if(!secondary){
         manualOnly=false;Group(37);Display(37);manualOnly=true;
         var minimum=Pick(37,[F(51),F(52)]);
         Line("minMs","ms",new decimal[customMin?5:1],3,()=>minimum.SelectedIndex==1);
         Line("minV",F(50)+" (V)",[8,10,12,14,16],1,()=>customMin && minimum.SelectedIndex==1,true);
-        manualOnly=false;RenderProfile();
+        manualOnly=false;
         Group(38);
         Pick(39,["° BTDC","° ATDC"]);Pick(40,[F(41),F(42)]);
         Group(43);
         Line("angleY","°",new decimal[oldAngles?5:8],1,null,false,-720);
         Line("angleR","RPM",oldAngles?[1000,2000,4000,6000,8000]:[1000,2000,3000,4000,5000,6000,7000,8000],0,null,true);
+        }else{
+            foreach(var section in groups)
+                foreach(Control field in section.box.Controls)
+                    if(field.Name.Length>0)field.Name="sec_"+field.Name;
+        }
+        RenderProfile();
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
         scroll.Resize+=(_,_)=>Arrange();
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
