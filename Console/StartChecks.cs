@@ -123,9 +123,9 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            if(helpIcons.Any(c=>c.Tag is not StartWindow.HelpTopic) ||
-                helpIcons.Select(c=>c.Tag).Distinct().Count()!=Enum.GetValues<StartWindow.HelpTopic>().Length)
-                throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Tag).Distinct()));
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Select(t=>"topicHelp"+t).ToHashSet();
+            if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
+                throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
             form.ClientSize = new Size(920, 480);
             form.Show();

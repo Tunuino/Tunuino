@@ -28,7 +28,7 @@ internal sealed partial class StartWindow
 
     private void BindHelp(Label icon,HelpTopic topic)
     {
-        icon.Tag=topic;
+        icon.Name="topicHelp"+topic;
         icon.AccessibleName="Tunuino Documentation · "+topic;
         icon.Cursor=Cursors.Hand;
         icon.Click+=(_,_)=>OpenDocumentation(topic);
