@@ -91,6 +91,8 @@ internal sealed partial class StartWindow : Form
         var revPage=RevPage();
         var boost=limits.Nodes.Add(L("bcPage"));
         var boostPage=BoostPage();
+        var lean=limits.Nodes.Add(L("lcPage"));
+        var leanPage=LeanPage();
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
         navigation.Controls.Add(outline);
@@ -178,6 +180,7 @@ internal sealed partial class StartWindow : Form
             lockPage.Visible=tree.SelectedNode==lockNode;
             revPage.Visible=tree.SelectedNode==rev;
             boostPage.Visible=tree.SelectedNode==boost;
+            leanPage.Visible=tree.SelectedNode==lean;
             tree.Invalidate();
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node!=null && tree.SelectedNode?.Parent==e.Node) tree.SelectedNode = home; };
@@ -189,6 +192,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(lockPage);
         Controls.Add(revPage);
         Controls.Add(boostPage);
+        Controls.Add(leanPage);
         Controls.Add(optionsPage);
         Controls.Add(updates);
         Controls.Add(page);

@@ -254,6 +254,32 @@ internal static class StartChecks
             Capture(form,Path.Combine(directory,code+"-boost.png"));
             SelectSetting("bcChoice7",1);
             if(((ComboBox)Find("bcChoice8")).SelectedIndex!=0) throw new InvalidOperationException("Axis swap");
+            tree.SelectedNode=tree.Nodes[2].Nodes[2];
+            if(!Find("lcPage").Visible || Find("lcField1").Visible) throw new InvalidOperationException("Lean disabled");
+            SelectSetting("lcField0",1);
+            NumericUpDown Lean(int i)=>(NumericUpDown)Find("lcField"+i);
+            if(!Lean(5).Visible || Lean(6).Visible || !Lean(8).Visible || Lean(12).Visible)
+                throw new InvalidOperationException("Lean fixed");
+            SelectSetting("pressureUnit",1);
+            if(Lean(1).Value!=1.8m) throw new InvalidOperationException("Lean MAP");
+            SelectSetting("pressureUnit",0);
+            if(code=="en") Capture(form,Path.Combine(directory,"lean-fixed.png"));
+            var leanFile=Path.ChangeExtension(path,"proteus-lean.bin");
+            var good=File.ReadAllBytes(leanFile);
+            Lean(8).Value=1;
+            if(good.Length!=60 || !good.SequenceEqual(File.ReadAllBytes(leanFile))) throw new InvalidOperationException("Lean delay");
+            SelectSetting("lcField7",0);
+            if(Lean(8).Visible) throw new InvalidOperationException("Soft cut hidden");
+            SelectSetting("lcField7",1);
+            Lean(8).Value=0.4m;
+            Lean(9).Value=0.8m;
+            Lean(2).Value=3000;
+            SelectSetting("lcField4",1);
+            SelectSetting("lcField10",1);
+            if(Lean(5).Visible || !Lean(6).Visible || !Lean(12).Visible || Lean(1).Value!=180)
+                throw new InvalidOperationException("Lean target");
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-lean.png"));
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
@@ -263,6 +289,9 @@ internal static class StartChecks
             if(((NumericUpDown)reopened.Controls.Find("bcValue25",true).Single()).Value!=276 ||
                 ((NumericUpDown)reopened.Controls.Find("bcValue3",true).Single()).Value!=0.125m)
                 throw new InvalidOperationException("Boost persistence");
+            if(((NumericUpDown)reopened.Controls.Find("lcField9",true).Single()).Value!=0.8m ||
+                ((ComboBox)reopened.Controls.Find("lcField4",true).Single()).SelectedIndex!=1)
+                throw new InvalidOperationException("Lean persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");
