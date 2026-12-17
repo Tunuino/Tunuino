@@ -61,7 +61,7 @@ internal sealed partial class StartWindow
         }
         Panel Section(string key)
         {
-            var box=new Panel { Name=key+"Group",BackColor=PanelColor };
+            var box=new Panel { Name="lean_"+key+"Group",BackColor=PanelColor };
             var label=Caption(L(key),10,0,200,20);
             label.AutoSize=true;
             label.Padding=new Padding(5,1,7,0);
