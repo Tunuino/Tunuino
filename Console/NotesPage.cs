@@ -51,7 +51,7 @@ internal sealed partial class StartWindow
             try
             {
                 var response=await Task.Run(()=>Usb.ExchangeNote(board,edit));
-                if(IsDisposed || board!=connected && !write) return;
+                if(IsDisposed || board!=connected && (!write || owner==null)) return;
                 owner=board;
                 saved=response;
                 if(!write) field.Text=response.Text;
@@ -82,6 +82,14 @@ internal sealed partial class StartWindow
         }
         notesState=state=>{
             var next=state.Info!=null && (state.Info.Features&4)!=0 ? state.Board : null;
+            if(state.Access is {Open:false} policy && (policy.Mask&4)!=0) {
+                connected=owner=null;
+                saved=null;
+                field.Clear();
+                field.ClearUndo();
+                field.ReadOnly=true;
+                return;
+            }
             if(next==connected) return;
             connected=next;
             if(dirty()) {

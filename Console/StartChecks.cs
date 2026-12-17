@@ -38,6 +38,12 @@ internal static class StartChecks
         if(ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.4.firmware")).Version!="0.1.4")
             throw new InvalidDataException();
         var note=new ProteusUsb.Note(7,"Motor ä / afinação\r\n123");
+        var lockBody=ProteusUsb.NoteRequest(testBoard,null);
+        "TNPOLI01"u8.CopyTo(lockBody);
+        lockBody[24]=1; lockBody[25]=4;
+        if(ProteusUsb.DecodePolicy(testBoard,ProteusUsb.Frame(lockBody)) is not {Active:true,Open:false,Mask:4}) throw new InvalidOperationException();
+        lockBody[25]=8;
+        try { ProteusUsb.DecodePolicy(testBoard,ProteusUsb.Frame(lockBody)); throw new InvalidOperationException(); } catch(InvalidDataException) {}
         var request=ProteusUsb.NoteRequest(testBoard,note);
         if(!request.AsSpan(0,8).SequenceEqual("TNWRITE1"u8) || request.Length!=2056 ||
            !ProteusUsb.NoteRequest(testBoard,null).AsSpan(0,8).SequenceEqual("TNREAD01"u8)) throw new InvalidOperationException();
@@ -174,6 +180,19 @@ internal static class StartChecks
             if(Preferences.Load(exported).RowHeight!=34) throw new InvalidOperationException("Export");
             File.WriteAllText(exported,"<invalid/>");
             try { Preferences.Load(exported); throw new InvalidOperationException("Invalid import"); } catch(InvalidDataException) {}
+            tree.SelectedNode=tree.Nodes[1].Nodes[7];
+            if(!Find("ecuLockPage").Visible || Find("pwNew").Enabled) throw new InvalidOperationException("Lock offline");
+            form.DisplayUsb(new("connectedUsb",testBoard,details));
+            if(Find("pwNew").Enabled) throw new InvalidOperationException("Legacy lock");
+            var policy=new ProteusUsb.Policy(1,true,5,"","Tuner","contact",false,"");
+            form.DisplayUsb(new("connectedUsb",testBoard,details with {Features=15},policy));
+            if(!Find("pwUnlock").Visible || Find("pwNew").Visible || !tree.Nodes[1].Nodes[4].Text.StartsWith("[L] ") ||
+                tree.Nodes[1].Nodes[1].Text.StartsWith("[L] ")) throw new InvalidOperationException("Lock state");
+            Capture(form,Path.Combine(directory,code+"-lock.png"));
+            form.DisplayUsb(new("connectedUsb",testBoard,details with {Features=15},policy with {Open=true}));
+            if(!Find("pwDelete").Visible) throw new InvalidOperationException("Session");
+            form.DisplayUsb(new("offlineUsb"));
+            if(tree.Nodes[1].Nodes[4].Text.StartsWith("[L] ")) throw new InvalidOperationException("Reset lock");
             tree.SelectedNode = tree.Nodes[1].Nodes[6];
             if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
                 throw new InvalidOperationException("Update navigation failed");

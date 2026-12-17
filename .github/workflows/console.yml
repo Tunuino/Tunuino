@@ -34,7 +34,7 @@ jobs:
       - name: Check offline startup and Proteus F4 selection
         run: |
           $process = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
-          if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 18) { throw 'Start verification failed' }
+          if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 21) { throw 'Start verification failed' }
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
       - name: Build and verify Windows installer
         run: |
@@ -45,7 +45,7 @@ jobs:
           $p = Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$env:RUNNER_TEMP\test" -Wait -PassThru
           if ($p.ExitCode -or (Get-FileHash "$env:RUNNER_TEMP\test\Tunuino.exe").Hash -ne (Get-FileHash dist/Tunuino.exe).Hash) {throw 'Installation failed'}
           if ((Get-FileHash "$env:RUNNER_TEMP\test\LICENSE").Hash -ne (Get-FileHash LICENSE).Hash) {throw 'License missing'}
-          if ((Get-FileHash "$env:RUNNER_TEMP\test\Firmware\Tunuino-Proteus-0.1.4.firmware").Hash -ne 'C7E9889CE01AE2B3EC5157D102199F38A33BC3F3B958240267D82E1352877F6B') {throw 'Firmware package mismatch'}
+          if ((Get-FileHash "$env:RUNNER_TEMP\test\Firmware\Tunuino-Proteus-0.1.5.firmware").Hash -ne '50B5B9B00CB08585277B6F8C0C2BDDC228710E19A548E61D8864FF84D6413F22') {throw 'Firmware package mismatch'}
           @{Version=$v;Sha256=(Get-FileHash $exe).Hash} | ConvertTo-Json | Set-Content installer/output/latest.json
           Get-Content installer/output/latest.json
       - uses: actions/upload-artifact@v4

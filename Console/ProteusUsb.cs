@@ -10,7 +10,7 @@ internal sealed partial class ProteusUsb
 {
     internal record Identity(string Firmware,string Serial);
     internal record Details(uint Checksum,byte Loader,byte Keys,byte Features);
-    internal record State(string Status, Identity? Board = null,Details? Info = null);
+    internal record State(string Status, Identity? Board = null,Details? Info = null,Policy? Access = null);
 
     internal static Details DecodeDetails(byte[] packet, Identity board)
     {
@@ -111,14 +111,18 @@ internal sealed partial class ProteusUsb
         if(Decode(packet) is not Identity board) { Close(); return new("invalidUsb"); }
         var details=packet.AsSpan(18,4).SequenceEqual("TN01"u8)
             ? DecodeDetails(Query(port,"TNINFO01"u8),board) : null;
-        return new("connectedUsb",board,details);
+        Policy? access=null;
+        if(details!=null && (details.Features&8)!=0)
+            access=ReadPolicy(board,LockMessage(board,"TNLOCK01"u8,0));
+        return new("connectedUsb",board,details,access);
     }
 
     static byte[] Query(SerialPort port,ReadOnlySpan<byte> command,int length=38,int timeout=1500)
     {
         port.DiscardInBuffer();
         var request=Frame(command);
-        port.Write(request,0,request.Length);
+        try { port.Write(request,0,request.Length); }
+        finally { Array.Clear(request); }
         var packet=new byte[length];
         var timer=Stopwatch.StartNew();
         int received=0;
@@ -142,7 +146,7 @@ internal sealed partial class ProteusUsb
                 lock(gate) {
                 State state;
                 try { state=Poll(); }
-                catch(Exception e) when(e is IOException or TimeoutException or UnauthorizedAccessException
+                catch(Exception e) when(e is IOException or InvalidDataException or TimeoutException or UnauthorizedAccessException
                     or InvalidOperationException or ArgumentException or System.Security.SecurityException)
                 {
                     Close();

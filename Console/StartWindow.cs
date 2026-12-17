@@ -84,6 +84,8 @@ internal sealed partial class StartWindow : Form
         var options=config.Nodes.Add(L("appSettings"));
         var optionsPage=SettingsPage();
         var update = config.Nodes.Add(L("update"));
+        var lockNode=config.Nodes.Add(L("ecuLock"));
+        var lockPage=LockPage(tree,lockNode,engine,logging,notes);
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
         navigation.Controls.Add(outline);
@@ -168,6 +170,7 @@ internal sealed partial class StartWindow : Form
             notesPage.Visible=tree.SelectedNode==notes;
             optionsPage.Visible=tree.SelectedNode==options;
             updates.Visible = tree.SelectedNode == update;
+            lockPage.Visible=tree.SelectedNode==lockNode;
             tree.Invalidate();
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node == config && tree.SelectedNode?.Parent == config) tree.SelectedNode = home; };
@@ -176,6 +179,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(logger);
         Controls.Add(editor);
         Controls.Add(notesPage);
+        Controls.Add(lockPage);
         Controls.Add(optionsPage);
         Controls.Add(updates);
         Controls.Add(page);
@@ -184,7 +188,8 @@ internal sealed partial class StartWindow : Form
         DisplayUsb = state => {
             var board=state.Board;
             target=board;
-            notesState(state);
+            lockState(state);
+            notesState(state.Access is {Open:false} p && (p.Mask&4)!=0 ? state with { Info=null } : state);
             firmwarePage.Controls.Find("ecuManualAction",true).Single().Enabled=!Flashing && CanInstall(board);
             offline.Text=L(state.Status);
             offline.BackColor=board==null ? Color.FromArgb(177,177,179) : Color.DarkGreen;
@@ -202,7 +207,7 @@ internal sealed partial class StartWindow : Form
             Field("bootVersion",info?.Loader>0 ? info.Loader.ToString() : null);
             Field("keysSet",info?.Keys==0 ? L("noKeysSupport") : null);
             Field("fwFeatures",info?.Features switch {
-                1 => L("usbId"), 2 => L("usbFlash"), 3 => L("usbBoth"), 7 => "USB + "+L("notes"), _ => null
+                1 => L("usbId"), 2 => L("usbFlash"), 3 => L("usbBoth"), 15 => "USB + "+L("notes")+" + "+L("ecuLock"), 7 => "USB + "+L("notes"), _ => null
             });
             if(board!=null && Ecu.SelectedIndex!=0) Ecu.SelectedIndex=0;
         };
