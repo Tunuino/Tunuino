@@ -113,8 +113,7 @@ internal sealed partial class StartWindow
             input.AccessibleName=O(id);
             var help=Caption("?",x-18,y,16,22);
             help.ForeColor=Color.DeepSkyBlue; help.Cursor=Cursors.Help;
-            help.Click+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                "https://www.maxxecu.com/webhelp/settings-limits-oil_pressure_cut.html"){UseShellExecute=true});
+            BindHelp(help,HelpTopic.OilCut);
             main.Controls.AddRange([Caption(O(id),12,y,x-32,22),help,input]);
             if(input is NumericUpDown) main.Controls.Add(Caption("s",x+111,y,40,22));
         }

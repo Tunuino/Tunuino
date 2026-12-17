@@ -50,7 +50,7 @@ internal sealed partial class StartWindow
             q.ForeColor=Color.DeepSkyBlue;
             q.Cursor=Cursors.Help;
             tips.SetToolTip(q,message);
-            q.Click+=(_,_)=>tips.Show(message,q,0,q.Height,4000);
+            BindHelp(q,HelpTopic.Logging);
             box.Controls.Add(q);
             return q;
         }

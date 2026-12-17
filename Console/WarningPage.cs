@@ -148,7 +148,7 @@ internal sealed partial class StartWindow
             string help=L("warnHelp"+i);
             tips.SetToolTip(q,help);
             tips.SetToolTip(caption,help);
-            q.Click+=(_,_)=>tips.Show(help,q,0,q.Height,6000);
+            BindHelp(q,HelpTopic.Warning);
             var n=fields[i]=new NumericUpDown {Name="warnValue"+i,Left=left,Top=y,Width=102,
                 AccessibleName=caption.Text,BorderStyle=BorderStyle.FixedSingle,BackColor=Color.WhiteSmoke};
             n.ValueChanged+=(_,_)=>{

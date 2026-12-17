@@ -127,7 +127,7 @@ internal sealed partial class StartWindow
         var tip=new ToolTip();
         page.Disposed+=(_,_)=>tip.Dispose();
         tip.SetToolTip(help,L("devWarning"));
-        help.Click+=(_,_)=>tip.Show(L("devWarning"),help,0,help.Height,4000);
+        BindHelp(help,HelpTopic.Firmware);
         advanced.Controls.Add(help);
         var show=Selector();
         show.Name="showDev";

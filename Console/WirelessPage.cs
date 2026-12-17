@@ -59,7 +59,7 @@ internal sealed partial class StartWindow
             help.Cursor = Cursors.Help;
             string detail = available ? hint ?? label : reason;
             tips.SetToolTip(help,detail);
-            help.Click += (_,_) => tips.Show(detail,help,0,help.Height,4000);
+            BindHelp(help,HelpTopic.Wireless);
             field.Name = name;
             field.AccessibleName = label;
             field.AccessibleDescription = detail;
@@ -115,7 +115,7 @@ internal sealed partial class StartWindow
             help.Cursor=Cursors.Help;
             string detail=bluetooth ? L("switchFunction") : reason;
             tips.SetToolTip(help,detail);
-            help.Click+=(_,_)=>tips.Show(detail,help,0,help.Height,4000);
+            BindHelp(help,HelpTopic.Wireless);
             switches.Controls.AddRange([help,input]);
         }
         return page;

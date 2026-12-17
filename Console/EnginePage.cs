@@ -56,7 +56,7 @@ internal sealed partial class StartWindow
             q.ForeColor=Color.DeepSkyBlue;
             q.Cursor=Cursors.Help;
             tips.SetToolTip(q,help ?? text+" "+unit);
-            q.Click += (_,_) => tips.Show(help ?? text+" "+unit,q,0,q.Height,4000);
+            BindHelp(q,HelpTopic.Engine);
             box.Controls.Add(q);
             field.AccessibleName=text;
             field.Location=new Point(204,y);

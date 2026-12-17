@@ -50,7 +50,7 @@ internal sealed partial class StartWindow
             q.Cursor=Cursors.Help;
             tips.SetToolTip(q,L(help));
             tips.SetToolTip(label,L(help));
-            q.Click+=(_,_)=>tips.Show(L(help),q,0,q.Height,6000);
+            BindHelp(q,HelpTopic.Egt);
             input.Name="egt_"+key;
             input.AccessibleName=L(key);
             input.Enabled=false;

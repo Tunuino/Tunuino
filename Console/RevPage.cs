@@ -107,7 +107,7 @@ internal sealed partial class StartWindow
             q.Cursor=Cursors.Help;
             string detail=L(help??key);
             tips.SetToolTip(label,L(key)); tips.SetToolTip(q,detail);
-            q.Click+=(_,_)=>tips.Show(detail,q,0,q.Height,4000);
+            BindHelp(q,HelpTopic.Rev);
             input.AccessibleName=L(key);
             input.Left=left;
             Control[] items=[label,q,input,Caption(unit,left+input.Width+7,0,90,23)];

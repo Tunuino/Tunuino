@@ -187,8 +187,7 @@ internal sealed partial class StartWindow
                 items.Add(unit);
             }
             q.Cursor=Cursors.Help;
-            q.Click+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                "https://www.maxxecu.com/webhelp/settings-limits-advanced_warning_outputs.html"){UseShellExecute=true});
+            BindHelp(q,HelpTopic.Advanced);
             sections[^1].box.Controls.AddRange(items.ToArray());
             sections[^1].rows.Add((items.ToArray(),when??(()=>true)));
         }

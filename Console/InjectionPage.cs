@@ -116,8 +116,7 @@ internal sealed partial class StartWindow
             field.Left=x; field.AccessibleName=F(id);
             var help=Caption("?",x-18,0,16,22);
             help.ForeColor=Color.DeepSkyBlue; help.Cursor=Cursors.Help;
-            help.Click+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                secondary?"https://www.maxxecu.com/webhelp/settings-fuel-staged_injection.html":"https://www.maxxecu.com/webhelp/settings-fuel-fuel_inj_general.html"){UseShellExecute=true});
+            BindHelp(help,secondary?HelpTopic.Secondary:HelpTopic.Injection);
             var label=Caption(suffix,x+field.Width+6,0,Math.Max(30,670-x-field.Width),22);
             if(id==16)driverNote=label;
             if(id==30) units.Add(()=>label.Text=prefs["pressureUnit"]);

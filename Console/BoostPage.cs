@@ -110,7 +110,7 @@ internal sealed partial class StartWindow
             q.ForeColor=Color.DeepSkyBlue;
             q.Cursor=Cursors.Help;
             tips.SetToolTip(q,L("bcH"+index));
-            q.Click+=(_,_)=>tips.Show(L("bcH"+index),q,0,q.Height,5000);
+            BindHelp(q,HelpTopic.Boost);
             input.Left=left; input.AccessibleName=label;
             units[index]=Caption(index==3?"s":index>=5?"%":"",left+input.Width+6,0,60,23);
             lines[index]=[Caption(label,12,0,left-33,23),q,input,units[index]];

@@ -7,6 +7,23 @@ internal static class StartChecks
     internal static void Run(XElement start, string directory)
     {
         Directory.CreateDirectory(directory);
+        var docs=Directory.CreateTempSubdirectory("Tunuino-Help-");
+        try{
+            var folder=Directory.CreateDirectory(Path.Combine(docs.FullName,"GitHub","Tunuino","Tunuino_Documentation","webhelp"));
+            foreach(var topic in Enum.GetValues<StartWindow.HelpTopic>()){
+                var filename=StartWindow.TopicFile(topic);
+                var topicPath=Path.Combine(folder.FullName,filename);
+                File.WriteAllText(topicPath,"""
+                    <title>Example</title><script>location='https://example.invalid'</script>
+                    <!--ZOOMRESTART--><p>Help &amp; text <a href="https://example.invalid">Test</a></p>
+                    <img src="https://example.invalid/x.png"><!-- hmpagebody_scroller -->
+                    """);
+                if(StartWindow.LocalTopic(docs.FullName,filename)!=topicPath)throw new InvalidOperationException(filename);
+                var rendered=StartWindow.ReadTopic(topicPath);
+                if(!rendered.Contains("Help &amp; text") || rendered.Contains("example.invalid") || rendered.Contains("<script"))
+                    throw new InvalidOperationException("Documentation isolation");
+            }
+        }finally{docs.Delete(true);}
         var body=new byte[32];
         "\0TUNUINO\x01\x01\x01\0\x07"u8.CopyTo(body);
         body[14]=2; body[15]=3; body[20]=42;
@@ -99,6 +116,16 @@ internal static class StartChecks
             if(code=="de")File.WriteAllText(Path.ChangeExtension(path,"injection.json"),
                 """{"inj3":0,"inj4":0,"inj5":0,"inj18":2,"inj19":3}""");
             using var form = new StartWindow(start, code,new Preferences(),path);
+            static IEnumerable<Control> HelpIcons(Control parent){
+                foreach(Control child in parent.Controls){
+                    if(child is Label && child.Text=="?")yield return child;
+                    foreach(var nested in HelpIcons(child))yield return nested;
+                }
+            }
+            var helpIcons=HelpIcons(form).ToArray();
+            if(helpIcons.Any(c=>c.Tag is not StartWindow.HelpTopic) ||
+                helpIcons.Select(c=>c.Tag).Distinct().Count()!=Enum.GetValues<StartWindow.HelpTopic>().Length)
+                throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Tag).Distinct()));
             form.WindowState = FormWindowState.Normal;
             form.ClientSize = new Size(920, 480);
             form.Show();

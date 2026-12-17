@@ -168,7 +168,7 @@ internal sealed partial class StartWindow
             string help=L(i==11?"bcH5":i==12?"bcH6":"lcH"+i);
             tips.SetToolTip(q,help);
             tips.SetToolTip(caption,help);
-            q.Click+=(_,_)=>tips.Show(help,q,0,q.Height,5000);
+            BindHelp(q,HelpTopic.Lean);
             string suffix=i switch { 2=>"rpm",3 or 11 or 12=>"%",6=>L("lcFormula"),8 or 9=>"s",_=>"" };
             var unit=i==1?mapUnit:Caption(suffix,0,0,i==6?250:38,22);
             unit.Left=left+field.Width+6;
