@@ -460,6 +460,9 @@ internal static class StartChecks
             if((decimal)((DataGridView)Find("preset25"))[0,0].Value! !=821 ||
                 ((DataGridView)Find("preset35")).Columns.Count!=7)throw new InvalidOperationException("Injector profile");
             Capture(form,Path.Combine(directory,code+"-injector.png"));
+            var alert=(Button)Find("configurationAlert");
+            var problems=(DataGridView)Find("tuneProblemList");
+            if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
             if(fuelNodes.Count!=1)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
@@ -472,6 +475,19 @@ internal static class StartChecks
                 ((ComboBox)Find("sec_inj14")).Items.Count!=99)
                 throw new InvalidOperationException("Secondary defaults");
             Capture(form,Path.Combine(directory,code+"-staged.png"));
+            if(!alert.Visible || problems.Rows.Count!=1)throw new InvalidOperationException("Missing warning");
+            var initialColor=alert.ForeColor;
+            var waitBlink=System.Diagnostics.Stopwatch.StartNew();
+            while(alert.ForeColor==initialColor && waitBlink.ElapsedMilliseconds<2500){
+                Application.DoEvents();System.Threading.Thread.Sleep(15);
+            }
+            if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
+            alert.PerformClick();
+            Application.DoEvents();
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[4].Nodes[0] || problems.Columns.Count!=4)
+                throw new InvalidOperationException("Tune problems navigation");
+            Capture(form,Path.Combine(directory,code+"-problems.png"));
+            tree.SelectedNode=fuelNodes[1];
             SelectSetting("sec_inj54",2);
             SelectSetting("sec_inj32",1);
             if(!Inj("sec_stageVolts4").Visible || Inj("sec_deadP6_4").Value!=1.1m)
@@ -480,7 +496,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(fuelNodes.Count!=1 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=1 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
@@ -508,6 +524,8 @@ internal static class StartChecks
                 ((NumericUpDown)reopened.Controls.Find("sec_stageMin",true).Single()).Value!=0.25m ||
                 ((NumericUpDown)reopened.Controls.Find("sec_inj25",true).Single()).Value!=1688)
                 throw new InvalidOperationException("Secondary persistence");
+            if(((DataGridView)reopened.Controls.Find("tuneProblemList",true).Single()).Rows.Count!=1)
+                throw new InvalidOperationException("Restored staged warning");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");

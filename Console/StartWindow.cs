@@ -103,7 +103,16 @@ internal sealed partial class StartWindow : Form
         var injectionNode=fuelGroup.Nodes.Add(L("fi0"));
         var advancedPage=AdvancedPage();
         var stagedNode=new TreeNode(L("fi6"));
+        var diagnostics=tree.Nodes.Add(L("tp0"));
+        var problemsNode=diagnostics.Nodes.Add(L("tp1"));
+        var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
+            diagnostics.Expand();
+            tree.SelectedNode=problemsNode;
+            problemsNode.EnsureVisible();
+        },out var showProblem);
         void ShowStaged(bool enabled){
+            // Output assignment is not available in the desktop configuration yet.
+            showProblem(enabled);
             if(enabled && stagedNode.Parent==null)fuelGroup.Nodes.Add(stagedNode);
             if(!enabled && stagedNode.Parent!=null)stagedNode.Remove();
         }
@@ -181,7 +190,7 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup) return;
+            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -202,6 +211,7 @@ internal sealed partial class StartWindow : Form
             warningPage.Visible=tree.SelectedNode==warnings;
             advancedPage.Visible=tree.SelectedNode==advanced;
             injectionPage.Visible=tree.SelectedNode==injectionNode;
+            problemsPage.Visible=tree.SelectedNode==problemsNode;
             stagedPage.Visible=tree.SelectedNode==stagedNode;
             oilCutPage.Visible=tree.SelectedNode==oilCut;
             tree.Invalidate();
@@ -219,6 +229,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(egtPage);
         Controls.Add(warningPage);
         Controls.Add(advancedPage);
+        Controls.Add(problemsPage);
         Controls.Add(stagedPage);
         Controls.Add(injectionPage);
         Controls.Add(oilCutPage);
