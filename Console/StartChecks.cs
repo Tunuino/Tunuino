@@ -280,6 +280,31 @@ internal static class StartChecks
                 throw new InvalidOperationException("Lean target");
             Application.DoEvents();
             Capture(form,Path.Combine(directory,code+"-lean.png"));
+            tree.SelectedNode=tree.Nodes[2].Nodes[3];
+            var egtView=Find("egtPage");
+            void CheckEgt()
+            {
+                var controls=Fields(egtView).ToArray();
+                if((bool?)start.Elements("ecu").Single().Attribute("onboardEgt")!=false ||
+                   !egtView.Visible || controls.Length!=8 || controls.Any(c=>c.Enabled || c.TabStop) ||
+                   ((ComboBox)Find("egt_egtEnable")).Items.Count!=1 || ((ComboBox)Find("egt_egtEnable")).SelectedIndex!=0)
+                    throw new InvalidOperationException("Proteus EGT must be locked");
+            }
+            CheckEgt();
+            form.DisplayUsb(new("connectedUsb",testBoard,details with {Features=15},policy with {Open=true}));
+            SelectSetting("pressureUnit",1);
+            SelectSetting("tempUnit",1);
+            CheckEgt();
+            if(decimal.Parse(Find("egt_lcMap").Text)!=1.8m || Find("egt_egtTemp").Text!="1832" ||
+               Find("egt_egtTempUnit").Text!="°F") throw new InvalidOperationException("EGT example units");
+            SelectSetting("pressureUnit",0);
+            SelectSetting("tempUnit",0);
+            form.DisplayUsb(new("offlineUsb"));
+            CheckEgt();
+            if(decimal.Parse(Find("egt_lcMap").Text)!=180m || Find("egt_egtTemp").Text!="1000")
+                throw new InvalidOperationException("EGT reference");
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-egt.png"));
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
