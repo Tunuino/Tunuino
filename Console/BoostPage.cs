@@ -149,7 +149,7 @@ internal sealed partial class StartWindow
         ComboBox Pick(int i,params string[] items)
         {
             var box=Selector(); box.Name="bcChoice"+i;
-            box.Width=i==4?336:i>=7?225:255;
+            box.Width=i==4?336:i>=7?305:255;
             box.DropDownWidth=Math.Max(box.Width,370);
             box.Items.AddRange(items); box.SelectedIndex=v[i];
             choices.Add(i,box);
@@ -205,9 +205,9 @@ internal sealed partial class StartWindow
         Number(5); Number(6);
         var horizontal=Pick(7,sources);
         var vertical=Pick(8,sources);
-        horizontal.Location=new Point(207,191);
+        horizontal.Location=new Point(245,191);
         vertical.Location=new Point(14,32);
-        tableTitle.Location=new Point(260,32);
+        tableTitle.Location=new Point(336,32);
         horizontal.AccessibleName="X"; vertical.AccessibleName="Y";
         tips.SetToolTip(horizontal,L("bcAxisHelp")); tips.SetToolTip(vertical,L("bcAxisHelp"));
         table.Controls.AddRange([horizontal,vertical]);

@@ -223,6 +223,7 @@ internal static class StartChecks
             if(original.Length!=168 || !File.ReadAllBytes(bench).SequenceEqual(original)) throw new InvalidOperationException("Invalid axis persisted");
             axis.Value=21;
             if(code=="en") Capture(form,Path.Combine(directory,"regulator.png"));
+            form.ClientSize=new Size(1000,710);
             tree.SelectedNode=tree.Nodes[2].Nodes[1];
             if(!Find("bcPage").Visible || Find("bcChoice1").Visible || Find("bcReactGroup").Visible)
                 throw new InvalidOperationException("Boost disabled");
