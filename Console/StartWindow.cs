@@ -95,6 +95,8 @@ internal sealed partial class StartWindow : Form
         var leanPage=LeanPage();
         var egt=limits.Nodes.Add(L("egtPage"));
         var egtPage=EgtPage();
+        var warnings=limits.Nodes.Add(L("warnPage"));
+        var warningPage=WarningPage();
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
         navigation.Controls.Add(outline);
@@ -184,6 +186,7 @@ internal sealed partial class StartWindow : Form
             boostPage.Visible=tree.SelectedNode==boost;
             leanPage.Visible=tree.SelectedNode==lean;
             egtPage.Visible=tree.SelectedNode==egt;
+            warningPage.Visible=tree.SelectedNode==warnings;
             tree.Invalidate();
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node!=null && tree.SelectedNode?.Parent==e.Node) tree.SelectedNode = home; };
@@ -197,13 +200,16 @@ internal sealed partial class StartWindow : Form
         Controls.Add(boostPage);
         Controls.Add(leanPage);
         Controls.Add(egtPage);
+        Controls.Add(warningPage);
         Controls.Add(optionsPage);
         Controls.Add(updates);
         Controls.Add(page);
         Controls.Add(navigation);
+        Controls.Add(warningStrip);
         Controls.Add(header);
         DisplayUsb = state => {
             var board=state.Board;
+            if(board==null || board!=target) ShowWarnings(null);
             target=board;
             lockState(state);
             notesState(state.Access is {Open:false} p && (p.Mask&4)!=0 ? state with { Info=null } : state);

@@ -305,6 +305,32 @@ internal static class StartChecks
                 throw new InvalidOperationException("EGT reference");
             Application.DoEvents();
             Capture(form,Path.Combine(directory,code+"-egt.png"));
+            tree.SelectedNode=tree.Nodes[2].Nodes[4];
+            NumericUpDown Warn(int i)=>(NumericUpDown)Find("warnValue"+i);
+            if(!Find("warnPage").Visible || Find("warningStrip").Visible ||
+               !Enumerable.Range(0,7).Select(i=>Warn(i).Value).SequenceEqual(new decimal[]{6500,180,100,0.100m,90,950,18}))
+                throw new InvalidOperationException("Warning levels");
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-warnings.png"));
+            var reading=new StartWindow.WarningSample(6501,1801,1001,941,840,901,9501,1801,true);
+            form.ShowWarnings(reading);
+            if(form.ActiveWarnings!=127 || !Find("warningStrip").Visible ||
+                Find("warnLive0").BackColor==Find("warningStrip").BackColor) throw new InvalidOperationException("Warning indicators");
+            if(code=="en") Capture(form,Path.Combine(directory,"warnings-simulated.png"));
+            form.ShowWarnings(reading with {Rpm=1200,Map=900,Running=false});
+            if(form.ActiveWarnings!=84) throw new InvalidOperationException("Warning conditions");
+            form.ShowWarnings(reading with {Lambda=940,Target=null,ExternalEgt=null});
+            if(form.ActiveWarnings!=87) throw new InvalidOperationException("Missing warning data");
+            form.DisplayUsb(new("offlineUsb"));
+            if(form.ActiveWarnings!=0 || Find("warningStrip").Visible) throw new InvalidOperationException("Stale warning");
+            SelectSetting("pressureUnit",1);
+            SelectSetting("tempUnit",1);
+            if(Warn(1).Value!=1.8m || Warn(2).Value!=212 || Warn(5).Value!=1742) throw new InvalidOperationException("Warning units");
+            Warn(1).Value=1.85m;
+            SelectSetting("pressureUnit",0);
+            SelectSetting("tempUnit",0);
+            if(Warn(1).Value!=185 || Warn(2).Value!=100 || Warn(5).Value!=950) throw new InvalidOperationException("Warning conversion");
+            if(File.ReadAllBytes(Path.ChangeExtension(path,"proteus-warnings.bin")).Length!=36) throw new InvalidOperationException("Warning file");
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
@@ -317,6 +343,8 @@ internal static class StartChecks
             if(((NumericUpDown)reopened.Controls.Find("lcField9",true).Single()).Value!=0.8m ||
                 ((ComboBox)reopened.Controls.Find("lcField4",true).Single()).SelectedIndex!=1)
                 throw new InvalidOperationException("Lean persistence");
+            if(((NumericUpDown)reopened.Controls.Find("warnValue1",true).Single()).Value!=185)
+                throw new InvalidOperationException("Warning persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");
