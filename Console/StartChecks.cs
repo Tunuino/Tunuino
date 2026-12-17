@@ -388,6 +388,25 @@ internal static class StartChecks
             if(!oilCell.Visible || oilCell.Value!=185) throw new InvalidOperationException("Oil table");
             Application.DoEvents();
             Capture(form,Path.Combine(directory,code+"-oil.png"));
+            tree.Nodes[3].Expand();
+            tree.SelectedNode=tree.Nodes[3].Nodes[0];
+            Application.DoEvents();
+            if(!Find("inj16").Visible || Find("inj16").Enabled || Find("afr0_0").Visible)
+                throw new InvalidOperationException("External driver lock");
+            SelectSetting("inj3",6);
+            SelectSetting("inj8",6);
+            SelectSetting("inj32",1);
+            SelectSetting("inj26",2);
+            if(!Find("afr0_0").Visible || Find("inj16").Enabled || Find("inj30").Visible ||
+                !Find("deadP5_0").Visible || Find("deadMs0").Visible) throw new InvalidOperationException("Injection dependencies");
+            ((NumericUpDown)Find("afr0_0")).Value=9.7m;
+            SelectSetting("inj26",0);
+            ((NumericUpDown)Find("inj30")).Value=300;
+            SelectSetting("pressureUnit",1);
+            if(((NumericUpDown)Find("inj30")).Value!=3)throw new InvalidOperationException("Injection units");
+            SelectSetting("pressureUnit",0);
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-injection.png"));
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
@@ -406,6 +425,8 @@ internal static class StartChecks
             if(((NumericUpDown)reopened.Controls.Find("oilPressure1",true).Single()).Value!=185 ||
                 ((ComboBox)reopened.Controls.Find("oilMode",true).Single()).SelectedIndex!=1)
                 throw new InvalidOperationException("Oil persistence");
+            if(((NumericUpDown)reopened.Controls.Find("afr0_0",true).Single()).Value!=9.7m ||
+                reopened.Controls.Find("inj16",true).Single().Enabled) throw new InvalidOperationException("Injection persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");

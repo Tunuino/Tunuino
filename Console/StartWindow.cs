@@ -99,7 +99,10 @@ internal sealed partial class StartWindow : Form
         var warningPage=WarningPage();
         var advanced=limits.Nodes.Add(L("aw0"));
         var oilCut=limits.Nodes.Add(L("oil0"));
+        var fuelGroup=tree.Nodes.Add(L("revFuel"));
+        var injectionNode=fuelGroup.Nodes.Add(L("fi0"));
         var advancedPage=AdvancedPage();
+        var injectionPage=InjectionPage();
         var oilCutPage=OilCutPage();
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
@@ -172,7 +175,7 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node!=config && e.Node!=limits) return;
+            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -192,6 +195,7 @@ internal sealed partial class StartWindow : Form
             egtPage.Visible=tree.SelectedNode==egt;
             warningPage.Visible=tree.SelectedNode==warnings;
             advancedPage.Visible=tree.SelectedNode==advanced;
+            injectionPage.Visible=tree.SelectedNode==injectionNode;
             oilCutPage.Visible=tree.SelectedNode==oilCut;
             tree.Invalidate();
         };
@@ -208,6 +212,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(egtPage);
         Controls.Add(warningPage);
         Controls.Add(advancedPage);
+        Controls.Add(injectionPage);
         Controls.Add(oilCutPage);
         Controls.Add(optionsPage);
         Controls.Add(updates);
