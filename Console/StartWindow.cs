@@ -98,7 +98,9 @@ internal sealed partial class StartWindow : Form
         var warnings=limits.Nodes.Add(L("warnPage"));
         var warningPage=WarningPage();
         var advanced=limits.Nodes.Add(L("aw0"));
+        var oilCut=limits.Nodes.Add(L("oil0"));
         var advancedPage=AdvancedPage();
+        var oilCutPage=OilCutPage();
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
         navigation.Controls.Add(outline);
@@ -190,6 +192,7 @@ internal sealed partial class StartWindow : Form
             egtPage.Visible=tree.SelectedNode==egt;
             warningPage.Visible=tree.SelectedNode==warnings;
             advancedPage.Visible=tree.SelectedNode==advanced;
+            oilCutPage.Visible=tree.SelectedNode==oilCut;
             tree.Invalidate();
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node!=null && tree.SelectedNode?.Parent==e.Node) tree.SelectedNode = home; };
@@ -205,6 +208,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(egtPage);
         Controls.Add(warningPage);
         Controls.Add(advancedPage);
+        Controls.Add(oilCutPage);
         Controls.Add(optionsPage);
         Controls.Add(updates);
         Controls.Add(page);

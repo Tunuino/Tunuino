@@ -24,6 +24,18 @@ internal static class StartChecks
             body[i]^=1;
         }
         CheckTransfer();
+        var oilTest=new StartWindow.OilSettings {Kpa=[100,200,300,400,500]};
+        var oilSim=new StartWindow.OilBench(oilTest);
+        if(oilSim.Sample(10,1500,50)!=0 || oilTest.Minimum(1500)!=150 || oilTest.Minimum(9000)!=500)
+            throw new InvalidOperationException("Oil pressure interpolation");
+        oilTest.Enabled=true;
+        if(oilSim.Sample(4,1500,100)!=0 || oilSim.Sample(5,1500,100)!=0 || oilSim.Sample(6,1500,100)!=46 ||
+            oilSim.Sample(7,1500,150)!=0) throw new InvalidOperationException("Oil pressure recovery");
+        oilTest.Latch=true;
+        if(oilSim.Sample(8,1500,100)!=0 || oilSim.Sample(9,1500,null)!=0 || oilSim.Sample(10,1500,100)!=0 ||
+            oilSim.Sample(11,1500,100)!=46 || oilSim.Sample(12,1500,200)!=46) throw new InvalidOperationException("Oil latch");
+        oilSim.Restart();
+        if(oilSim.Sample(13,1500,200)!=0) throw new InvalidOperationException("Oil restart");
         var advancedBench=new StartWindow.AdvancedModel();
         advancedBench.Main[0]=advancedBench.Main[1]=advancedBench.Main[3]=1;
         advancedBench.Main[7]=2;
@@ -363,6 +375,19 @@ internal static class StartChecks
             SelectSetting("awCh1_0",8);
             Application.DoEvents();
             Capture(form,Path.Combine(directory,code+"-advanced.png"));
+            tree.SelectedNode=tree.Nodes[2].Nodes[6];
+            Application.DoEvents();
+            if(!Find("oilEnable").Visible || Find("oilMode").Visible) throw new InvalidOperationException("Oil disabled");
+            SelectSetting("oilEnable",1);
+            SelectSetting("oilMode",1);
+            var oilCell=(NumericUpDown)Find("oilPressure1");
+            oilCell.Value=185;
+            SelectSetting("pressureUnit",1);
+            if(oilCell.Value!=1.85m) throw new InvalidOperationException("Oil units");
+            SelectSetting("pressureUnit",0);
+            if(!oilCell.Visible || oilCell.Value!=185) throw new InvalidOperationException("Oil table");
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-oil.png"));
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
@@ -378,6 +403,9 @@ internal static class StartChecks
             if(((NumericUpDown)reopened.Controls.Find("warnValue1",true).Single()).Value!=185)
                 throw new InvalidOperationException("Warning persistence");
             if(reopened.BenchWarnings.Channels[1][0]!=8) throw new InvalidOperationException("Advanced persistence");
+            if(((NumericUpDown)reopened.Controls.Find("oilPressure1",true).Single()).Value!=185 ||
+                ((ComboBox)reopened.Controls.Find("oilMode",true).Single()).SelectedIndex!=1)
+                throw new InvalidOperationException("Oil persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");
