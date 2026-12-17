@@ -132,6 +132,7 @@ internal sealed partial class ProteusUsb
         return packet;
     }
 
+    internal volatile int PollInterval=2500;
     internal async Task Watch(Action<State> display,CancellationToken cancel)
     {
         try
@@ -150,7 +151,7 @@ internal sealed partial class ProteusUsb
                 if(cancel.IsCancellationRequested) break;
                 display(state);
                 }
-                await Task.Delay(port==null?900:2500,cancel);
+                await Task.Delay(port==null?900:PollInterval,cancel);
             }
         }
         catch(OperationCanceledException) when(cancel.IsCancellationRequested) {}

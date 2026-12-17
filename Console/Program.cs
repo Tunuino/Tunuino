@@ -21,7 +21,19 @@ internal static class Program
         using var splash = new LaunchPanel();
         splash.Show();
         splash.Refresh();
-        using var window = new StartWindow(start, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        var prefs=new Preferences();
+        var path=Preferences.Location;
+        bool loadFailed=false;
+        if(File.Exists(path)) {
+            try { prefs=Preferences.Load(path); }
+            catch(Exception) { loadFailed=true; }
+        }
+        var locale=prefs.Locale(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        if(locale is "pt" or "de" or "en") CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(locale);
+        using var plan=new PowerPlan();
+        using var window=new StartWindow(start,locale,prefs,path);
+        if(loadFailed) window.SettingsWarning("prefsError");
+        if(prefs["powerMode"]=="enabled" && !plan.Enable()) window.SettingsWarning("planMissing");
         splash.FormClosed += async (_, _) => await Updates.Check(window);
         splash.LoadWindow(window);
         using var stop=new CancellationTokenSource();

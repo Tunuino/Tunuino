@@ -61,7 +61,11 @@ internal sealed partial class StartWindow
             field.AccessibleName=text;
             field.Location=new Point(204,y);
             box.Controls.Add(field);
-            if(unit.Length>0) box.Controls.Add(Caption(unit,field.Right+6,y,48,23));
+            if(unit.Length>0) {
+                var label=Caption(unit,field.Right+6,y,48,23);
+                label.Name=field.Name+"Unit";
+                box.Controls.Add(label);
+            }
         }
         var type = Pick("engineType",[L("four"),L("two"),L("rotary")]);
         var count = Pick("count",Enumerable.Range(1,12).Select(i=>i.ToString()).ToArray(),3);
@@ -74,11 +78,29 @@ internal sealed partial class StartWindow
         var convert = new Button { Text=L("convert"), Bounds=new Rectangle(385,79,158,25),
             FlatStyle=FlatStyle.Flat, BackColor=Color.FromArgb(54,54,58) };
         basic.Controls.Add(convert);
+        decimal displacement=cc.Value;
+        bool changing=false;
+        bool Imperial()=>prefs["volumeUnit"]=="US gal / in³";
+        cc.ValueChanged+=(_,_)=>{ if(!changing) displacement=Imperial()?Math.Clamp(CubicCm(cc.Value),1m,100000m):cc.Value; };
+        void Volume()
+        {
+            changing=true;
+            bool imperial=Imperial();
+            cc.DecimalPlaces=imperial?3:0;
+            cc.Minimum=imperial?0.061m:1m;
+            cc.Maximum=imperial?Math.Round(100000m/16.387064m,3):100000m;
+            cc.Value=imperial?Math.Round(displacement/16.387064m,3):displacement;
+            basic.Controls["ccUnit"]!.Text=imperial?"in³":"cc";
+            convert.Visible=!imperial;
+            changing=false;
+        }
+        Volume();
+        PreferencesChanged+=Volume;
         convert.Click += (_,_) => {
             using var dialog = new Form { Text=L("displacement"), ClientSize=new Size(255,60),
                 FormBorderStyle=FormBorderStyle.FixedDialog, MaximizeBox=false, MinimizeBox=false,
                 StartPosition=FormStartPosition.CenterParent,BackColor=PanelColor,ForeColor=ForeColor };
-            var input=Number("inches",Math.Round(cc.Value/16.387064m,3),6102,3);
+            var input=Number("inches",Math.Round(cc.Value/16.387064m,3),6103,3);
             input.Location=new Point(10,17);
             var ok=new Button {Text="OK",Location=new Point(178,16),DialogResult=DialogResult.OK,FlatStyle=FlatStyle.Flat};
             dialog.Controls.AddRange([input,Caption("in³",142,16,34,25),ok]);

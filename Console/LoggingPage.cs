@@ -80,7 +80,11 @@ internal sealed partial class StartWindow
             field.AccessibleName=L(key);
             field.Location=new Point(203,y);
             box.Controls.Add(field);
-            if(unit!="") box.Controls.Add(Caption(unit,field.Right+6,y,60,23));
+            if(unit!="") {
+                var label=Caption(unit,field.Right+6,y,60,23);
+                label.Name=key+"Unit";
+                box.Controls.Add(label);
+            }
         }
         var enable=Pick([L("off"),L("on")]);
         enable.Width=130;
@@ -99,7 +103,24 @@ internal sealed partial class StartWindow
         Row(settings,4,"estimate",Caption("—",0,0,140,21));
         NumericUpDown Input(int max)=>new(){Maximum=max,Width=130,BorderStyle=BorderStyle.FixedSingle};
         Row(conditions,0,"aboveRPM",Input(65535),"rpm");
-        Row(conditions,1,"aboveMap",Input(65535),"kPa");
+        var map=Input(65535);
+        Row(conditions,1,"aboveMap",map,"kPa");
+        decimal kpa=0;
+        bool updating=false;
+        map.ValueChanged+=(_,_)=>{ if(!updating) kpa=map.Value/prefs.PressureFactor; };
+        void Pressure()
+        {
+            updating=true;
+            string unit=prefs["pressureUnit"];
+            map.DecimalPlaces=unit=="kPa"?0:2;
+            map.Increment=unit=="bar"?0.01m:1m;
+            map.Maximum=Math.Round(65535*prefs.PressureFactor,map.DecimalPlaces);
+            map.Value=Math.Clamp(Math.Round(kpa*prefs.PressureFactor,map.DecimalPlaces),0,map.Maximum);
+            conditions.Controls["aboveMapUnit"]!.Text=unit;
+            updating=false;
+        }
+        Pressure();
+        PreferencesChanged+=Pressure;
         Row(conditions,2,"delay",Input(65535),"s");
         channels.Controls.Add(Caption(L("value"),203,21,160,20));
         channels.Controls.Add(Caption(L("logSpeed"),383,21,145,20));
@@ -128,7 +149,7 @@ internal sealed partial class StartWindow
             Place(settings,155);
             conditions.Visible=start.SelectedIndex==4;
             if(start.SelectedIndex==4) Place(conditions,105);
-            Place(channels,55+25*selected.Count);
+            Place(channels,55+prefs.RowHeight*selected.Count);
         }
         void ShowSelection()
         {
@@ -140,11 +161,15 @@ internal sealed partial class StartWindow
                 foreach(var c in new Control[]{row.Number,row.Value,row.Speed,row.Help})
                 {
                     c.Visible=i>=0;
-                    if(i>=0) c.Top=page.LogicalToDeviceUnits(45+25*i);
+                    if(i>=0) {
+                        c.Top=page.LogicalToDeviceUnits(45+prefs.RowHeight*i);
+                        if(c is Label) c.Height=page.LogicalToDeviceUnits(prefs.RowHeight-3);
+                    }
                 }
             }
             Arrange();
         }
+        PreferencesChanged+=ShowSelection;
         choose.Click+=(_,_)=>{
             if(ChooseChannels(selected)) ShowSelection();
         };

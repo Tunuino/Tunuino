@@ -13,8 +13,11 @@ internal sealed partial class StartWindow : Form
     internal ComboBox Ecu { get; } = Selector();
     internal ComboBox Features { get; } = Selector();
 
-    internal StartWindow(XElement start, string locale)
+    internal StartWindow(XElement start, string locale,Preferences? initial=null,string? storage=null)
     {
+        prefs=initial??new Preferences();
+        preferenceFile=storage;
+        ApplyPreferences();
         profile = start.Elements("ecu").Single();
         var languages = start.Elements("language");
         language = languages.SingleOrDefault(x => (string?)x.Attribute("id") == locale)
@@ -78,6 +81,8 @@ internal sealed partial class StartWindow : Form
         firmwarePage.Visible = false;
         var notes = config.Nodes.Add(L("notes"));
         var notesPage=NotesPage();
+        var options=config.Nodes.Add(L("appSettings"));
+        var optionsPage=SettingsPage();
         var update = config.Nodes.Add(L("update"));
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
@@ -161,6 +166,7 @@ internal sealed partial class StartWindow : Form
             radios.Visible = tree.SelectedNode == wireless;
             firmwarePage.Visible = tree.SelectedNode == manual;
             notesPage.Visible=tree.SelectedNode==notes;
+            optionsPage.Visible=tree.SelectedNode==options;
             updates.Visible = tree.SelectedNode == update;
             tree.Invalidate();
         };
@@ -170,6 +176,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(logger);
         Controls.Add(editor);
         Controls.Add(notesPage);
+        Controls.Add(optionsPage);
         Controls.Add(updates);
         Controls.Add(page);
         Controls.Add(navigation);

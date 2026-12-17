@@ -53,7 +53,8 @@ internal static class StartChecks
         _=ProteusUsb.Ports();
         foreach (var code in new[] { "en", "pt", "de", "fr" })
         {
-            using var form = new StartWindow(start, code);
+            var path=Path.Combine(directory,code+"-settings.xml");
+            using var form = new StartWindow(start, code,new Preferences(),path);
             form.WindowState = FormWindowState.Normal;
             form.ClientSize = new Size(920, 480);
             form.Show();
@@ -150,13 +151,38 @@ internal static class StartChecks
             form.DisplayUsb(new("offlineUsb"));
             if(code=="en") Capture(form,Path.Combine(directory,"notes.png"));
             tree.SelectedNode = tree.Nodes[1].Nodes[5];
+            if(!Find("settingsPage").Visible || Find("starterKey").Enabled || Find("wifiScan").Enabled)
+                throw new InvalidOperationException("Settings availability");
+            form.ClientSize=new Size(1100,700);
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-settings.png"));
+            var pressure=(NumericUpDown)Find("aboveMap");
+            pressure.Value=100;
+            void SelectSetting(string name,int index)=>((ComboBox)Find(name)).SelectedIndex=index;
+            SelectSetting("pressureUnit",1);
+            SelectSetting("volumeUnit",1);
+            SelectSetting("pollSpeed",1);
+            SelectSetting("tableSize",1);
+            SelectSetting("uiLanguage",2);
+            if(pressure.Value!=1 || ((NumericUpDown)Find("cc")).Value!=122.047m ||
+               form.Usb.PollInterval!=5000 || Preferences.Load(path).Locale("de")!="pt") throw new InvalidOperationException("Settings units");
+            SelectSetting("volumeUnit",0);
+            SelectSetting("pressureUnit",0);
+            if(pressure.Value!=100 || ((NumericUpDown)Find("cc")).Value!=2000) throw new InvalidOperationException("Units changed actual values");
+            var exported=Path.Combine(directory,"export.xml");
+            Preferences.Load(path).Save(exported);
+            if(Preferences.Load(exported).RowHeight!=34) throw new InvalidOperationException("Export");
+            File.WriteAllText(exported,"<invalid/>");
+            try { Preferences.Load(exported); throw new InvalidOperationException("Invalid import"); } catch(InvalidDataException) {}
+            tree.SelectedNode = tree.Nodes[1].Nodes[6];
             if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
                 throw new InvalidOperationException("Update navigation failed");
             if(code == "en") Capture(form, Path.Combine(directory,"update.png"));
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
-            using var reopened = new StartWindow(start, code);
+            using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
+            if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");
         }
