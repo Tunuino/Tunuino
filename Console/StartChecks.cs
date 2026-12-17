@@ -197,10 +197,38 @@ internal static class StartChecks
             if (form.Ecu.Visible || !form.Controls.Find("check",true).Single().Visible)
                 throw new InvalidOperationException("Update navigation failed");
             if(code == "en") Capture(form, Path.Combine(directory,"update.png"));
+            tree.Nodes[2].Expand();
+            tree.SelectedNode=tree.Nodes[2].Nodes[0];
+            form.ClientSize=new Size(1140,790);
+            Application.DoEvents();
+            if(!Find("revPage").Visible || Find("revValue2").Visible || Find("revRegGroup").Visible)
+                throw new InvalidOperationException("Rev defaults");
+            SelectSetting("revSource0",1);
+            SelectSetting("revDual5",1);
+            if(!Find("revValue2").Visible || !Find("revValue12").Visible) throw new InvalidOperationException("Secondary");
+            ((NumericUpDown)Find("revValue2")).Value=5100;
+            Capture(form,Path.Combine(directory,code+"-rev.png"));
+            SelectSetting("revSource0",2);
+            SelectSetting("revMode4",1);
+            SelectSetting("revGain15",1);
+            SelectSetting("revThrottle19",1);
+            SelectSetting("revPredict24",1);
+            if(!Find("revValue17").Visible || !Find("revValue20").Visible || !Find("revValue25").Visible ||
+                Find("revValue8").Visible || Find("revValue1").Visible || !Find("revTabGroup").Visible)
+                throw new InvalidOperationException("Rev table and regulator");
+            var axis=(NumericUpDown)Find("revValue29");
+            var bench=Path.ChangeExtension(path,"proteus-rev.bin");
+            var original=File.ReadAllBytes(bench);
+            axis.Value=0;
+            if(original.Length!=168 || !File.ReadAllBytes(bench).SequenceEqual(original)) throw new InvalidOperationException("Invalid axis persisted");
+            axis.Value=21;
+            if(code=="en") Capture(form,Path.Combine(directory,"regulator.png"));
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
+            if(((NumericUpDown)reopened.Controls.Find("revValue2",true).Single()).Value!=5100 ||
+                ((NumericUpDown)reopened.Controls.Find("revValue29",true).Single()).Value!=21) throw new InvalidOperationException("Rev persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");

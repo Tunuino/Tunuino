@@ -86,6 +86,9 @@ internal sealed partial class StartWindow : Form
         var update = config.Nodes.Add(L("update"));
         var lockNode=config.Nodes.Add(L("ecuLock"));
         var lockPage=LockPage(tree,lockNode,engine,logging,notes);
+        var limits=tree.Nodes.Add(L("limits"));
+        var rev=limits.Nodes.Add(L("revPage"));
+        var revPage=RevPage();
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
         navigation.Controls.Add(outline);
@@ -157,9 +160,9 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node != config) return;
-            e.Cancel = true;
-            config.Toggle();
+            if(e.Node!=config && e.Node!=limits) return;
+            e.Cancel=true;
+            e.Node!.Toggle();
         };
         tree.AfterSelect += (_,_) => {
             page.Visible = tree.SelectedNode == home;
@@ -171,15 +174,17 @@ internal sealed partial class StartWindow : Form
             optionsPage.Visible=tree.SelectedNode==options;
             updates.Visible = tree.SelectedNode == update;
             lockPage.Visible=tree.SelectedNode==lockNode;
+            revPage.Visible=tree.SelectedNode==rev;
             tree.Invalidate();
         };
-        tree.BeforeCollapse += (_,e) => { if(e.Node == config && tree.SelectedNode?.Parent == config) tree.SelectedNode = home; };
+        tree.BeforeCollapse += (_,e) => { if(e.Node!=null && tree.SelectedNode?.Parent==e.Node) tree.SelectedNode = home; };
         Controls.Add(firmwarePage);
         Controls.Add(radios);
         Controls.Add(logger);
         Controls.Add(editor);
         Controls.Add(notesPage);
         Controls.Add(lockPage);
+        Controls.Add(revPage);
         Controls.Add(optionsPage);
         Controls.Add(updates);
         Controls.Add(page);
