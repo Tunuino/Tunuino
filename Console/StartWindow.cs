@@ -97,6 +97,8 @@ internal sealed partial class StartWindow : Form
         var egtPage=EgtPage();
         var warnings=limits.Nodes.Add(L("warnPage"));
         var warningPage=WarningPage();
+        var advanced=limits.Nodes.Add(L("aw0"));
+        var advancedPage=AdvancedPage();
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
         navigation.Controls.Add(outline);
@@ -187,6 +189,7 @@ internal sealed partial class StartWindow : Form
             leanPage.Visible=tree.SelectedNode==lean;
             egtPage.Visible=tree.SelectedNode==egt;
             warningPage.Visible=tree.SelectedNode==warnings;
+            advancedPage.Visible=tree.SelectedNode==advanced;
             tree.Invalidate();
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node!=null && tree.SelectedNode?.Parent==e.Node) tree.SelectedNode = home; };
@@ -201,6 +204,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(leanPage);
         Controls.Add(egtPage);
         Controls.Add(warningPage);
+        Controls.Add(advancedPage);
         Controls.Add(optionsPage);
         Controls.Add(updates);
         Controls.Add(page);

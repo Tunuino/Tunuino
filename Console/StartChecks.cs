@@ -24,6 +24,28 @@ internal static class StartChecks
             body[i]^=1;
         }
         CheckTransfer();
+        var bench=new StartWindow.AdvancedModel();
+        bench.Main[0]=bench.Main[1]=bench.Main[3]=1;
+        bench.Main[7]=2;
+        bench.Main[8]=0.2m;
+        var probe=bench.Channels[0];
+        probe[4]=0.1m;
+        probe[5]=1;
+        decimal?[] readings=[103,3000,70,180,null,null,null,null,null];
+        var first=bench.Step(readings,5,false,true,0.1m,true);
+        if(first.Level!=1 || !first.Light1 || !first.Cel || first.Cut) throw new InvalidOperationException("First warning");
+        readings[0]=105;
+        if(bench.Step(readings,5,false,true,0.2m,false).Cut ||
+            !bench.Step(readings,5,false,true,0.1m,false).Cut ||
+            bench.Step(readings,5,false,false,1,false).Cut) throw new InvalidOperationException("Cut gating");
+        probe[0]=8; probe[1]=7;
+        if(bench.Step(readings,5,false,true,1,true).Level!=0) throw new InvalidOperationException("Missing EGT");
+        readings[8]=110;
+        bench.Main[6]=181;
+        if(bench.Step(readings,5,false,true,1,true).Level!=0) throw new InvalidOperationException("Load");
+        readings[3]=190;
+        if(bench.Step(readings,5,true,true,1,true).Level!=0 || bench.Step(readings,5,false,true,1,true).Level!=2)
+            throw new InvalidOperationException("Launch");
         if(ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.2.firmware")).Version!="0.1.2") throw new InvalidDataException();
         var image=ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.3.firmware"));
         // TNINFO01 reply from the 0.1.3 ARM parser with a synthetic UID.
@@ -331,6 +353,16 @@ internal static class StartChecks
             SelectSetting("tempUnit",0);
             if(Warn(1).Value!=185 || Warn(2).Value!=100 || Warn(5).Value!=950) throw new InvalidOperationException("Warning conversion");
             if(File.ReadAllBytes(Path.ChangeExtension(path,"proteus-warnings.bin")).Length!=36) throw new InvalidOperationException("Warning file");
+            tree.SelectedNode=tree.Nodes[2].Nodes[5];
+            Application.DoEvents();
+            if(!Find("awPage").Visible || Find("awMain1").Visible) throw new InvalidOperationException("Advanced disabled");
+            SelectSetting("awMain0",1);
+            SelectSetting("awMain2",1);
+            SelectSetting("awMain7",2);
+            if(!Find("awCh1_0").Visible || !Find("awCh0_5").Visible) throw new InvalidOperationException("Advanced options");
+            SelectSetting("awCh1_0",8);
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-advanced.png"));
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
@@ -345,6 +377,7 @@ internal static class StartChecks
                 throw new InvalidOperationException("Lean persistence");
             if(((NumericUpDown)reopened.Controls.Find("warnValue1",true).Single()).Value!=185)
                 throw new InvalidOperationException("Warning persistence");
+            if(reopened.BenchWarnings.Channels[1][0]!=8) throw new InvalidOperationException("Advanced persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");
