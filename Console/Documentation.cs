@@ -64,8 +64,13 @@ internal sealed partial class StartWindow
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
             <style>body{font:16px/1.55 'Segoe UI',sans-serif;max-width:920px;margin:32px auto;padding:0 24px;color:#eee;background:#16171a}
             header{color:#ff5346;font-weight:bold}h1{border-bottom:2px solid #ee4033}h2{font-size:21px;color:#ff796a}h3{font-size:17px;color:#86d3ff;margin-bottom:4px}p{margin:4px 0 12px}img{max-width:100%;height:auto}</style>
-            <header>Tunuino Documentation</header>
+
             """);
+        var logo=Path.Combine(Path.GetDirectoryName(path)!,"images","logo-image-desk.png");
+        if(File.Exists(logo))
+            page.Append("<header><img width=\"180\" alt=\"Tunuino\" src=\"data:image/png;base64,")
+                .Append(Convert.ToBase64String(File.ReadAllBytes(logo))).Append("\"></header>");
+        else page.Append("<header>Tunuino Documentation</header>");
         page.Append("<title>Tunuino · ").Append(title).Append("</title><h1>").Append(title).Append("</h1>");
         string closing="p";
         foreach(Match token in Regex.Matches(body,@"(?is)<img\b[^>]*>|<p\b[^>]*>|</p>|[^<]+|<[^>]*>")){

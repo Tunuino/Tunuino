@@ -375,7 +375,7 @@ internal sealed partial class StartWindow
         }else{
             foreach(var section in groups)
                 foreach(Control field in section.box.Controls)
-                    if(field.Name.Length>0)field.Name="sec_"+field.Name;
+                    if(field.Name.Length>0 && !field.Name.StartsWith("topicHelp"))field.Name="sec_"+field.Name;
         }
         RenderProfile();
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
