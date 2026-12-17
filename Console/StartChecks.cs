@@ -223,12 +223,45 @@ internal static class StartChecks
             if(original.Length!=168 || !File.ReadAllBytes(bench).SequenceEqual(original)) throw new InvalidOperationException("Invalid axis persisted");
             axis.Value=21;
             if(code=="en") Capture(form,Path.Combine(directory,"regulator.png"));
+            tree.SelectedNode=tree.Nodes[2].Nodes[1];
+            if(!Find("bcPage").Visible || Find("bcChoice1").Visible || Find("bcReactGroup").Visible)
+                throw new InvalidOperationException("Boost disabled");
+            SelectSetting("bcChoice0",1);
+            if(!Find("bcValue2").Visible || Find("bcValue6").Visible) throw new InvalidOperationException("Boost fixed");
+            ((NumericUpDown)Find("bcValue3")).Value=0.125m;
+            SelectSetting("bcChoice4",1);
+            if(!Find("bcValue6").Visible) throw new InvalidOperationException("TPS change");
+            if(code=="en") Capture(form,Path.Combine(directory,"boost-fixed.png"));
+            SelectSetting("bcChoice0",2);
+            SelectSetting("bcChoice1",1);
+            if(!Find("bcTableGroup").Visible || Find("bcValue2").Visible) throw new InvalidOperationException("Boost table");
+            var cell=(NumericUpDown)Find("bcValue25");
+            if(cell.Value!=275) throw new InvalidOperationException("Boost example");
+            SelectSetting("pressureUnit",1);
+            SelectSetting("tempUnit",1);
+            if(cell.Value!=2.75m || ((NumericUpDown)Find("bcValue14")).Value!=140) throw new InvalidOperationException("Boost units");
+            cell.Value=2.76m;
+            SelectSetting("pressureUnit",0);
+            SelectSetting("tempUnit",0);
+            if(cell.Value!=276) throw new InvalidOperationException("Boost conversion");
+            var bcFile=Path.ChangeExtension(path,"proteus-boost.bin");
+            var snapshot=File.ReadAllBytes(bcFile);
+            ((NumericUpDown)Find("bcValue10")).Value=0;
+            if(snapshot.Length!=160 || !snapshot.SequenceEqual(File.ReadAllBytes(bcFile))) throw new InvalidOperationException("Boost axis validation");
+            ((NumericUpDown)Find("bcValue10")).Value=25;
+            Application.DoEvents();
+            Capture(form,Path.Combine(directory,code+"-boost.png"));
+            SelectSetting("bcChoice7",1);
+            if(((ComboBox)Find("bcChoice8")).SelectedIndex!=0) throw new InvalidOperationException("Axis swap");
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
             if(((NumericUpDown)reopened.Controls.Find("revValue2",true).Single()).Value!=5100 ||
                 ((NumericUpDown)reopened.Controls.Find("revValue29",true).Single()).Value!=21) throw new InvalidOperationException("Rev persistence");
+            if(((NumericUpDown)reopened.Controls.Find("bcValue25",true).Single()).Value!=276 ||
+                ((NumericUpDown)reopened.Controls.Find("bcValue3",true).Single()).Value!=0.125m)
+                throw new InvalidOperationException("Boost persistence");
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");

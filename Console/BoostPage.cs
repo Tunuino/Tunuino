@@ -1,0 +1,257 @@
+using System.Buffers.Binary;
+
+namespace Tunuino;
+
+internal sealed partial class StartWindow
+{
+    // TNBC0001 matches config/boost_cut.h in the Proteus bench tests.
+    private Panel BoostPage()
+    {
+        var page=new Panel { Name="bcPage",Dock=DockStyle.Fill,Visible=false };
+        var title=Caption(L("bcPage"),0,0,500,28);
+        title.Padding=new Padding(12,0,0,0);
+        title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
+        title.Dock=DockStyle.Top;
+        var hint=Caption(L("bcLocal"),0,0,600,26);
+        hint.Name="bcStatus";
+        hint.Padding=new Padding(14,0,0,0);
+        hint.Dock=DockStyle.Bottom;
+        var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
+        page.Controls.AddRange([scroll,title,hint]);
+        var tips=new ToolTip();
+        page.Disposed+=(_,_)=>tips.Dispose();
+        // TNBC0001: 38 little-endian integers. Tenths of kPa, %, °C and RPM, ms.
+        int[] v=[0,0,2000,0,0,200,300,0,1,0,250,500,750,1000,600,800,1000,1050,
+            2000,2000,2000,2000,2000,2500,2625,2750,2875,3000,
+            2500,2625,2750,2875,3000,2000,2000,2000,2000,2000];
+        int[] lower=[0,0,1,0,0,0,1,0,0],upper=[2,1,10000,60000,1,1000,1000,3,3];
+        int[] maxAxis=[1000,2000,1000,300000];
+        bool Valid(int[] a)
+        {
+            for(int i=0;i<9;i++) if(a[i]<lower[i] || a[i]>upper[i]) return false;
+            if(a[7]==a[8]) return false;
+            for(int i=9;i<18;i++) {
+                int source=a[i<14?7:8];
+                if(a[i]<(source==1?-600:0) || a[i]>maxAxis[source] ||
+                    (i!=9 && i!=14 && a[i]<=a[i-1])) return false;
+            }
+            return a.Skip(18).All(p=>p>=1 && p<=10000);
+        }
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"proteus-boost.bin");
+        if(file!=null && File.Exists(file)) {
+            try {
+                byte[] bytes=File.ReadAllBytes(file);
+                if(bytes.Length!=160 || !bytes.AsSpan(0,8).SequenceEqual("TNBC0001"u8)) throw new InvalidDataException();
+                var decoded=Enumerable.Range(0,38).Select(i=>BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(8+i*4))).ToArray();
+                if(!Valid(decoded)) throw new InvalidDataException();
+                v=decoded;
+            } catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException) {
+                scroll.Enabled=false;
+                hint.Text=L("revError"); hint.ForeColor=Color.Gold;
+            }
+        }
+        void Save()
+        {
+            if(file==null || !scroll.Enabled) return;
+            hint.ForeColor=Color.Gold;
+            if(!Valid(v)) { hint.Text=L("bcInvalid"); return; }
+            var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+                using(var writer=new BinaryWriter(File.Create(tmp))) {
+                    writer.Write("TNBC0001"u8);
+                    foreach(var x in v) writer.Write(x);
+                }
+                File.Move(tmp,file,true);
+                hint.Text=L("bcLocal"); hint.ForeColor=ForeColor;
+            } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
+                hint.Text=L("revError");
+            } finally { try { File.Delete(tmp); } catch(IOException) {} catch(UnauthorizedAccessException) {} }
+        }
+        Panel Section(string key)
+        {
+            var box=new Panel { Name=key+"Group",BackColor=PanelColor };
+            var label=Caption(L(key),10,0,200,20);
+            label.AutoSize=true;
+            label.Padding=new Padding(5,1,7,0);
+            box.Controls.Add(label);
+            box.Paint+=(_,e)=>{
+                using var pen=new Pen(Accent,1.4f);
+                e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                e.Graphics.DrawRoundedRectangle(pen,new Rectangle(1,9,box.Width-3,box.Height-11),new Size(7,7));
+            };
+            box.Resize+=(_,_)=>box.Invalidate();
+            scroll.Controls.Add(box);
+            return box;
+        }
+
+        var main=Section("bcPage");
+        var table=Section("bcTable");
+        var react=Section("bcReact");
+        var numbers=new Dictionary<int,NumericUpDown>();
+        var choices=new Dictionary<int,ComboBox>();
+        var units=new Dictionary<int,Label>();
+        var lines=new Dictionary<int,Control[]>();
+        bool syncing=true;
+        string[] names=["bcEnable","bcSource","bcLevel","bcDelay","bcMode","bcTPS","bcDelta"];
+        void Line(int index,Control input)
+        {
+            var parent=index<4?main:react;
+            string label=L(names[index]);
+            int left=language.Attribute("id")!.Value=="en"?212:263;
+            var q=Caption("?",left-18,0,16,23);
+            q.ForeColor=Color.DeepSkyBlue;
+            q.Cursor=Cursors.Help;
+            tips.SetToolTip(q,L("bcH"+index));
+            q.Click+=(_,_)=>tips.Show(L("bcH"+index),q,0,q.Height,5000);
+            input.Left=left; input.AccessibleName=label;
+            units[index]=Caption(index==3?"s":index>=5?"%":"",left+input.Width+6,0,60,23);
+            lines[index]=[Caption(label,12,0,left-33,23),q,input,units[index]];
+            parent.Controls.AddRange(lines[index]);
+        }
+        void Arrange()
+        {
+            scroll.SuspendLayout();
+            int left=10+scroll.AutoScrollPosition.X,top=scroll.AutoScrollPosition.Y;
+            int width=Math.Max(626,scroll.ClientSize.Width-28);
+            void Place(Panel box,int height) {
+                box.SetBounds(left,top,width,height);
+                top+=height+4;
+            }
+            int y=23;
+            void Show(int i,bool visible) {
+                foreach(var c in lines[i]) { c.Visible=visible; if(visible) c.Top=y; }
+                if(visible) y+=27;
+            }
+            bool active=v[0]!=0;
+            Show(0,true); Show(1,active); Show(2,active && v[1]==0); Show(3,active);
+            Place(main,y+7);
+            table.Visible=active && v[1]==1;
+            if(active && v[1]==1) Place(table,225);
+            react.Visible=active;
+            y=23;
+            Show(4,true); Show(5,true); Show(6,v[4]==1);
+            if(active) Place(react,y+7);
+            scroll.ResumeLayout();
+        }
+        void ResetAxis(int i)
+        {
+            int[] points=(v[i],i) switch {
+                (1,8)=>[600,800,1000,1050],(1,7)=>[0,400,600,800,1000],
+                (3,7)=>[10000,25000,40000,55000,70000],(3,8)=>[10000,30000,50000,70000],
+                (_,7)=>[0,250,500,750,1000],_=>[0,300,600,1000]
+            };
+            points.CopyTo(v,i==7?9:14);
+        }
+        ComboBox Pick(int i,params string[] items)
+        {
+            var box=Selector(); box.Name="bcChoice"+i;
+            box.Width=i==4?336:i>=7?225:255;
+            box.DropDownWidth=Math.Max(box.Width,370);
+            box.Items.AddRange(items); box.SelectedIndex=v[i];
+            choices.Add(i,box);
+            box.SelectedIndexChanged+=(_,_)=>{
+                if(syncing || box.SelectedIndex<0) return;
+                int old=v[i];
+                v[i]=box.SelectedIndex;
+                if(i>=7) {
+                    int other=15-i;
+                    if(v[other]==v[i]) { v[other]=old; ResetAxis(other); }
+                    ResetAxis(i);
+                    SyncUnits();
+                }
+                Arrange(); Save();
+            };
+            if(i<7) Line(i,box);
+            return box;
+        }
+        decimal Display(int i,int raw)
+        {
+            if(i==2 || i>=18) return raw*prefs.PressureFactor/10;
+            if(i==3) return raw/1000m;
+            if(i>=9 && v[i<14?7:8]==1 && prefs["tempUnit"]=="Fahrenheit") return raw*0.18m+32;
+            return raw/10m;
+        }
+        void Colors()
+        {
+            int low=v.Skip(18).Min(),high=v.Skip(18).Max();
+            for(int i=18;i<38;i++) {
+                decimal t=high==low?0.5m:(decimal)(v[i]-low)/(high-low);
+                numbers[i].BackColor=Color.FromArgb(146+(int)(109*Math.Min(1,2*t)),255-(int)(93*Math.Max(0,2*t-1)),168);
+            }
+        }
+        NumericUpDown Number(int i)
+        {
+            var n=new NumericUpDown {Name="bcValue"+i,Width=i<7?112:78,BackColor=Color.WhiteSmoke,
+                BorderStyle=BorderStyle.FixedSingle,TextAlign=i<7?HorizontalAlignment.Left:HorizontalAlignment.Center};
+            numbers.Add(i,n);
+            n.ValueChanged+=(_,_)=>{
+                if(syncing) return;
+                decimal zero=Display(i,0);
+                v[i]=(int)Math.Round((n.Value-zero)/(Display(i,1)-zero),MidpointRounding.AwayFromZero);
+                if(i>=18) Colors();
+                Save();
+            };
+            if(i<7) Line(i,n);
+            return n;
+        }
+        Pick(0,L("disabled"),L("bcFuel"),L("bcIgn"));
+        Pick(1,L("bcFixed"),L("revTable"));
+        Number(2); Number(3);
+        Pick(4,L("bcBelow"),L("bcChange"));
+        Number(5); Number(6);
+        var tableTitle=Caption("",12,23,240,23);
+        table.Controls.Add(tableTitle);
+        string[] sources=[L("bcEthanol"),L("revCool"),L("revTPS"),"RPM"];
+        var horizontal=Pick(7,sources);
+        var vertical=Pick(8,sources);
+        horizontal.Location=new Point(207,191);
+        vertical.Location=new Point(14,32);
+        tableTitle.Location=new Point(260,32);
+        horizontal.AccessibleName="X"; vertical.AccessibleName="Y";
+        tips.SetToolTip(horizontal,L("bcAxisHelp")); tips.SetToolTip(vertical,L("bcAxisHelp"));
+        table.Controls.AddRange([horizontal,vertical]);
+        for(int row=0;row<5;row++)
+            for(int col=0;col<6;col++) {
+                if(row==4 && col==0) continue;
+                int i=row==4?9+col-1:col==0?14+3-row:18+(3-row)*5+col-1;
+                var cell=Number(i);
+                cell.Location=new Point(119+col*81,65+row*25);
+
+                cell.AccessibleName=i<14?"X "+col:i<18?"Y "+(4-row):L("bcLimit")+" "+col+", "+(4-row);
+                if(i<18) cell.ForeColor=Color.DarkBlue;
+                table.Controls.Add(cell);
+            }
+        void SyncUnits()
+        {
+            syncing=true;
+            units[2].Text=prefs["pressureUnit"];
+            tableTitle.Text=L("bcLimit")+" ("+units[2].Text+")";
+            foreach(int i in new[]{7,8}) {
+                var combo=choices[i];
+                combo.Items[0]=sources[0]+" (%)";
+                combo.Items[1]=sources[1]+(prefs["tempUnit"]=="Fahrenheit"?" (°F)":" (°C)");
+                combo.Items[2]=sources[2]+" (%)";
+                combo.SelectedIndex=v[i];
+            }
+            foreach(var (i,n) in numbers) {
+                bool pressure=i==2 || i>=18;
+                int source=i>=9 && i<18?v[i<14?7:8]:-1;
+                int min=pressure?1:source>=0?(source==1?-600:0):lower[i];
+                int max=pressure?10000:source>=0?maxAxis[source]:upper[i];
+                n.DecimalPlaces=pressure?(prefs["pressureUnit"]=="bar"?3:prefs["pressureUnit"]=="psi"?2:1):i==3?3:1;
+                n.Minimum=Display(i,min); n.Maximum=Display(i,max);
+                n.Increment=Display(i,1)-Display(i,0);
+                n.Value=Display(i,v[i]);
+            }
+            syncing=false;
+        }
+        SyncUnits();
+        Colors();
+        PreferencesChanged+=SyncUnits;
+        scroll.Resize+=(_,_)=>Arrange();
+        page.VisibleChanged+=(_,_)=>{ if(page.Visible) Arrange(); };
+        Arrange();
+        return page;
+    }
+}
