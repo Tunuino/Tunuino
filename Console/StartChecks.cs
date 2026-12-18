@@ -484,16 +484,20 @@ internal static class StartChecks
             }
             CheckPulse("");
             if(code=="en"){
-                var previousSize=form.ClientSize;
+                var fuelPage=(Panel)Find("injectionPage");
+                var previousDock=fuelPage.Dock;
+                fuelPage.Dock=DockStyle.None;
                 foreach(int width in new[]{1000,1920}){
-                    form.ClientSize=new Size(width,950);Application.DoEvents();
+                    fuelPage.Size=new Size(width-260,950);Application.DoEvents();
                     var section=Find("pulseBox").Parent!;
                     ((Panel)section.Parent!).ScrollControlIntoView(section);Application.DoEvents();
                     CheckPulse("");
-                    if(width==1920&&Find("pulseX0").Top!=Find("pulseX28").Top)throw new InvalidOperationException("Pulse wrap");
-                    Capture(form,Path.Combine(directory,"pulse-"+width+".png"));
+                    if(width==1920&&Find("pulseX0").Top!=Find("pulseX28").Top)throw new InvalidOperationException($"Pulse wrap {fuelPage.Width} / {Find("pulseBox").Width} / {Find("pulseX0").Width}");
+                    using var pulsePreview=new Bitmap(fuelPage.Width,fuelPage.Height);
+                    fuelPage.DrawToBitmap(pulsePreview,new Rectangle(Point.Empty,fuelPage.Size));
+                    pulsePreview.Save(Path.Combine(directory,"pulse-"+width+".png"),System.Drawing.Imaging.ImageFormat.Png);
                 }
-                form.ClientSize=previousSize;Application.DoEvents();
+                fuelPage.Dock=previousDock;Application.DoEvents();
             }
             SelectSetting("inj36",0);
             ((Panel)Find("angleR7").Parent!.Parent!).ScrollControlIntoView(Find("angleR7").Parent!);

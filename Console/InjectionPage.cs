@@ -380,7 +380,10 @@ internal sealed partial class StartWindow
         var pulseHelp=Caption("?",9,15,16,20);pulseHelp.ForeColor=Color.DeepSkyBlue;
         BindHelp(pulseHelp,secondary?HelpTopic.Secondary:HelpTopic.Injection);
         pulseBox.Controls.AddRange([legend,pulseUnit,pulseAxis,pulseHelp]);
+        var pulseFont=new Font(pulseTimes[0].Font.FontFamily,8f);
+        pulseBox.Disposed+=(_,_)=>pulseFont.Dispose();
         foreach(var n in pulseValues.Concat(pulseTimes)){
+            n.Font=pulseFont;
             if(secondary)n.Name="sec_"+n.Name;
             pulseBox.Controls.Add(n);
         }
@@ -391,7 +394,7 @@ internal sealed partial class StartWindow
         fitPulse=width=>{
             const int start=26;
             int available=width-start-10;
-            int minimum=TextRenderer.MeasureText("0.000",pulseTimes[0].Font,Size.Empty,TextFormatFlags.NoPadding).Width+23;
+            int minimum=TextRenderer.MeasureText("0.000",pulseTimes[0].Font,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width+22;
             int count=pulseTimes.Length;
             int bands=(int)Math.Ceiling(count/(double)Math.Max(1,available/minimum));
             int columns=(count+bands-1)/bands;
