@@ -151,6 +151,8 @@ internal sealed partial class StartWindow
         Section("revTab",table);
         Choice(27,"revAxis",["revCool","revTPS","revSpeed"]);
         var matrix=new List<NumericUpDown>();
+        var throttleAxis=new List<NumericUpDown>();
+        NumericUpDown[] revBreaks=[];
         for(int r=4;r>=-1;r--) {
             bool axis=r<0;
             var cells=new List<Control>();
@@ -159,7 +161,7 @@ internal sealed partial class StartWindow
                 cells.Add(Caption("TPS %",12,0,61,23));
                 var tps=Field(64+r,0,100);
                 tps.Left=76;tps.Width=77;tps.AccessibleName="TPS % "+(r+1);
-                cells.Add(tps);ShadeCells([tps],true);
+                throttleAxis.Insert(0,tps);cells.Add(tps);ShadeCells([tps],true);
             }
             for(int j=0;j<6;j++){
                 var n=axis?Field(28+j,-100,1000):Field(34+r*6+j,1,30000);
@@ -168,10 +170,12 @@ internal sealed partial class StartWindow
                 cells.Add(n);
                 if(!axis)matrix.Add(n);
             }
-            if(axis)ShadeCells(cells.OfType<NumericUpDown>(),true);
+            if(axis){revBreaks=cells.OfType<NumericUpDown>().ToArray();ShadeCells(revBreaks,true);}
             sections[^1].box.Controls.AddRange(cells.ToArray());
             sections[^1].rows.Add((cells.ToArray(),()=>true));
         }
+        EditRow(throttleAxis,true);EditRow(revBreaks,true);
+        foreach(var row in matrix.Chunk(6))EditRow(row,false,revBreaks);
         ShadeCells(matrix);
         void Mode(int offset)
         {

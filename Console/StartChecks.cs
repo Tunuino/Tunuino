@@ -506,6 +506,17 @@ internal static class StartChecks
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[2];Application.DoEvents();
+            foreach(var name in new[]{"revValue34","bcValue18","oilPressure0","deadMs0","sec_deadMs0","angleY0","wu4v0","wu8v0","wu10v0","sec_pulseY1"}){
+                var menu=Find(name).ContextMenuStrip;
+                if(menu?.Name!="cellMenu")throw new InvalidOperationException("Cell menu: "+name);
+                var toggle=menu.Items.OfType<ToolStripMenuItem>().Single(t=>t.Text=="Lock cells");
+                toggle.PerformClick();
+                if(!Inj(name).ReadOnly)throw new InvalidOperationException("Lock "+name);
+                toggle.PerformClick();
+                if(Inj(name).ReadOnly)throw new InvalidOperationException("Unlock "+name);
+            }
+            foreach(var name in new[]{"revValue28","revValue64","bcValue9","bcValue14","oilRpm0","deadV0","sec_stageVolts4","angleR0","wu4x0","wu10y0"})
+                if(Find(name).ContextMenuStrip?.Name!="axisMenu")throw new InvalidOperationException("Axis menu: "+name);
             var primeGrid=(DataGridView)Find("primeGrid");
             if(!Find("primePage").Visible || !primeGrid.Visible || (decimal)primeGrid[7,0].Value! !=10 || Inj("manualPump").Visible)
                 throw new InvalidOperationException("Prime defaults");

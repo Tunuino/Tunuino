@@ -105,8 +105,11 @@ internal sealed partial class StartWindow
             }
             maps.Add(map);
             if(temps!=null)axes.Add(temps.Select((v,i)=>Cell(p,key+"y"+i,12,48+26*(rows-1-i),v,-40,200,0)).ToArray());
+            if(temps!=null)EditRow(axes[^1],true);
             int bottom=48+26*rows;
             axes.Add(x.Select((v,i)=>Cell(p,key+"x"+i,96+75*i,bottom,v,temps==null?-40:0,temps==null?200:300,0)).ToArray());
+            EditRow(axes[^1],true);
+            foreach(var row in map.Chunk(x.Length))EditRow(row,false,axes[^1]);
             p.Controls.Add(Caption(temps==null?W(25):W(11)+" (s)",96,bottom+24,500,22));
         }
         if(prime){

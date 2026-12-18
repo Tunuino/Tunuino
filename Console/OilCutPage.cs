@@ -153,6 +153,8 @@ internal sealed partial class StartWindow
             r.ValueChanged+=(_,_)=>{cfg.Rpm[i]=(int)r.Value; Save();};
             table.Controls.AddRange([p,r]);
         }
+        var rpmAxis=Enumerable.Range(0,5).Select(i=>(NumericUpDown)table.Controls["oilRpm"+i]!).ToArray();
+        EditRow(rpmAxis,true);EditRow(cells,false,rpmAxis);
         ShadeCells(cells);
         ShadeCells(table.Controls.OfType<NumericUpDown>().Except(cells),true);
         void Units()

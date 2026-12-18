@@ -164,6 +164,7 @@ internal sealed partial class StartWindow
             };
             return n;
         }
+        var curves=new Dictionary<string,NumericUpDown[]>();
         void Line(string key,string name,decimal[] values,int digits,Func<bool>? show=null,bool axis=false,decimal min=0,bool pressure=false)
         {
             int count=values.Length;
@@ -178,7 +179,9 @@ internal sealed partial class StartWindow
                 if(count>6)caption.Width=173;n.AccessibleName=name+" "+(i+1);
                 fields.Add(n);
             }
-            ShadeCells(fields.OfType<NumericUpDown>(),axis);
+            curves[key]=fields.OfType<NumericUpDown>().ToArray();
+            if(axis)EditRow(curves[key],true);
+            ShadeCells(curves[key],axis);
             Add(fields.ToArray(),show);
         }
         string[] toggle=[L("oil2"),L("oil3")];
@@ -220,6 +223,7 @@ internal sealed partial class StartWindow
         }
         Add([Caption("DIN 1 Active       0                         1",130,0,350,22)],()=>type.SelectedIndex==6);
         ShadeCells(afrCells);
+        foreach(var row in afrCells.Chunk(2))EditRow(row);
         }
         Pick(12,toggle);
         Group(13);
@@ -376,6 +380,14 @@ internal sealed partial class StartWindow
             foreach(var section in groups)
                 foreach(Control field in section.box.Controls)
                     if(field.Name.Length>0 && !field.Name.StartsWith("topicHelp"))field.Name="sec_"+field.Name;
+        }
+        foreach(var (key,row) in curves){
+            if(row[0].ContextMenuStrip!=null)continue;
+            string source=key switch{
+                "flowV" or "flowT"=>"flowP","pulseY"=>"pulseX","angleY"=>"angleR",
+                "minMs"=>"minV","deadMs"=>"deadV",_=>secondary?"stageVolts":"deadV"
+            };
+            EditRow(row,false,curves.GetValueOrDefault(source));
         }
         RenderProfile();
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};

@@ -229,6 +229,9 @@ internal sealed partial class StartWindow
                 if(i<18) cell.ForeColor=Color.DarkBlue;
                 table.Controls.Add(cell);
             }
+        var xBreaks=Enumerable.Range(9,5).Select(i=>numbers[i]).ToArray();
+        EditRow(xBreaks,true);EditRow(Enumerable.Range(14,4).Select(i=>numbers[i]),true);
+        for(int j=0;j<4;j++)EditRow(Enumerable.Range(18+j*5,5).Select(i=>numbers[i]),false,xBreaks);
         void SyncUnits()
         {
             syncing=true;
