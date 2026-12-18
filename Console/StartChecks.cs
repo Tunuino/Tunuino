@@ -505,6 +505,14 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[2];Application.DoEvents();
+            if(!Find("primePage").Visible || !Inj("wu18v0").Visible || Inj("wu18v7").Value!=10 || Inj("manualPump").Visible)
+                throw new InvalidOperationException("Prime defaults");
+            Capture(form,Path.Combine(directory,code+"-priming.png"));
+            SelectSetting("primeMode14",0);SelectSetting("primeMode20",1);
+            if(Inj("wu18v0").Visible || !Inj("manualPump").Visible || Inj("manualPulse").Value!=50)
+                throw new InvalidOperationException("Prime controls");
+            Inj("manualPump").Value=1.2m;
             tree.SelectedNode=fuelNodes[1];Application.DoEvents();
             if(!Find("warmupPage").Visible || Inj("wuTime2").Value!=3 || Inj("wu4v1").Value!=283.3m ||
                 Inj("wu8v2").Value!=34.8m || Inj("wu10v7").Value!=35.2m || Inj("wu10v35").Maximum!=0 ||
@@ -512,9 +520,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=2)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=3)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=3)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=4)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -544,12 +552,13 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=2 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=3 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
+            if(((NumericUpDown)reopened.Controls.Find("manualPump",true).Single()).Value!=1.2m)throw new InvalidOperationException("Prime persistence");
             if(((NumericUpDown)reopened.Controls.Find("wuTime5",true).Single()).Value!=0.125m)
                 throw new InvalidOperationException("Warmup persistence or invalid axis");
             if(((NumericUpDown)reopened.Controls.Find("revValue2",true).Single()).Value!=5100 ||
