@@ -288,14 +288,18 @@ internal sealed partial class StartWindow : Form
             var edit=number.Controls.OfType<TextBoxBase>().Single();
             foreach(Control child in number.Controls)
                 if(child!=edit)child.Visible=false;
+            bool fitting=false;
             void Fit(){
+                if(fitting)return;
+                fitting=true;
+                try{
                 int pad=number.BorderStyle==BorderStyle.None?0:2;
                 int width=number.ClientSize.Width-2*pad;
                 if(width>0 && (edit.Left!=pad || edit.Width!=width))
                     edit.SetBounds(pad,edit.Top,width,edit.Height);
+                }finally{fitting=false;}
             }
-            edit.SizeChanged+=(_,_)=>Fit();
-            edit.LocationChanged+=(_,_)=>Fit();
+            number.VisibleChanged+=(_,_)=>Fit();
             number.Resize+=(_,_)=>Fit();
             number.HandleCreated+=(_,_)=>Fit();
             Fit();
