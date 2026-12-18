@@ -509,9 +509,10 @@ internal static class StartChecks
             foreach(var name in new[]{"revValue34","bcValue18","oilPressure0","deadMs0","sec_deadMs0","angleY0","wu4v0","wu8v0","wu10v0","sec_pulseY1"}){
                 var menu=Find(name).ContextMenuStrip;
                 if(menu?.Name!="cellMenu")throw new InvalidOperationException("Cell menu: "+name);
+                ((StartWindow.RowMenu)menu).SelectCells(name=="sec_pulseY1"?1:0,false);
                 var toggle=menu.Items.OfType<ToolStripMenuItem>().Single(t=>t.Text=="Lock cells");
                 toggle.PerformClick();
-                if(!Inj(name).ReadOnly)throw new InvalidOperationException("Lock "+name);
+                if(!Inj(name).ReadOnly || name=="sec_pulseY1" && Inj("sec_pulseY0").ReadOnly)throw new InvalidOperationException("Lock "+name);
                 toggle.PerformClick();
                 if(Inj(name).ReadOnly)throw new InvalidOperationException("Unlock "+name);
             }

@@ -2,12 +2,16 @@ using System.Globalization;
 namespace Tunuino;
 internal sealed partial class StartWindow
 {
+    internal sealed class RowMenu : ContextMenuStrip
+    {
+        internal Action<int,bool> SelectCells {get;set;}=null!;
+    }
     // Fixed-size curves share the existing field validation, units and persistence.
     private static void EditRow(IEnumerable<NumericUpDown> fields,bool axis=false,NumericUpDown[]? positions=null)
     {
         var row=fields.ToArray();
         if(row.Length==0)return;
-        var menu=new ContextMenuStrip{Name=axis?"axisMenu":"cellMenu"};
+        var menu=new RowMenu{Name=axis?"axisMenu":"cellMenu"};
         row[0].Disposed+=(_,_)=>menu.Dispose();
         int anchor=-1,left=0,right=0,active=0;
         var locked=new HashSet<int>();
@@ -135,6 +139,7 @@ internal sealed partial class StartWindow
             };
             n.MouseWheel+=(_,e)=>{if(locked.Contains(i)&&e is HandledMouseEventArgs h)h.Handled=true;};
         }
+        menu.SelectCells=SelectRange;
         menu.Opening+=(_,e)=>{
             var control=menu.SourceControl;
             int i=Array.FindIndex(row,n=>n==control||control?.Parent==n);
