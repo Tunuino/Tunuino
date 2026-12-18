@@ -4,7 +4,7 @@ internal sealed partial class StartWindow
 {
     internal sealed class RowMenu : ContextMenuStrip
     {
-        internal Action<int,bool> SelectCells {get;set;}=null!;
+        internal Action<int,bool> SelectCells=null!;
     }
     // Fixed-size curves share the existing field validation, units and persistence.
     private static void EditRow(IEnumerable<NumericUpDown> fields,bool axis=false,NumericUpDown[]? positions=null)
