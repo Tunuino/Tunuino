@@ -20,7 +20,7 @@ internal static class StartChecks
                     """);
                 if(StartWindow.LocalTopic(docs.FullName,filename)!=topicPath)throw new InvalidOperationException(filename);
                 var rendered=StartWindow.ReadTopic(topicPath);
-                if(!rendered.Contains("Help &amp; text") || rendered.Contains("example.invalid") || rendered.Contains("<script"))
+                if(!rendered.Contains("aria-current=\"page\"") || !rendered.Contains("<nav>") || !rendered.Contains("href=\""+filename+"\"") || !rendered.Contains("Help &amp; text") || rendered.Contains("example.invalid") || rendered.Contains("<script"))
                     throw new InvalidOperationException("Documentation isolation");
             }
         }finally{docs.Delete(true);}

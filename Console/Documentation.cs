@@ -59,19 +59,51 @@ internal sealed partial class StartWindow
         string Plain(string html)=>WebUtility.HtmlEncode(WebUtility.HtmlDecode(
             Regex.Replace(html,@"<[^>]*>","")).Trim());
         string title=Plain(Regex.Match(source,@"(?is)<title>(.*?)</title>").Groups[1].Value);
+        var folder=Path.GetDirectoryName(path)!;
         var page=new StringBuilder("""
-            <!doctype html><meta charset="utf-8">
+            <!doctype html><html lang="en"><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-            <style>body{font:16px/1.55 'Segoe UI',sans-serif;max-width:920px;margin:32px auto;padding:0 24px;color:#eee;background:#16171a}
-            header{color:#ff5346;font-weight:bold}h1{border-bottom:2px solid #ee4033}h2{font-size:21px;color:#ff796a}h3{font-size:17px;color:#86d3ff;margin-bottom:4px}p{margin:4px 0 12px}img{max-width:100%;height:auto}</style>
-
+            <style>
+            *{box-sizing:border-box}body{margin:0;color:#242830;font:15px/1.53 'Segoe UI',Arial,sans-serif}
+            header{height:82px;background:#08090b;color:white;display:flex;align-items:center;gap:38px;padding:8px 26px;font-size:clamp(20px,3vw,36px);font-weight:300}
+            header img{width:172px;display:block}nav{background:#f4f5f7;border-right:1px solid #bec3ca;padding-bottom:24px}
+            .layout{display:grid;grid-template-columns:285px minmax(0,1fr);min-height:calc(100vh - 82px)}
+            .bar,summary{background:linear-gradient(#f4f5f6,#d9dde1);border-bottom:1px solid #b2b7bc;padding:10px 20px;line-height:22px}
+            summary{cursor:pointer;font-weight:600}nav strong,nav a{display:block;padding:5px 16px 5px 36px}
+            nav strong{padding:14px 12px 4px 18px;font-size:16px}nav a{color:#253447;text-decoration:none;border-left:4px solid transparent;font-size:14px}
+            nav a:hover{background:#e2ebf5}nav a[aria-current]{background:#d9ecff;color:#003e75;border-color:#087bbb;font-weight:600}
+            .bar{color:#484f58;font-size:14px}.bar a{float:right;color:#203a72}article{padding:20px 30px 60px;max-width:1060px}
+            h1{font-size:28px;line-height:1.2;margin:0 0 22px}h2{font-size:16px;background:#16181b;color:white;margin:22px 0 14px;padding:5px 10px}
+            h3{color:#333399;font-size:16px;margin:17px 0 2px}h3:first-letter,h2:first-letter{text-transform:uppercase}
+            p{margin:3px 0 8px}article img{max-width:100%;height:auto;display:block;margin:14px 0}
+            @media(max-width:760px){.layout{display:block}header{gap:16px;padding:8px 14px;height:68px}header img{width:110px}
+            nav{padding:0;border:0}details[open] div{max-height:180px;overflow:auto}article{padding:18px}.bar{padding:8px 14px}}
+            @media print{header,nav,.bar{display:none}.layout{display:block}h2{color:black;background:none}}
+            </style>
             """);
-        var logo=Path.Combine(Path.GetDirectoryName(path)!,"images","logo-image-desk.png");
+        page.Append("<title>Tunuino · ").Append(title).Append("</title><body id=\"top\"><header>");
+        var logo=Path.Combine(folder,"images","logo-image-desk.png");
         if(File.Exists(logo))
-            page.Append("<header><img width=\"180\" alt=\"Tunuino\" src=\"data:image/png;base64,")
-                .Append(Convert.ToBase64String(File.ReadAllBytes(logo))).Append("\"></header>");
-        else page.Append("<header>Tunuino Documentation</header>");
-        page.Append("<title>Tunuino · ").Append(title).Append("</title><h1>").Append(title).Append("</h1>");
+            page.Append("<img alt=\"Tunuino\" src=\"data:image/png;base64,")
+                .Append(Convert.ToBase64String(File.ReadAllBytes(logo))).Append("\">");
+        page.Append("Tunuino Documentation</header><div class=\"layout\"><nav><details open><summary>Contents</summary><div>");
+        string previous="",section="";
+        foreach(var topic in Enum.GetValues<HelpTopic>()){
+            string file=TopicFile(topic),other=Path.Combine(folder,file);
+            if(!File.Exists(other))continue;
+            string group=file.StartsWith("settings-configuration")?"Configuration":file.StartsWith("settings-fuel")?"Fuel":"Limits";
+            if(previous!=group)page.Append("<strong>").Append(group).Append("</strong>");
+            previous=group;
+            bool selected=Path.GetFileName(path)==file;
+            if(selected)section=group;
+            var name=selected?title:Plain(Regex.Match(File.ReadAllText(other),@"(?is)<title>(.*?)</title>").Groups[1].Value);
+            page.Append("<a href=\"").Append(file).Append(selected?"\" aria-current=\"page\">":"\">").Append(name).Append("</a>");
+        }
+        page.Append("</div></details></nav><main><div class=\"bar\"><a href=\"#top\">↑ Top</a>Tunuino &nbsp;›&nbsp; ")
+            .Append(section).Append(" &nbsp;›&nbsp; ").Append(title).Append("</div><article><h1>").Append(title).Append("</h1>");
+        body=Regex.Replace(body,@"(?is)<p\b[^>]*>(?:\s|&nbsp;|</?span\b[^>]*>)*</p>","");
+        body=Regex.Replace(body,@"(?is)<(script|style)\b[^>]*>.*?</\1>","");
         string closing="p";
         foreach(Match token in Regex.Matches(body,@"(?is)<img\b[^>]*>|<p\b[^>]*>|</p>|[^<]+|<[^>]*>")){
             string part=token.Value;
@@ -89,9 +121,9 @@ internal sealed partial class StartWindow
                 closing=tag;
             }else if(part=="</p>")page.Append("</").Append(closing).Append('>');
             else if(part.StartsWith("<br"))page.Append("<br>");
-            else if(!part.StartsWith('<'))page.Append(WebUtility.HtmlEncode(WebUtility.HtmlDecode(part)));
+            else if(!part.StartsWith('<'))page.Append(WebUtility.HtmlEncode(WebUtility.HtmlDecode(part).Replace("OIl pressure cut","Oil pressure cut")));
         }
-        return page.ToString();
+        return page.Append("</article></main></div></body></html>").ToString();
     }
 
     private void OpenDocumentation(HelpTopic topic)
@@ -101,12 +133,17 @@ internal sealed partial class StartWindow
         try{
             string? local=LocalTopic(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),file);
             if(local!=null){
-                var html=ReadTopic(local);
-                string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tunuino","Help");
+                string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tunuino","Help","reader2");
                 Directory.CreateDirectory(cache);
-                string output=Path.Combine(cache,file);
-                File.WriteAllText(output,html,Encoding.UTF8);
-                target=output;
+                string root=Path.GetDirectoryName(local)!;
+                foreach(var entry in Enum.GetValues<HelpTopic>()){
+                    string name=TopicFile(entry),input=Path.Combine(root,name),output=Path.Combine(cache,name);
+                    if(!File.Exists(input))continue;
+                    if(name!=file && File.Exists(output) && File.GetLastWriteTimeUtc(output)>=File.GetLastWriteTimeUtc(input))continue;
+                    try{File.WriteAllText(output,ReadTopic(input),Encoding.UTF8);}
+                    catch(InvalidDataException) when(name!=file){}
+                }
+                target=Path.Combine(cache,file);
             }
         }catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException){
             // Fall back to the same topic in the private repository.
