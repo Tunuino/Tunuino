@@ -292,6 +292,12 @@ internal static class StartChecks
             if(Find("revSourceLabel").Text==originalLabel)throw new InvalidOperationException("Axis menu");
             sourceAction.DropDownItems[0].PerformClick();
             Capture(form,Path.Combine(directory,code+"-rev-table.png"));
+            foreach(int viewIndex in new[]{1,2,0}){
+                ((Button)Find("revView"+viewIndex)).PerformClick();Application.DoEvents();
+                if(Find("revGraph").Visible!=(viewIndex!=0)||Find("revGrid").Visible!=(viewIndex!=1)||ReadCell("revValue46")!=5333)
+                    throw new InvalidOperationException("Rev view switch");
+                if(code=="en"&&viewIndex!=0)Capture(form,Path.Combine(directory,"rev-view"+viewIndex+".png"));
+            }
             var axis=(NumericUpDown)Find("revValue29");
             var bench=Path.ChangeExtension(path,"rev-table-v2.bin");
             var original=File.ReadAllBytes(bench);

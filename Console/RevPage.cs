@@ -47,7 +47,7 @@ internal sealed partial class StartWindow
                         item.Visible=visible;
                         if(visible) item.Top=top;
                     }
-                    if(visible) top+=27;
+                    if(visible) top+=row.items[0].Name=="revFrame"?row.items[0].Height:27;
                 }
                 box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(630,scroll.ClientSize.Width-28),top+7);
                 y+=box.Height+4;
@@ -132,7 +132,10 @@ internal sealed partial class StartWindow
                 BorderStyle=BorderStyle.FixedSingle,BackColor=Color.WhiteSmoke};
             checks.Add(()=>values[i]>=min && values[i]<=max);
             setters.Add(()=>n.Value=(decimal)values[i]/scale);
-            n.ValueChanged+=(_,_)=>UpdateValue(i,(int)(n.Value*scale));
+            n.ValueChanged+=(_,_)=>{
+                if(i>=28 && (i<34 || i>=64) && n.Value!=Math.Round(n.Value)){n.Value=Math.Round(n.Value);return;}
+                UpdateValue(i,(int)(n.Value*scale));
+            };
             return n;
         }
         string[] toggle=["disabled","enabled"];
@@ -149,13 +152,39 @@ internal sealed partial class StartWindow
         Row("revSecond",Field(2,1,30000),second,"rpm");
         Choice(3,"revTC",toggle,second);
         Section("revTab",table);
+        var outer=sections[^1].box;
+        var lang=language.Attribute("id")!.Value;
+        outer.Controls[0].Text=lang switch{"pt"=>"Tabela de limite de rotações","de"=>"Drehzahlbegrenzertabelle",_=>"Rev limit table"};
+        var frame=new Panel{Name="revFrame",Left=12,Height=208,Width=606,BackColor=Color.FromArgb(65,67,69)};
+        outer.Controls.Add(frame);
+        sections[^1].rows.Add(([frame],()=>true));
+        outer.Resize+=(_,_)=>frame.Width=Math.Max(606,outer.Width-24);
+        frame.Paint+=(_,e)=>{
+            e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.DrawRoundedRectangle(Pens.LightGray,new Rectangle(1,8,frame.Width-3,frame.Height-10),new Size(7,7));
+        };
+        var legend=Caption(L("revTab"),12,0,180,18);legend.AutoSize=true;
+        var grid=new Panel{Name="revGrid",Left=7,Top=18,Width=448,Height=186};
+        var graph=new Panel{Name="revGraph",Visible=false};
+        frame.Controls.AddRange([legend,grid,graph]);
+        var qTable=Caption("?",5,0,18,19);qTable.ForeColor=Color.DeepSkyBlue;BindHelp(qTable,HelpTopic.Rev);
+        var heading=Caption(lang=="en"?"Rev limit RPM":L("revTab"),86,0,350,19);heading.TextAlign=ContentAlignment.MiddleCenter;
+        grid.Controls.AddRange([qTable,heading]);
+        grid.Paint+=(_,e)=>{
+            e.Graphics.TranslateTransform(0,164);e.Graphics.RotateTransform(-90);
+            using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+            e.Graphics.DrawString(L("revTPS")+" (%)",Font,Brushes.White,new RectangleF(0,0,144,22),format);
+        };
         string[] axisNames=[L("revCool"),L("revTPS"),L("revSpeed")];
         checks.Add(()=>values[27]>=0 && values[27]<axisNames.Length);
-        var sourceLabel=Caption("",12,0,145,23);
+        var sourceLabel=Caption("",25,163,418,21);
         sourceLabel.Name="revSourceLabel";
-        sourceLabel.AutoEllipsis=true;
+        sourceLabel.AutoEllipsis=true;sourceLabel.TextAlign=ContentAlignment.MiddleCenter;
+        grid.Controls.Add(sourceLabel);
         void ShowSource(){
-            sourceLabel.Text=axisNames[values[27]];
+            sourceLabel.Text=(lang=="en" && values[27]==0?"Coolant temp":axisNames[values[27]])+
+                (values[27] switch{0=>" (°C)",1=>" (%)",_=>" (km/h)"});
+            graph.Invalidate();
             tips.SetToolTip(sourceLabel,sourceLabel.Text);
         }
         setters.Add(ShowSource);
@@ -165,23 +194,23 @@ internal sealed partial class StartWindow
         for(int r=4;r>=-1;r--) {
             bool axis=r<0;
             var cells=new List<Control>();
-            if(axis) cells.Add(sourceLabel);
-            else {
-                cells.Add(Caption("TPS %",12,0,61,23));
+            if(!axis){
+
                 var tps=Field(64+r,0,100);
-                tps.Left=76;tps.Width=77;tps.AccessibleName="TPS % "+(r+1);
+                tps.Left=25;tps.Width=60;tps.DecimalPlaces=1;tps.AccessibleName="TPS % "+(r+1);
                 throttleAxis.Insert(0,tps);cells.Add(tps);ShadeCells([tps],true);
             }
             for(int j=0;j<6;j++){
                 var n=axis?Field(28+j,-100,1000):Field(34+r*6+j,1,30000);
-                n.Width=75;n.Left=158+j*76;
+                n.Width=60;n.Left=85+j*60;
+                if(axis)n.DecimalPlaces=1;
                 n.AccessibleName=(axis?L("revAxis"):"RPM "+(r+1))+" "+(j+1);
                 cells.Add(n);
                 if(!axis)matrix.Add(n);
             }
             if(axis){revBreaks=cells.OfType<NumericUpDown>().ToArray();ShadeCells(revBreaks,true);}
-            sections[^1].box.Controls.AddRange(cells.ToArray());
-            sections[^1].rows.Add((cells.ToArray(),()=>true));
+            foreach(var cell in cells)cell.Top=20+(4-r)*24;
+            grid.Controls.AddRange(cells.ToArray());
         }
         EditRow(throttleAxis,true);EditRow(revBreaks,true,sourceMenu:change=>{
             change.Enabled=true;
@@ -198,6 +227,59 @@ internal sealed partial class StartWindow
         });
         foreach(var row in matrix.Chunk(6))EditRow(row,false,revBreaks);
         ShadeCells(matrix);
+        int view=0;
+        var buttons=new List<Button>();
+        void ArrangeView(){
+            bool stacked=view==2 && frame.Width<845;
+            frame.Height=view==0?208:stacked?456:view==1?302:278;
+            grid.Visible=view!=1;graph.Visible=view!=0;
+            int x=view==2&&!stacked?460:8,y=stacked?207:37;
+            graph.SetBounds(x,y,Math.Max(300,frame.Width-x-8),frame.Height-y-9);
+            int right=frame.Width-10;
+            for(int i=2;i>=0;i--){
+                var b=buttons[i];right-=b.Width;b.Left=right;right-=4;
+                b.BackColor=i==view?Color.FromArgb(95,102,107):PanelColor;
+            }
+            graph.Invalidate();frame.Invalidate();
+        }
+        foreach(string name in new[]{"2D","3D","2D+3D"}){
+            int index=buttons.Count;
+            var button=new Button{Name="revView"+index,Text=name,Width=index==2?63:36,Height=23,Top=11,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
+            button.FlatAppearance.BorderSize=0;
+            button.Click+=(_,_)=>{view=index;ArrangeView();LayoutRows();};
+            buttons.Add(button);frame.Controls.Add(button);button.BringToFront();
+        }
+        frame.Resize+=(_,_)=>{ArrangeView();if(ready)LayoutRows();};
+        ArrangeView();
+        foreach(var n in matrix.Concat(revBreaks).Concat(throttleAxis))n.ValueChanged+=(_,_)=>graph.Invalidate();
+        graph.Paint+=(_,e)=>{
+            var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            decimal lo=matrix.Min(n=>n.Value),hi=matrix.Max(n=>n.Value);
+            float width=graph.Width-108,height=graph.Height-76;
+            float Fraction(NumericUpDown[] a,int i)=>(float)((a[i].Value-a[0].Value)/Math.Max(1,a[^1].Value-a[0].Value));
+            var ys=throttleAxis.ToArray();
+            PointF PointAt(int i,int j,decimal z){
+                float x=Fraction(revBreaks,i),y=Fraction(ys,j);
+                return new PointF(54+width*(x*.78f+y*.22f),25+height*(1-y*.26f-.74f*(float)((z-lo)/Math.Max(1,hi-lo))));
+            }
+            decimal Z(int i,int j)=>matrix[(4-j)*6+i].Value;
+            for(int j=4;j>=0;j--){
+                var p=PointAt(0,j,lo);
+                g.DrawLine(Pens.Gray,p,PointAt(5,j,lo));
+                g.DrawString(ys[j].Value+"%",Font,Brushes.White,p.X-40,p.Y-6);
+            }
+            for(int i=0;i<6;i++){
+                var p=PointAt(i,0,lo);g.DrawLine(Pens.Gray,p,PointAt(i,4,lo));
+                g.DrawString(revBreaks[i].Value.ToString(),Font,Brushes.White,p.X-8,p.Y+4);
+            }
+            for(int j=3;j>=0;j--)for(int i=0;i<5;i++){
+                PointF[] poly=[PointAt(i,j,Z(i,j)),PointAt(i+1,j,Z(i+1,j)),PointAt(i+1,j+1,Z(i+1,j+1)),PointAt(i,j+1,Z(i,j+1))];
+                using var brush=new SolidBrush(TableShade((Z(i,j)+Z(i+1,j)+Z(i,j+1)+Z(i+1,j+1))/4,lo,hi));
+                g.FillPolygon(brush,poly);g.DrawPolygon(Pens.DimGray,poly);
+            }
+            g.DrawString($"RPM   {lo:0} – {hi:0}     /     TPS (%)",Font,Brushes.White,8,1);
+            g.DrawString(sourceLabel.Text,Font,Brushes.White,55,graph.Height-23);
+        };
         void Mode(int offset)
         {
             Choice(7+offset,"revType",["revFuel","revIgn","revFI","revIF"]);
@@ -213,7 +295,7 @@ internal sealed partial class StartWindow
         Section("revDualSettings",()=>values[5]==1); Mode(4);
         Section("revReg",pi);
         Choice(15,"revGain",["revDefault","revCustom"]);
-        Choice(16,"revRpm",["revFast","RPM"]);
+        Choice(16,"revRpm",["revFast","RPM"],custom);
         Row("revP",Field(17,0,10000,1000),custom);
         Row("revI",Field(18,0,10000,1000),custom);
         Section("revThrottle",pi);
