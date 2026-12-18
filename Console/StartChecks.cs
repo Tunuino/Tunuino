@@ -648,7 +648,7 @@ internal static class StartChecks
         static void CheckNumbers(Control parent){
             if(!parent.Visible)return;
             if(parent is NumericUpDown n){
-                if(n.Controls.Cast<Control>().Any(c=>c is not TextBoxBase && c.Visible) ||
+                if(n.Controls.Cast<Control>().Any(c=>c is not TextBoxBase && c is not Panel && c.Visible) ||
                     !n.Controls.OfType<TextBoxBase>().Single().Visible)
                     throw new InvalidOperationException("Unexpected spinner or hidden editor: "+n.Name);
                 return;

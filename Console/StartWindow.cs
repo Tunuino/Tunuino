@@ -288,9 +288,20 @@ internal sealed partial class StartWindow : Form
             var edit=number.Controls.OfType<TextBoxBase>().Single();
             foreach(Control child in number.Controls)
                 if(child!=edit)child.Visible=false;
-            number.Padding=new Padding(2,0,2,0);
-            edit.Dock=DockStyle.Fill;
-            number.VisibleChanged+=(_,_)=>number.PerformLayout();
+            // UpDownBase reserves a native button gutter even when the buttons are hidden.
+            var gutter=new Panel {TabStop=false,BackColor=edit.BackColor,Cursor=Cursors.IBeam,ContextMenuStrip=number.ContextMenuStrip};
+            number.Controls.Add(gutter);
+            gutter.SendToBack();
+            void Fill(){
+                gutter.SetBounds(edit.Right,0,Math.Max(0,number.ClientSize.Width-edit.Right),number.ClientSize.Height);
+            }
+            gutter.MouseDown+=(_,_)=>edit.Focus();
+            edit.BackColorChanged+=(_,_)=>gutter.BackColor=edit.BackColor;
+            edit.SizeChanged+=(_,_)=>Fill();
+            edit.LocationChanged+=(_,_)=>Fill();
+            number.Resize+=(_,_)=>Fill();
+            number.VisibleChanged+=(_,_)=>Fill();
+            Fill();
             return;
         }
         foreach(Control child in parent.Controls)UsePlainNumbers(child);
