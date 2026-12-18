@@ -227,13 +227,13 @@ internal sealed partial class StartWindow
         table.Controls.AddRange([horizontal,vertical]);
         tableTitle.Location=new Point(136,0);
         var xLabel=Caption("",36,145,395,24);xLabel.TextAlign=ContentAlignment.MiddleCenter;
-        grid.Controls.Add(xLabel);
-        horizontal.TextChanged+=(_,_)=>xLabel.Text=horizontal.Text;
-        xLabel.Text=horizontal.Text;
+        xLabel.Name="bcXAxisCaption";grid.Controls.Add(xLabel);
+        horizontal.TextChanged+=(_,_)=>xLabel.Text=horizontal.SelectedItem?.ToString()??string.Empty;
+        xLabel.Text=horizontal.SelectedItem?.ToString()??string.Empty;
         grid.Paint+=(_,e)=>{
             e.Graphics.TranslateTransform(0,164);e.Graphics.RotateTransform(-90);
             using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-            e.Graphics.DrawString(vertical.Text,Font,Brushes.White,new RectangleF(0,0,144,23),format);
+            e.Graphics.DrawString(vertical.SelectedItem?.ToString()??string.Empty,Font,Brushes.White,new RectangleF(0,0,144,23),format);
         };
         void AxisOptions(ToolStripMenuItem action,ComboBox choice){
             action.Enabled=true;
@@ -288,13 +288,14 @@ internal sealed partial class StartWindow
                 n.Value=Display(i,v[i]);
             }
 
+            grid.Controls["bcXAxisCaption"]!.Text=choices[7].SelectedItem?.ToString()??string.Empty;
             grid.Invalidate();graph.Invalidate();
             syncing=false;
         }
         SyncUnits();
         Colors();
         var matrix=Enumerable.Range(0,20).Select(i=>numbers[18+(3-i/5)*5+i%5]).ToArray();
-        MatrixViews("bc",frame,grid,graph,matrix,xBreaks,yBreaks,()=>tableTitle.Text,()=>horizontal.Text,()=>vertical.Text,Arrange);
+        MatrixViews("bc",frame,grid,graph,matrix,xBreaks,yBreaks,()=>tableTitle.Text,()=>horizontal.Text,()=>vertical.SelectedItem?.ToString()??string.Empty,Arrange);
         PreferencesChanged+=SyncUnits;
         scroll.Resize+=(_,_)=>Arrange();
         page.VisibleChanged+=(_,_)=>{ if(page.Visible) Arrange(); };
