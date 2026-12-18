@@ -128,7 +128,10 @@ internal sealed partial class StartWindow
             var mode=Mode(pulse,14,1,15,16,17);
             var curve=new Panel {Left=0,Top=50,Width=704,Height=130};
             pulse.Controls.Add(curve);
-            Map(curve,18,[-30,-10,5,20,40,55,75,90],null,[120,110,100,80,60,30,20,10],0,1000);
+            Help(curve,10,9);
+            curve.Controls.Add(Caption(W(18)+" · "+W(24),34,9,630,23));
+            curve.Controls.Add(Caption(W(25),34,106,630,22));
+            PrimeGrid(curve,data,()=>UpdateCells(true));
             var manual=Group(19,120);
             var enable=Mode(manual,20,0,15,21);
             var extra=new Panel {Left=0,Top=49,Width=704,Height=65};

@@ -506,11 +506,12 @@ internal static class StartChecks
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[2];Application.DoEvents();
-            if(!Find("primePage").Visible || !Inj("wu18v0").Visible || Inj("wu18v7").Value!=10 || Inj("manualPump").Visible)
+            var primeGrid=(DataGridView)Find("primeGrid");
+            if(!Find("primePage").Visible || !primeGrid.Visible || (decimal)primeGrid[7,0].Value! !=10 || Inj("manualPump").Visible)
                 throw new InvalidOperationException("Prime defaults");
             Capture(form,Path.Combine(directory,code+"-priming.png"));
             SelectSetting("primeMode14",0);SelectSetting("primeMode20",1);
-            if(Inj("wu18v0").Visible || !Inj("manualPump").Visible || Inj("manualPulse").Value!=50)
+            if(primeGrid.Visible || !Inj("manualPump").Visible || Inj("manualPulse").Value!=50)
                 throw new InvalidOperationException("Prime controls");
             Inj("manualPump").Value=1.2m;
             tree.SelectedNode=fuelNodes[1];Application.DoEvents();
