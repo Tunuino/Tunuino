@@ -228,6 +228,8 @@ internal sealed partial class StartWindow
         tableTitle.Location=new Point(136,0);
         var xLabel=Caption("",36,145,395,24);xLabel.TextAlign=ContentAlignment.MiddleCenter;
         grid.Controls.Add(xLabel);
+        horizontal.TextChanged+=(_,_)=>xLabel.Text=horizontal.Text;
+        xLabel.Text=horizontal.Text;
         grid.Paint+=(_,e)=>{
             e.Graphics.TranslateTransform(0,164);e.Graphics.RotateTransform(-90);
             using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
@@ -285,7 +287,7 @@ internal sealed partial class StartWindow
                 n.Increment=Display(i,1)-Display(i,0);
                 n.Value=Display(i,v[i]);
             }
-            xLabel.Text=horizontal.Text;
+
             grid.Invalidate();graph.Invalidate();
             syncing=false;
         }
