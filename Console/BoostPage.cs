@@ -116,6 +116,17 @@ internal sealed partial class StartWindow
             lines[index]=[Caption(label,12,0,left-33,23),q,input,units[index]];
             parent.Controls.AddRange(lines[index]);
         }
+        var frame=new Panel {Name="bcFrame",Left=10,Top=22,Width=606,Height=208,BackColor=Color.FromArgb(65,67,69)};
+        table.Controls.Add(frame);
+        frame.Paint+=(_,e)=>{
+            e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.DrawRoundedRectangle(Pens.LightGray,new Rectangle(1,8,frame.Width-3,frame.Height-10),new Size(7,7));
+        };
+        var grid=new Panel{Name="bcGrid",Left=7,Top=18,Width=448,Height=186};
+        var graph=new Panel{Name="bcGraph",Visible=false};
+        var caption=Caption(L("bcTable"),12,0,200,18);caption.AutoSize=true;
+        frame.Controls.AddRange([caption,grid,graph]);
+        var help=Caption("?",6,2,18,19);help.ForeColor=Color.DeepSkyBlue;BindHelp(help,HelpTopic.Boost);grid.Controls.Add(help);
         void Arrange()
         {
             scroll.SuspendLayout();
@@ -134,7 +145,7 @@ internal sealed partial class StartWindow
             Show(0,true); Show(1,active); Show(2,active && v[1]==0); Show(3,active);
             Place(main,y+7);
             table.Visible=active && v[1]==1;
-            if(active && v[1]==1) Place(table,225);
+            if(active && v[1]==1) {frame.Width=width-20;Place(table,frame.Height+29);frame.Invalidate();}
             react.Visible=active;
             y=23;
             Show(4,true); Show(5,true); Show(6,v[4]==1);
@@ -152,7 +163,7 @@ internal sealed partial class StartWindow
             points.CopyTo(v,i==7?9:14);
         }
         var tableTitle=Caption("",12,23,240,23);
-        table.Controls.Add(tableTitle);
+        grid.Controls.Add(tableTitle);tableTitle.TextAlign=ContentAlignment.MiddleCenter;
         string[] sources=[L("bcEthanol"),L("revCool"),L("revTPS"),"RPM",L("bcTargetMap")];
         ComboBox Pick(int i,params string[] items)
         {
@@ -212,25 +223,44 @@ internal sealed partial class StartWindow
         Number(5); Number(6);
         var horizontal=Pick(7,sources);
         var vertical=Pick(8,sources);
-        horizontal.Location=new Point(245,191);
-        vertical.Location=new Point(14,32);
-        tableTitle.Location=new Point(336,32);
-        horizontal.AccessibleName="X"; vertical.AccessibleName="Y";
-        tips.SetToolTip(horizontal,L("bcAxisHelp")); tips.SetToolTip(vertical,L("bcAxisHelp"));
+        horizontal.Visible=vertical.Visible=false;
         table.Controls.AddRange([horizontal,vertical]);
+        tableTitle.Location=new Point(136,0);
+        var xLabel=Caption("",36,145,395,24);xLabel.TextAlign=ContentAlignment.MiddleCenter;
+        grid.Controls.Add(xLabel);
+        grid.Paint+=(_,e)=>{
+            e.Graphics.TranslateTransform(0,164);e.Graphics.RotateTransform(-90);
+            using var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+            e.Graphics.DrawString(vertical.Text,Font,Brushes.White,new RectangleF(0,0,144,23),format);
+        };
+        void AxisOptions(ToolStripMenuItem action,ComboBox choice){
+            action.Enabled=true;
+            action.DropDownOpening+=(_,_)=>{
+                action.DropDownItems.Clear();
+                for(int i=0;i<choice.Items.Count;i++){
+                    int index=i;
+                    var item=new ToolStripMenuItem(choice.Items[i]!.ToString()){Checked=choice.SelectedIndex==i};
+                    item.Click+=(_,_)=>choice.SelectedIndex=index;
+                    action.DropDownItems.Add(item);
+                }
+            };
+            action.DropDownItems.Add("…");
+        }
         for(int row=0;row<5;row++)
             for(int col=0;col<6;col++) {
                 if(row==4 && col==0) continue;
                 int i=row==4?9+col-1:col==0?14+3-row:18+(3-row)*5+col-1;
                 var cell=Number(i);
-                cell.Location=new Point(119+col*81,65+row*25);
+                cell.Location=new Point(28+col*69,24+row*24);
 
                 cell.AccessibleName=i<14?"X "+col:i<18?"Y "+(4-row):L("bcLimit")+" "+col+", "+(4-row);
                 if(i<18) cell.ForeColor=Color.DarkBlue;
-                table.Controls.Add(cell);
+                cell.Width=69;grid.Controls.Add(cell);
             }
         var xBreaks=Enumerable.Range(9,5).Select(i=>numbers[i]).ToArray();
-        EditRow(xBreaks,true);EditRow(Enumerable.Range(14,4).Select(i=>numbers[i]),true);
+        var yBreaks=Enumerable.Range(14,4).Select(i=>numbers[i]).ToArray();
+        EditRow(xBreaks,true,sourceMenu:m=>AxisOptions(m,horizontal));
+        EditRow(yBreaks,true,sourceMenu:m=>AxisOptions(m,vertical));
         for(int j=0;j<4;j++)EditRow(Enumerable.Range(18+j*5,5).Select(i=>numbers[i]),false,xBreaks);
         void SyncUnits()
         {
@@ -255,10 +285,14 @@ internal sealed partial class StartWindow
                 n.Increment=Display(i,1)-Display(i,0);
                 n.Value=Display(i,v[i]);
             }
+            xLabel.Text=horizontal.Text;
+            grid.Invalidate();graph.Invalidate();
             syncing=false;
         }
         SyncUnits();
         Colors();
+        var matrix=Enumerable.Range(0,20).Select(i=>numbers[18+(3-i/5)*5+i%5]).ToArray();
+        MatrixViews("bc",frame,grid,graph,matrix,xBreaks,yBreaks,()=>tableTitle.Text,()=>horizontal.Text,()=>vertical.Text,Arrange);
         PreferencesChanged+=SyncUnits;
         scroll.Resize+=(_,_)=>Arrange();
         page.VisibleChanged+=(_,_)=>{ if(page.Visible) Arrange(); };

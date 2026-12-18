@@ -324,6 +324,14 @@ internal static class StartChecks
             SelectSetting("tempUnit",1);
             if(cell.Value!=2.5m || ReadCell("bcValue14")!=0.999m) throw new InvalidOperationException("Boost units");
             Capture(form,Path.Combine(directory,code+"-boost.png"));
+            var snapshot=Enumerable.Range(9,29).Select(i=>ReadCell("bcValue"+i)).ToArray();
+            foreach(int mode in new[]{1,2,0}){
+                ((Button)Find("bcView"+mode)).PerformClick();Application.DoEvents();
+                if(Find("bcGraph").Visible!=(mode!=0)||Find("bcGrid").Visible!=(mode!=1)||
+                    !snapshot.SequenceEqual(Enumerable.Range(9,29).Select(i=>ReadCell("bcValue"+i))))
+                    throw new InvalidOperationException("Boost view switch");
+                if(code=="en"&&mode!=0)Capture(form,Path.Combine(directory,"boost-view"+mode+".png"));
+            }
             cell.Value=2.76m;
             SelectSetting("pressureUnit",0);
             SelectSetting("tempUnit",0);

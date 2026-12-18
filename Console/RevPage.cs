@@ -227,59 +227,8 @@ internal sealed partial class StartWindow
         });
         foreach(var row in matrix.Chunk(6))EditRow(row,false,revBreaks);
         ShadeCells(matrix);
-        int view=0;
-        var buttons=new List<Button>();
-        void ArrangeView(){
-            bool stacked=view==2 && frame.Width<845;
-            frame.Height=view==0?208:stacked?456:view==1?302:278;
-            grid.Visible=view!=1;graph.Visible=view!=0;
-            int x=view==2&&!stacked?460:8,y=stacked?207:37;
-            graph.SetBounds(x,y,Math.Max(300,frame.Width-x-8),frame.Height-y-9);
-            int right=frame.Width-10;
-            for(int i=2;i>=0;i--){
-                var b=buttons[i];right-=b.Width;b.Left=right;right-=4;
-                b.BackColor=i==view?Color.FromArgb(95,102,107):PanelColor;
-            }
-            graph.Invalidate();frame.Invalidate();
-        }
-        foreach(string name in new[]{"2D","3D","2D+3D"}){
-            int index=buttons.Count;
-            var button=new Button{Name="revView"+index,Text=name,Width=index==2?63:36,Height=23,Top=11,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
-            button.FlatAppearance.BorderSize=0;
-            button.Click+=(_,_)=>{view=index;ArrangeView();LayoutRows();};
-            buttons.Add(button);frame.Controls.Add(button);button.BringToFront();
-        }
-        frame.Resize+=(_,_)=>{ArrangeView();if(ready)LayoutRows();};
-        ArrangeView();
-        foreach(var n in matrix.Concat(revBreaks).Concat(throttleAxis))n.ValueChanged+=(_,_)=>graph.Invalidate();
-        graph.Paint+=(_,e)=>{
-            var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            decimal lo=matrix.Min(n=>n.Value),hi=matrix.Max(n=>n.Value);
-            float width=graph.Width-108,height=graph.Height-76;
-            float Fraction(NumericUpDown[] a,int i)=>(float)((a[i].Value-a[0].Value)/Math.Max(1,a[^1].Value-a[0].Value));
-            var ys=throttleAxis.ToArray();
-            PointF PointAt(int i,int j,decimal z){
-                float x=Fraction(revBreaks,i),y=Fraction(ys,j);
-                return new PointF(54+width*(x*.78f+y*.22f),25+height*(1-y*.26f-.74f*(float)((z-lo)/Math.Max(1,hi-lo))));
-            }
-            decimal Z(int i,int j)=>matrix[(4-j)*6+i].Value;
-            for(int j=4;j>=0;j--){
-                var p=PointAt(0,j,lo);
-                g.DrawLine(Pens.Gray,p,PointAt(5,j,lo));
-                g.DrawString(ys[j].Value+"%",Font,Brushes.White,p.X-40,p.Y-6);
-            }
-            for(int i=0;i<6;i++){
-                var p=PointAt(i,0,lo);g.DrawLine(Pens.Gray,p,PointAt(i,4,lo));
-                g.DrawString(revBreaks[i].Value.ToString(),Font,Brushes.White,p.X-8,p.Y+4);
-            }
-            for(int j=3;j>=0;j--)for(int i=0;i<5;i++){
-                PointF[] poly=[PointAt(i,j,Z(i,j)),PointAt(i+1,j,Z(i+1,j)),PointAt(i+1,j+1,Z(i+1,j+1)),PointAt(i,j+1,Z(i,j+1))];
-                using var brush=new SolidBrush(TableShade((Z(i,j)+Z(i+1,j)+Z(i,j+1)+Z(i+1,j+1))/4,lo,hi));
-                g.FillPolygon(brush,poly);g.DrawPolygon(Pens.DimGray,poly);
-            }
-            g.DrawString($"RPM   {lo:0} – {hi:0}     /     TPS (%)",Font,Brushes.White,8,1);
-            g.DrawString(sourceLabel.Text,Font,Brushes.White,55,graph.Height-23);
-        };
+        MatrixViews("rev",frame,grid,graph,matrix.ToArray(),revBreaks,throttleAxis.ToArray(),
+            ()=>"RPM",()=>sourceLabel.Text,()=>L("revTPS")+" (%)",LayoutRows);
         void Mode(int offset)
         {
             Choice(7+offset,"revType",["revFuel","revIgn","revFI","revIF"]);
