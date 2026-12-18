@@ -472,6 +472,29 @@ internal static class StartChecks
             SelectSetting("inj21",0);
             SelectSetting("inj36",1);
             if(!Inj("pulseX28").Visible || Inj("pulseY1").Value!=0.291m)throw new InvalidOperationException("Pulse table");
+            void CheckPulse(string prefix){
+                var box=Find(prefix+"pulseBox");
+                if(!box.Visible||box.Right>box.Parent!.ClientSize.Width)throw new InvalidOperationException("Pulse frame");
+                for(int i=0;i<29;i++){
+                    var a=Find(prefix+"pulseY"+i);var b=Find(prefix+"pulseX"+i);
+                    if(a.Left!=b.Left||a.Bottom>b.Top||b.Right>box.Width-6||b.Bottom>box.Height||
+                        i>0&&a.Bounds.IntersectsWith(Find(prefix+"pulseY"+(i-1)).Bounds))
+                        throw new InvalidOperationException("Pulse column "+i);
+                }
+            }
+            CheckPulse("");
+            if(code=="en"){
+                var previousSize=form.ClientSize;
+                foreach(int width in new[]{1000,1920}){
+                    form.ClientSize=new Size(width,950);Application.DoEvents();
+                    var section=Find("pulseBox").Parent!;
+                    ((Panel)section.Parent!).ScrollControlIntoView(section);Application.DoEvents();
+                    CheckPulse("");
+                    if(width==1920&&Find("pulseX0").Top!=Find("pulseX28").Top)throw new InvalidOperationException("Pulse wrap");
+                    Capture(form,Path.Combine(directory,"pulse-"+width+".png"));
+                }
+                form.ClientSize=previousSize;Application.DoEvents();
+            }
             SelectSetting("inj36",0);
             ((Panel)Find("angleR7").Parent!.Parent!).ScrollControlIntoView(Find("angleR7").Parent!);
             Application.DoEvents();
@@ -565,6 +588,8 @@ internal static class StartChecks
                 Inj("sec_deadMs5").Value!=0.71m || Inj("sec_pulseY1").Value!=0.291m ||
                 ((ComboBox)Find("sec_inj14")).Items.Count!=99)
                 throw new InvalidOperationException("Secondary defaults");
+            SelectSetting("sec_inj36",1);Application.DoEvents();CheckPulse("sec_");
+            SelectSetting("sec_inj36",0);
             Capture(form,Path.Combine(directory,code+"-staged.png"));
             if(!alert.Visible || problems.Rows.Count!=1)throw new InvalidOperationException("Missing warning");
             var initialColor=alert.ForeColor;

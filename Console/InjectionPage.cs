@@ -57,9 +57,11 @@ internal sealed partial class StartWindow
         data["tableVersion"]=1;
         var units=new List<Action>();
         bool syncing=false;
+        Action<int>? fitPulse=null;
         void Arrange()
         {
             scroll.SuspendLayout();
+            fitPulse?.Invoke(Math.Max(680,scroll.ClientSize.Width-28)-24);
             int y=scroll.AutoScrollPosition.Y;
             foreach(var (box,rows) in groups) {
                 int top=23;
@@ -182,7 +184,7 @@ internal sealed partial class StartWindow
             curves[key]=fields.OfType<NumericUpDown>().ToArray();
             if(axis)EditRow(curves[key],true);
             ShadeCells(curves[key],axis);
-            Add(fields.ToArray(),show);
+            if(key is not ("pulseY" or "pulseX"))Add(fields.ToArray(),show);
         }
         string[] toggle=[L("oil2"),L("oil3")];
         if(secondary){
@@ -364,6 +366,50 @@ internal sealed partial class StartWindow
         var pulse=Pick(36,[F(51),F(52)]);
         Line("pulseY",F(36)+" (ms)",oldPulse?new decimal[5]:[0m,0.291m,0.239m,0.193m,0.151m,0.116m,0.086m,0.063m,0.044m,0.03m,0.02m,0.013m,0.009m,0.007m,0.006m,0.006m,0.006m,0.007m,0.007m,0.007m,0.007m,0.006m,0.005m,0.003m,0.002m,0.001m,0m,0m,0m],3,()=>pulse.SelectedIndex==1,false,-100);
         Line("pulseX","ms",oldPulse?[0,1,2,3,4]:[0m,0.125m,0.25m,0.375m,0.5m,0.625m,0.75m,0.875m,1m,1.125m,1.25m,1.375m,1.5m,1.625m,1.75m,1.875m,2m,2.125m,2.25m,2.375m,2.5m,2.625m,2.75m,2.875m,3m,3.125m,3.25m,3.375m,3.5m],3,()=>pulse.SelectedIndex==1,true);
+        var pulseBox=new Panel{Name="pulseBox",Left=12,BackColor=Color.FromArgb(65,67,69)};
+        var pulseValues=curves["pulseY"];var pulseTimes=curves["pulseX"];
+        var lang=language.Attribute("id")!.Value;
+        var legend=Caption(lang switch{"pt"=>"Tempo adicional","de"=>"Zusatzzeit",_=>"Added time"},12,0,180,18);
+        legend.AutoSize=true;
+        var pulseUnit=Caption("(ms)",0,13,200,20);
+        var pulseAxis=Caption(lang switch{
+            "pt"=>secondary?"Impulso efetivo secundário (ms)":"Impulso efetivo primário (ms)",
+            "de"=>secondary?"Effektive Impulsdauer sekundär (ms)":"Effektive Impulsdauer primär (ms)",
+            _=>secondary?"Fuel pulse effective secondary (ms)":"Fuel pulse effective primary (ms)"},0,0,300,20);
+        pulseUnit.TextAlign=pulseAxis.TextAlign=ContentAlignment.MiddleCenter;
+        var pulseHelp=Caption("?",9,15,16,20);pulseHelp.ForeColor=Color.DeepSkyBlue;
+        BindHelp(pulseHelp,secondary?HelpTopic.Secondary:HelpTopic.Injection);
+        pulseBox.Controls.AddRange([legend,pulseUnit,pulseAxis,pulseHelp]);
+        foreach(var n in pulseValues.Concat(pulseTimes)){
+            if(secondary)n.Name="sec_"+n.Name;
+            pulseBox.Controls.Add(n);
+        }
+        pulseBox.Paint+=(_,e)=>{
+            e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.DrawRoundedRectangle(Pens.LightGray,new Rectangle(1,8,pulseBox.Width-3,pulseBox.Height-10),new Size(7,7));
+        };
+        fitPulse=width=>{
+            const int start=26;
+            int available=width-start-10;
+            int minimum=TextRenderer.MeasureText("0.000",pulseTimes[0].Font,Size.Empty,TextFormatFlags.NoPadding).Width+23;
+            int count=pulseTimes.Length;
+            int bands=(int)Math.Ceiling(count/(double)Math.Max(1,available/minimum));
+            int columns=(count+bands-1)/bands;
+            int cellWidth=Math.Min(66,available/columns);
+            int h=Math.Max(23,pulseTimes[0].PreferredHeight);
+            pulseBox.SuspendLayout();
+            for(int i=0;i<count;i++){
+                int x=start+i%columns*cellWidth,y=34+i/columns*(2*h+6);
+                pulseValues[i].SetBounds(x,y,cellWidth,h);
+                pulseTimes[i].SetBounds(x,y+h,cellWidth,h);
+            }
+            pulseUnit.Left=pulseAxis.Left=start;
+            pulseUnit.Width=pulseAxis.Width=columns*cellWidth;
+            pulseAxis.Top=pulseTimes[^1].Bottom+1;
+            pulseBox.Size=new Size(width,pulseAxis.Bottom+7);
+            pulseBox.ResumeLayout();pulseBox.Invalidate();
+        };
+        Add([pulseBox],()=>pulse.SelectedIndex==1);
         manualOnly=false;
         if(!secondary){
         manualOnly=false;Group(37);Display(37);manualOnly=true;
