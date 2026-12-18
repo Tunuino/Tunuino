@@ -149,14 +149,23 @@ internal sealed partial class StartWindow
         Row("revSecond",Field(2,1,30000),second,"rpm");
         Choice(3,"revTC",toggle,second);
         Section("revTab",table);
-        Choice(27,"revAxis",["revCool","revTPS","revSpeed"]);
+        string[] axisNames=[L("revCool"),L("revTPS"),L("revSpeed")];
+        checks.Add(()=>values[27]>=0 && values[27]<axisNames.Length);
+        var sourceLabel=Caption("",12,0,145,23);
+        sourceLabel.Name="revSourceLabel";
+        sourceLabel.AutoEllipsis=true;
+        void ShowSource(){
+            sourceLabel.Text=axisNames[values[27]];
+            tips.SetToolTip(sourceLabel,sourceLabel.Text);
+        }
+        setters.Add(ShowSource);
         var matrix=new List<NumericUpDown>();
         var throttleAxis=new List<NumericUpDown>();
         NumericUpDown[] revBreaks=[];
         for(int r=4;r>=-1;r--) {
             bool axis=r<0;
             var cells=new List<Control>();
-            if(axis) cells.Add(Caption(L("revAxis"),12,0,145,23));
+            if(axis) cells.Add(sourceLabel);
             else {
                 cells.Add(Caption("TPS %",12,0,61,23));
                 var tps=Field(64+r,0,100);
@@ -174,7 +183,19 @@ internal sealed partial class StartWindow
             sections[^1].box.Controls.AddRange(cells.ToArray());
             sections[^1].rows.Add((cells.ToArray(),()=>true));
         }
-        EditRow(throttleAxis,true);EditRow(revBreaks,true);
+        EditRow(throttleAxis,true);EditRow(revBreaks,true,sourceMenu:change=>{
+            change.Enabled=true;
+            for(int i=0;i<axisNames.Length;i++){
+                int index=i;
+                change.DropDownItems.Add(axisNames[i],null,(_,_)=>{
+                    UpdateValue(27,index);ShowSource();
+                });
+            }
+            change.DropDownOpening+=(_,_)=>{
+                for(int i=0;i<axisNames.Length;i++)
+                    ((ToolStripMenuItem)change.DropDownItems[i]).Checked=values[27]==i;
+            };
+        });
         foreach(var row in matrix.Chunk(6))EditRow(row,false,revBreaks);
         ShadeCells(matrix);
         void Mode(int offset)

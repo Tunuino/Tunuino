@@ -7,7 +7,7 @@ internal sealed partial class StartWindow
         internal Action<int,bool> SelectCells=null!;
     }
     // Fixed-size curves share the existing field validation, units and persistence.
-    private static void EditRow(IEnumerable<NumericUpDown> fields,bool axis=false,NumericUpDown[]? positions=null)
+    private static void EditRow(IEnumerable<NumericUpDown> fields,bool axis=false,NumericUpDown[]? positions=null,Action<ToolStripMenuItem>? sourceMenu=null)
     {
         var row=fields.ToArray();
         if(row.Length==0)return;
@@ -92,7 +92,10 @@ internal sealed partial class StartWindow
                     Apply(i=>a+(b-a)*i/(row.Length-1),true);
             });
             Add("Remove column/row");Add("Remove axis");Add("Insert column/row before");Add("Insert column/row after");
-            CopyAxis();Add("Change axis source...");Add("4D Axis");
+            CopyAxis();
+            var change=Add("Change axis source...");
+            sourceMenu?.Invoke(change);
+            Add("4D Axis");
         }else{
             Add("Add/Subtract value",()=>{if(Ask("Add/Subtract value",0,-100000,100000,row[active].DecimalPlaces) is decimal t)Apply(i=>row[i].Value+t);});
             Add("Add/Subtract %",()=>{if(Ask("Add/Subtract %",0,-1000,1000,2) is decimal t)Apply(i=>row[i].Value*(1+t/100));});

@@ -284,6 +284,13 @@ internal static class StartChecks
             decimal ReadCell(string key)=>((NumericUpDown)Find(key)).Value;
             if(ReadCell("revValue46")!=5333 || ReadCell("revValue58")!=4000 || ReadCell("revValue68")!=100)
                 throw new InvalidOperationException("Rev matrix");
+            if(form.Controls.Find("revAxis27",true).Length!=0 || !Find("revSourceLabel").Visible)
+                throw new InvalidOperationException("Unexpected axis selector");
+            var sourceAction=Find("revValue28").ContextMenuStrip!.Items.OfType<ToolStripMenuItem>().Single(i=>i.Text=="Change axis source...");
+            var originalLabel=Find("revSourceLabel").Text;
+            sourceAction.DropDownItems[1].PerformClick();
+            if(Find("revSourceLabel").Text==originalLabel)throw new InvalidOperationException("Axis menu");
+            sourceAction.DropDownItems[0].PerformClick();
             Capture(form,Path.Combine(directory,code+"-rev-table.png"));
             var axis=(NumericUpDown)Find("revValue29");
             var bench=Path.ChangeExtension(path,"rev-table-v2.bin");
