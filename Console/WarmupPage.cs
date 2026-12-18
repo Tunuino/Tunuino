@@ -124,9 +124,9 @@ internal sealed partial class StartWindow
                 c.SelectedIndexChanged+=(_,_)=>{data[key]=c.SelectedIndex;UpdateCells(true);};
                 box.Controls.Add(c);return c;
             }
-            var pulse=Group(13,165);
+            var pulse=Group(13,185);
             var mode=Mode(pulse,14,1,15,16,17);
-            var curve=new Panel {Left=0,Top=30,Width=704,Height=130};
+            var curve=new Panel {Left=0,Top=50,Width=704,Height=130};
             pulse.Controls.Add(curve);
             Map(curve,18,[-30,-10,5,20,40,55,75,90],null,[120,110,100,80,60,30,20,10],0,1000);
             var manual=Group(19,120);
@@ -141,7 +141,7 @@ internal sealed partial class StartWindow
             extra.Controls.Add(Caption(W(24),450,30,232,23));
             void LayoutPrime(){
                 curve.Visible=mode.SelectedIndex!=0;
-                pulse.Height=mode.SelectedIndex==0?57:165;
+                pulse.Height=mode.SelectedIndex==0?57:185;
                 manual.Top=pulse.Bottom+5;
                 extra.Visible=enable.SelectedIndex!=0;
                 manual.Height=enable.SelectedIndex==0?57:120;
