@@ -63,7 +63,7 @@ internal sealed partial class StartWindow
             var ok=new Button{Text="OK",Left=126,Top=48,DialogResult=DialogResult.OK};
             var cancel=new Button{Text="Cancel",Left=208,Top=48,DialogResult=DialogResult.Cancel};
             dialog.Controls.AddRange([field,ok,cancel]);dialog.AcceptButton=ok;dialog.CancelButton=cancel;
-            field.Select(0,field.Text.Length);return dialog.ShowDialog(this)==DialogResult.OK?field.Value:null;
+            UsePlainNumbers(field);field.Select(0,field.Text.Length);return dialog.ShowDialog(this)==DialogResult.OK?field.Value:null;
         }
         bool step=data.GetValueOrDefault("primeStep")==1;
         decimal At(decimal t){

@@ -247,6 +247,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(navigation);
         Controls.Add(warningStrip);
         Controls.Add(header);
+        UsePlainNumbers(this);
         DisplayUsb = state => {
             var board=state.Board;
             if(board==null || board!=target) ShowWarnings(null);
@@ -280,6 +281,30 @@ internal sealed partial class StartWindow : Form
     internal Action<ProteusUsb.State> DisplayUsb { get; }
     internal Action<string,string> Report { get; }
     private static string VersionText => typeof(StartWindow).Assembly.GetName().Version!.ToString(3);
+    // Keep numeric validation and keyboard input, without WinForms spinner buttons.
+    private static void UsePlainNumbers(Control parent)
+    {
+        if(parent is NumericUpDown number){
+            var edit=number.Controls.OfType<TextBoxBase>().Single();
+            foreach(Control child in number.Controls)
+                if(child!=edit)child.Visible=false;
+            void Fit(){
+                int pad=number.BorderStyle==BorderStyle.None?0:2;
+                int width=number.ClientSize.Width-2*pad;
+                if(width>0 && (edit.Left!=pad || edit.Width!=width))
+                    edit.SetBounds(pad,edit.Top,width,edit.Height);
+            }
+            edit.SizeChanged+=(_,_)=>Fit();
+            edit.LocationChanged+=(_,_)=>Fit();
+            number.Resize+=(_,_)=>Fit();
+            number.HandleCreated+=(_,_)=>Fit();
+            Fit();
+            return;
+        }
+        foreach(Control child in parent.Controls)UsePlainNumbers(child);
+        parent.ControlAdded+=(_,e)=>{if(e.Control!=null)UsePlainNumbers(e.Control);};
+    }
+
     private string L(string key) => language.Attribute(key)!.Value;
     private static ComboBox Selector() => new()
     {

@@ -530,6 +530,7 @@ internal static class StartChecks
             if(!Find("warmupPage").Visible || Inj("wuTime2").Value!=3 || Inj("wu4v1").Value!=283.3m ||
                 Inj("wu8v2").Value!=34.8m || Inj("wu10v7").Value!=35.2m || Inj("wu10v35").Maximum!=0 ||
                 Inj("wu4v0").BackColor==Inj("wu4v7").BackColor)throw new InvalidOperationException("Warmup defaults");
+            Capture(form,Path.Combine(directory,code+"-warmup.png"));
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
@@ -644,6 +645,17 @@ internal static class StartChecks
 
     private static void Capture(Form form, string path)
     {
+        static void CheckNumbers(Control parent){
+            if(!parent.Visible)return;
+            if(parent is NumericUpDown n){
+                if(n.Controls.Cast<Control>().Any(c=>c is not TextBoxBase && c.Visible) ||
+                    n.Controls.OfType<TextBoxBase>().Single().Width<n.ClientSize.Width-8)
+                    throw new InvalidOperationException("Spinner or unused space: "+n.Name);
+                return;
+            }
+            foreach(Control child in parent.Controls)CheckNumbers(child);
+        }
+        CheckNumbers(form);
         using var bitmap = new Bitmap(form.Width, form.Height);
         form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
         bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);

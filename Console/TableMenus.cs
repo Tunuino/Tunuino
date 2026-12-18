@@ -29,7 +29,7 @@ internal sealed partial class StartWindow
             var ok=new Button{Text="OK",Left=120,Top=47,DialogResult=DialogResult.OK};
             var cancel=new Button{Text="Cancel",Left=202,Top=47,DialogResult=DialogResult.Cancel};
             form.Controls.AddRange([field,ok,cancel]);form.AcceptButton=ok;form.CancelButton=cancel;
-            field.Select(0,field.Text.Length);
+            UsePlainNumbers(field);field.Select(0,field.Text.Length);
             return form.ShowDialog(row[active])==DialogResult.OK?field.Value:null;
         }
         void Apply(Func<int,decimal> edit,bool all=false){
