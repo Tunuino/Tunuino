@@ -102,6 +102,8 @@ internal sealed partial class StartWindow : Form
         var fuelGroup=tree.Nodes.Add(L("revFuel"));
         var injectionNode=fuelGroup.Nodes.Add(L("fi0"));
         var advancedPage=AdvancedPage();
+        var warmupNode=fuelGroup.Nodes.Add(L("wu0"));
+        var warmupPage=WarmupPage();
         var stagedNode=new TreeNode(L("fi6"));
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -113,7 +115,7 @@ internal sealed partial class StartWindow : Form
         void ShowStaged(bool enabled){
             // Output assignment is not available in the desktop configuration yet.
             showProblem(enabled);
-            if(enabled && stagedNode.Parent==null)fuelGroup.Nodes.Add(stagedNode);
+            if(enabled && stagedNode.Parent==null)fuelGroup.Nodes.Insert(1,stagedNode);
             if(!enabled && stagedNode.Parent!=null)stagedNode.Remove();
         }
         var injectionPage=InjectionPage(false,ShowStaged);
@@ -212,6 +214,7 @@ internal sealed partial class StartWindow : Form
             advancedPage.Visible=tree.SelectedNode==advanced;
             injectionPage.Visible=tree.SelectedNode==injectionNode;
             problemsPage.Visible=tree.SelectedNode==problemsNode;
+            warmupPage.Visible=tree.SelectedNode==warmupNode;
             stagedPage.Visible=tree.SelectedNode==stagedNode;
             oilCutPage.Visible=tree.SelectedNode==oilCut;
             tree.Invalidate();
@@ -230,6 +233,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(warningPage);
         Controls.Add(advancedPage);
         Controls.Add(problemsPage);
+        Controls.Add(warmupPage);
         Controls.Add(stagedPage);
         Controls.Add(injectionPage);
         Controls.Add(oilCutPage);
