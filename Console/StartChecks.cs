@@ -589,6 +589,17 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[3];Application.DoEvents();
+            var iat=(DataGridView)Find("iatGrid");
+            if(!iat.Visible||iat.ColumnCount!=12||iat.RowCount!=2||(decimal)iat[0,0].Value! !=12||
+                (decimal)iat[6,0].Value! !=-2.2m||(decimal)iat[11,0].Value! !=-8||
+                (decimal)iat[11,1].Value! !=110||iat.Parent is not TableFrame)
+                throw new InvalidOperationException("IAT curve");
+            Capture(form,Path.Combine(directory,code+"-iat.png"));
+            SelectSetting("tempUnit",1);
+            if((decimal)iat[2,1].Value! !=32)throw new InvalidOperationException("IAT Fahrenheit");
+            SelectSetting("tempUnit",0);
+            if((decimal)iat[2,1].Value! !=0)throw new InvalidOperationException("IAT Celsius");
             tree.SelectedNode=fuelNodes[2];Application.DoEvents();
             foreach(var name in new[]{"revValue34","bcValue18","oilPressure0","deadMs0","sec_deadMs0","angleY0","wu4v0","wu8v0","wu10v0","sec_pulseY1"}){
                 var menu=Find(name).ContextMenuStrip;
@@ -638,9 +649,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=3)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=4)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=4)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=5)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -672,7 +683,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=3 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=4 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
