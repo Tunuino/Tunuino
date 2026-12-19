@@ -175,6 +175,8 @@ internal sealed partial class StartWindow
             syncing=false;
         }
         Units(); PreferencesChanged+=Units;
+        AttachAxes(table,"oil",()=>Snapshot(cells,rpmAxis,axis.Text,unit.Text),new Rectangle(4,41,22,23),
+            ()=>outer.Height=table.Bottom+6,cells.Concat(rpmAxis).Select(n=>n.ContextMenuStrip));
         void ShowControls(){
             main.Height=cfg.Enabled?136:57;
             foreach(Control c in main.Controls) if(c.Top>=49) c.Visible=cfg.Enabled;

@@ -125,7 +125,12 @@ internal sealed partial class StartWindow
             axis.TextAlign=ContentAlignment.MiddleCenter;
             p.Controls.Add(axis);
             p.Height=axis.Bottom+6;
-            if(temps==null)return;
+            if(temps==null){
+                var temperatures=axes[^1];
+                AttachAxes(frame,key,()=>Snapshot(map,temperatures,axis.Text,"%"),new Rectangle(15,origin,73,23),
+                    ()=>{},map.Concat(temperatures).Select(n=>n.ContextMenuStrip));
+                return;
+            }
             var graph=new SurfacePanel{Name="aseGraph",Visible=false,Tilt=1.15f,Angle=.19f};
             frame.Controls.Add(graph);
             // Storage starts at the lowest CLT. The editor expects the top row first.
@@ -172,11 +177,12 @@ internal sealed partial class StartWindow
             extra.Controls.Add(Caption(W(24),450,30,232,23));
             void LayoutPrime(){
                 curve.Visible=mode.SelectedIndex!=0;
-                pulse.Height=mode.SelectedIndex==0?57:190;
+                pulse.Height=mode.SelectedIndex==0?57:curve.Bottom+8;
                 manual.Top=pulse.Bottom+5;
                 extra.Visible=enable.SelectedIndex!=0;
                 manual.Height=enable.SelectedIndex==0?57:120;
             }
+            curve.SizeChanged+=(_,_)=>LayoutPrime();
             mode.SelectedIndexChanged+=(_,_)=>LayoutPrime();
             enable.SelectedIndexChanged+=(_,_)=>LayoutPrime();
             LayoutPrime();
@@ -188,6 +194,20 @@ internal sealed partial class StartWindow
         Map(Group(9,270),10,[0,5,10,20,40,60],[0,20,40,60,80,100],[
             60,45,30,0,0,0, 48,35.2m,22.5m,0,0,0, 36,25.5m,15,0,0,0,
             24,15.8m,7.5m,0,0,0, 12,6,5,0,0,0, 5,4,3,0,0,0],-50,400);
+        }
+        if(!prime){
+            var boxes=scroll.Controls.OfType<Panel>().OrderBy(b=>b.Top).ToArray();
+            foreach(var b in boxes.Take(2)){
+                var table=b.Controls.OfType<TableFrame>().Single();
+                int previous=table.Height;
+                table.SizeChanged+=(_,_)=>{
+                    int delta=table.Height-previous;previous=table.Height;
+                    if(delta==0)return;
+                    foreach(Control field in b.Controls)if(field!=table&&field.Top>table.Top)field.Top+=delta;
+                    b.Height+=delta;
+                    foreach(var next in boxes.SkipWhile(x=>x!=b).Skip(1))next.Top+=delta;
+                };
+            }
         }
         scroll.Resize+=(_,_)=>{foreach(Control box in scroll.Controls)box.Width=Math.Max(710,scroll.ClientSize.Width-28);};
         UpdateCells(false);return page;

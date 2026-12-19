@@ -611,6 +611,16 @@ internal static class StartChecks
                 if(view==1)CheckSurface("acc","accValue30");
                 if(code=="en"&&view!=0)Capture(form,Path.Combine(directory,"acc-view"+view+".png"));
             }
+            var addClt=(StartWindow.AxisButton)Find("accCltExtraYSlot");
+            if(addClt.ContextMenuStrip!.Items.Count!=4)throw new InvalidOperationException("Empty axis menu");
+            addClt.AddSource("RPM");Application.DoEvents();
+            if(ReadCell("accCltExtraValue0")!=120||ReadCell("accCltExtraValue47")!=0||ReadCell("accCltExtraY5")!=6000)
+                throw new InvalidOperationException("Correction expansion");
+            ((Button)Find("accCltExtraView2")).PerformClick();Application.DoEvents();
+            if(!Find("accCltExtraGraph").Visible)throw new InvalidOperationException("Expanded correction 3D");
+            ((StartWindow.AxisButton)Find("accCorrection2ExtraXSlot")).AddSource("RPM");
+            ((StartWindow.AxisButton)Find("accCorrection2ExtraExpandedYSlot")).AddSource("Throttle position (%)");
+            if(!Find("accCorrection2ExtraView2").Visible)throw new InvalidOperationException("Scalar expansion");
             tree.SelectedNode=fuelNodes[3];Application.DoEvents();
             var iat=(DataGridView)Find("iatGrid");
             if(!iat.Visible||iat.ColumnCount!=12||iat.RowCount!=2||(decimal)iat[0,0].Value! !=12||
@@ -622,6 +632,14 @@ internal static class StartChecks
             if((decimal)iat[2,1].Value! !=32)throw new InvalidOperationException("IAT Fahrenheit");
             SelectSetting("tempUnit",0);
             if((decimal)iat[2,1].Value! !=0)throw new InvalidOperationException("IAT Celsius");
+            var slot=(StartWindow.AxisButton)Find("iatExtraYSlot");
+            slot.AddSource("RPM");slot.AddLayer();
+            SelectSetting("iatExtraLayer",1);
+            Inj("iatExtraValue0").Value=14;
+            SelectSetting("iatExtraLayer",0);
+            if(ReadCell("iatExtraValue0")!=12 || ReadCell("iatExtraValue71")!=-8)throw new InvalidOperationException("Layer isolation");
+            ((Button)Find("iatExtraView2")).PerformClick();Application.DoEvents();
+            if(code=="en")Capture(form,Path.Combine(directory,"iat-expanded.png"));
             tree.SelectedNode=fuelNodes[2];Application.DoEvents();
             foreach(var name in new[]{"revValue34","bcValue18","oilPressure0","deadMs0","sec_deadMs0","angleY0","wu4v0","wu8v0","wu10v0","sec_pulseY1"}){
                 var menu=Find(name).ContextMenuStrip;

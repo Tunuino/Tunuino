@@ -113,6 +113,7 @@ internal sealed partial class StartWindow
             bool custom=manualOnly;
             groups[^1].rows.Add((fields,()=> (!custom || profile==null) && (show?.Invoke()??true)));
         }
+        var bindAxes=new List<Action>();
         void FrameRows(int count,string title,string unit,bool afr=false)
         {
             var (owner,rows)=groups[^1];
@@ -158,6 +159,20 @@ internal sealed partial class StartWindow
                 heading.Left=left;heading.Width=Math.Max(span,100);
                 frame.Height=y+7;
             });
+            if(!afr){
+                var fields=source.Select(r=>r.fields.OfType<NumericUpDown>().ToArray()).ToArray();
+                var values=fields[0];
+                var xs=fields.Last();
+                bool single=values.Length==1;
+                string id=(secondary?"secondary":"primary")+values[0].Name;
+                bindAxes.Add(()=>{
+                    bool Available()=>source[0].show()||values[0].Name.Contains("flow");
+                    NumericUpDown[] Current()=>values[0].Name.Contains("flow")&&!source[0].show()?fields[1]:values;
+                    if(secondary&&values[0].Name.Contains("deadMs"))xs=fields[^2];
+                    AttachAxes(frame,id,()=>Snapshot(Current(),single?[]:xs,source.Last().fields[0].Text,unit),
+                        new Rectangle(8,37,34,23),Arrange,fields.SelectMany(r=>r).Select(n=>n.ContextMenuStrip),single,active:Available);
+                });
+            }
             rows.Add(([frame],()=>source.Any(r=>r.show())));
         }
         Label? driverNote=null;
@@ -488,6 +503,10 @@ internal sealed partial class StartWindow
             };
             EditRow(row,false,curves.GetValueOrDefault(source));
         }
+        foreach(var bind in bindAxes)bind();
+        AttachAxes(pulseBox,secondary?"secondaryPulse":"primaryPulse",
+            ()=>Snapshot(pulseValues,pulseTimes,pulseAxis.Text,"ms"),new Rectangle(3,34,23,23),
+            Arrange,pulseValues.Concat(pulseTimes).Select(n=>n.ContextMenuStrip));
         RenderProfile();
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
         scroll.Resize+=(_,_)=>Arrange();

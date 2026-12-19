@@ -165,5 +165,8 @@ internal sealed partial class StartWindow
         foreach(var n in matrix.Concat(revBreaks).Concat(throttleAxis))n.ValueChanged+=(_,_)=>RefreshSelection();
         graph.VisibleChanged+=(_,_)=>{if(graph.Visible)RefreshSelection();};
         RefreshSelection();
+        if(frame is TableFrame original)
+            AttachAxes(original,prefix,()=>Snapshot(matrix,revBreaks,horizontal(),title(),throttleAxis,vertical()),
+                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true);
     }
 }

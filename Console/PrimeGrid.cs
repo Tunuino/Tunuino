@@ -11,7 +11,7 @@ internal sealed partial class StartWindow
         decimal Display(decimal c)=>fahrenheit?Math.Round(c*1.8m+32,1):c;
         decimal Celsius(decimal t)=>fahrenheit?Math.Round((t-32)/1.8m,1):t;
         string Unit()=>fahrenheit?"°F":"°C";
-        var grid=new DataGridView{Name=prefix+"Grid",Left=iat?40:28,Top=iat?34:38,Width=iat?620:650,Height=68,
+        var grid=new DataGridView{Name=prefix+"Grid",Left=58,Top=iat?34:38,Width=608,Height=68,
             RowHeadersVisible=false,ColumnHeadersVisible=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
             AllowUserToResizeRows=false,AllowUserToResizeColumns=false,MultiSelect=true,SelectionMode=DataGridViewSelectionMode.CellSelect,
             ScrollBars=ScrollBars.Horizontal,BackgroundColor=host.BackColor,BorderStyle=BorderStyle.None,
@@ -181,6 +181,10 @@ internal sealed partial class StartWindow
             if(!target.Selected){grid.ClearSelection();grid.CurrentCell=target;target.Selected=true;}
             (e.RowIndex==0?cells:axisMenu).Show(Cursor.Position);
         };
+        AttachAxes((TableFrame)host,prefix,()=>new AxisMap{
+            X=iatAxis?.Text??L("wu25"),Columns=x.Select(Display).ToArray(),Rows=[0],
+            Values=[v.ToArray()],Locked=locked.ToArray(),Min=minimum,Max=1000,Digits=1,Unit="%"
+        },new Rectangle(9,grid.Top,49,24),()=>{},[cells,axisMenu]);
         grid.KeyDown+=(_,e)=>{
             if(e.Modifiers!=Keys.None||grid.IsCurrentCellInEditMode)return;
             if(e.KeyCode==Keys.H)Interpolate();else if(e.KeyCode==Keys.S)Smooth();else return;

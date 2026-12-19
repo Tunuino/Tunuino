@@ -1,0 +1,326 @@
+using System.Text.Json;
+
+namespace Tunuino;
+
+internal sealed partial class StartWindow
+{
+    internal sealed class AxisButton : Label
+    {
+        internal Action<string> AddSource=null!;
+        internal Action AddLayer=null!;
+    }
+    private sealed class AxisMap
+    {
+        public string X {get;set;}="";
+        public string Y {get;set;}="";
+        public string Z {get;set;}="";
+        public decimal[] Columns {get;set;}=[];
+        public decimal[] Rows {get;set;}=[];
+        public decimal[] Layers {get;set;}=[0];
+        public decimal[][] Values {get;set;}=[];
+        public bool[] Locked {get;set;}=[];
+        public bool Freeze {get;set;}=true;
+        public int Digits {get;set;}
+        public decimal Min {get;set;}
+        public decimal Max {get;set;}
+        public string Unit {get;set;}="";
+        internal static bool Ordered(decimal[] a)=>a is {Length:>0 and <=64} &&
+            a.All(v=>v>=-1000000 && v<=1000000)&&a.Zip(a.Skip(1)).All(p=>p.First<p.Second);
+        internal bool Valid()=>Ordered(Columns)&&Ordered(Rows)&&Ordered(Layers)&&
+            X!=null&&Y!=null&&Z!=null&&Unit!=null&&Digits is >=0 and <=6&&Min<=Max&&
+            Values?.Length==Layers.Length&&Locked?.Length==Rows.Length*Columns.Length&&
+            Values.All(v=>v?.Length==Locked.Length&&v.All(n=>n>=Min&&n<=Max));
+    }
+    private static readonly Dictionary<string,decimal[]> AxisChannels=new(){
+        ["RPM"]=[1000,2000,3000,4000,5000,6000],
+        ["MAP (kPa)"]=[20,40,60,80,100,150,200],
+        ["Throttle position (%)"]=[0,25,50,75,100],
+        ["TPS Rate (%/sec)"]=[20,100,300,800,1400,2000],
+        ["Coolant temp (°C)"]=[-40,-20,0,20,40,60,80,100],
+        ["Intake air temp (°C)"]=[-40,-20,0,20,40,60,80,100],
+        ["Battery voltage (V)"]=[8,10,12,14,16,18],
+        ["Engine runtime (s)"]=[0,5,10,20,40,60],
+        ["Baro pressure (kPa)"]=[60,70,80,90,100,110],
+        ["Ethanol concentration (%)"]=[0,85],
+        ["Vehicle speed (km/h)"]=[0,50,100,150,200],
+        ["Lambda"]=[.7m,.8m,.9m,1,1.1m,1.2m],
+        ["AFR"]=[10,12,14,16,18],
+        ["Gear"]=[1,2,3,4,5,6],
+        ["MAP Rate (kPa/s)"]=[0,50,100,200,400]
+    };
+    private string? PickChannel(string exclude){
+        using var dialog=new Form{Text="Select data channel",BackColor=PanelColor,ForeColor=Color.White,
+            StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(342,462),FormBorderStyle=FormBorderStyle.FixedDialog,
+            MinimizeBox=false,MaximizeBox=false};
+        var search=new TextBox{PlaceholderText="search",Left=12,Top=12,Width=318};
+        var tree=new TreeView{Left=12,Top=44,Width=318,Height=360,BackColor=PanelColor,ForeColor=Color.White,HideSelection=false};
+        var ok=new Button{Text="OK",DialogResult=DialogResult.OK,Left=240,Top=416,Height=32,Width=90,BackColor=Color.Green};
+        var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Left=140,Top=416,Height=32,Width=90,BackColor=Color.Firebrick};
+        void Filter(){
+            tree.Nodes.Clear();ok.Enabled=false;
+            var group=tree.Nodes.Add("Engine Control");
+            foreach(string channel in AxisChannels.Keys.Where(n=>n!=exclude&&n.Contains(search.Text,StringComparison.OrdinalIgnoreCase)))
+                group.Nodes.Add(channel);
+            group.Expand();
+        }
+        search.TextChanged+=(_,_)=>Filter();
+        tree.AfterSelect+=(_,e)=>ok.Enabled=e.Node?.Parent!=null;
+        tree.NodeMouseDoubleClick+=(_,e)=>{if(e.Node.Parent!=null)ok.PerformClick();};
+        dialog.Controls.AddRange([search,tree,cancel,ok]);dialog.AcceptButton=ok;dialog.CancelButton=cancel;Filter();
+        return dialog.ShowDialog(this)==DialogResult.OK?tree.SelectedNode?.Text:null;
+    }
+
+    private static AxisMap Snapshot(NumericUpDown[] cells,NumericUpDown[] xs,string x,string unit,
+        NumericUpDown[]? ys=null,string y="")=>new(){
+        Columns=xs.Length==0?[0]:xs.Select(n=>n.Value).ToArray(),X=xs.Length==0?"":x,
+        Rows=ys?.Select(n=>n.Value).ToArray()??[0],Y=y,
+        Values=[cells.Select(n=>n.Value).ToArray()],Locked=cells.Select(n=>n.ReadOnly).ToArray(),
+        Digits=cells[0].DecimalPlaces,Min=cells.Min(n=>n.Minimum),Max=cells.Max(n=>n.Maximum),Unit=unit
+    };
+    private (string X,string Y,decimal[] Columns,decimal[] Rows)? copiedAxes;
+    private void AttachAxes(TableFrame host,string id,Func<AxisMap> snapshot,Rectangle slot,
+        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null){
+        string prefix=id+"Extra";
+        string? path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"axes-"+id+".json");
+        AxisMap? saved=null;
+        if(path!=null&&File.Exists(path)){
+            try{
+                saved=JsonSerializer.Deserialize<AxisMap>(File.ReadAllText(path));
+                if(saved==null||!saved.Valid())throw new InvalidDataException();
+            }catch(Exception e)when(e is IOException or JsonException or UnauthorizedAccessException or InvalidDataException){
+                host.Enabled=false;host.Controls.Add(Caption(L("revError"),20,20,460,24));return;
+            }
+        }
+        bool Save(AxisMap m){
+            if(!m.Valid()){MessageBox.Show(this,L("fi45"));return false;}
+            if(path==null)return true;
+            var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try{
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+                File.WriteAllText(temp,JsonSerializer.Serialize(m));File.Move(temp,path,true);return true;
+            }catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return false;}
+            finally{try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        }
+        int initial=host.Height,layer=0;
+        Panel? editor=null;
+        bool frozen=true;
+        AxisMap Current()=>saved??snapshot();
+        void Commit(AxisMap m){
+            if(!Save(m))return;
+            saved=m;Render();
+        }
+        AxisMap Clone()=>JsonSerializer.Deserialize<AxisMap>(JsonSerializer.Serialize(Current()))!;
+        void Expand(bool horizontal,string channel){
+            var m=Clone();
+            var points=AxisChannels[channel].ToArray();
+            m.Freeze=frozen;
+            if(horizontal){
+                if(m.X!="")return;
+                m.X=channel;m.Columns=points;
+                m.Values=m.Values.Select(a=>a.SelectMany(t=>Enumerable.Repeat(t,points.Length)).ToArray()).ToArray();
+                m.Locked=m.Locked.SelectMany(t=>Enumerable.Repeat(t,points.Length)).ToArray();
+            }else{
+                if(m.Y!="")return;
+                m.Y=channel;m.Rows=points;
+                m.Values=m.Values.Select(a=>Enumerable.Range(0,points.Length).SelectMany(_=>a).ToArray()).ToArray();
+                m.Locked=Enumerable.Range(0,points.Length).SelectMany(_=>m.Locked).ToArray();
+            }
+            Commit(m);
+        }
+        void AddLayer(){
+            var m=Clone();if(m.Layers.Length>1)return;
+            m.Z="Ethanol concentration (%)";m.Layers=[0,85];m.Values=[m.Values[0],m.Values[0].ToArray()];Commit(m);
+        }
+        void Copy(){
+            var m=Current();copiedAxes=(m.X,m.Y,m.Columns.ToArray(),m.Rows.ToArray());
+        }
+        void Import(){
+            if(copiedAxes is not {} a)return;
+            var m=Clone();
+            if((m.X!=""&&m.Columns.Length!=a.Columns.Length)||(m.Y!=""&&m.Rows.Length!=a.Rows.Length)){
+                MessageBox.Show(this,"Axis sizes must match the existing table.");return;
+            }
+            int oldWidth=m.Columns.Length,oldHeight=m.Rows.Length;
+            var indices=Enumerable.Range(0,a.Columns.Length*a.Rows.Length)
+                .Select(i=>(oldHeight==1?0:i/a.Columns.Length)*oldWidth+(oldWidth==1?0:i%a.Columns.Length)).ToArray();
+            m.Values=m.Values.Select(row=>indices.Select(i=>row[i]).ToArray()).ToArray();
+            m.Locked=indices.Select(i=>m.Locked[i]).ToArray();
+            m.X=a.X;m.Y=a.Y;m.Columns=a.Columns.ToArray();m.Rows=a.Rows.ToArray();Commit(m);
+        }
+        void Extend(ContextMenuStrip menu){
+            var all=menu.Items.OfType<ToolStripMenuItem>().ToArray();
+            var fourth=all.FirstOrDefault(t=>t.Text=="4D Axis");
+            if(fourth==null)return;
+            fourth.Enabled=true;fourth.DropDownItems.Clear();
+            var add=fourth.DropDownItems.Add("Add 4D axis",null,(_,_)=>AddLayer());
+            var copy=all.FirstOrDefault(t=>t.Text=="Copy/Import axis");
+            ToolStripItem? paste=null;
+            if(copy!=null){
+                copy.DropDownItems.Add("Copy X and Y-axis",null,(_,_)=>Copy());
+                paste=copy.DropDownItems.Add("Import X and Y-axis",null,(_,_)=>Import());
+            }
+            menu.Opening+=(_,_)=>{
+                add.Enabled=saved==null||saved.Layers.Length==1;
+                if(paste!=null)paste.Visible=copiedAxes!=null;
+            };
+        }
+        void Empty(Panel owner,Rectangle bounds,bool horizontal){
+            var button=new AxisButton{Name=prefix+(owner==host?"":"Expanded")+(horizontal?"XSlot":"YSlot"),Bounds=bounds,BackColor=Color.White,
+                AccessibleName=horizontal?"Add X axis":"Add Y axis",Cursor=Cursors.Hand};
+            button.AddSource=channel=>Expand(horizontal,channel);button.AddLayer=AddLayer;
+            var menu=new ContextMenuStrip();
+            void Choose(){
+                var m=Current();
+                if(PickChannel(horizontal?m.Y:m.X) is string channel)Expand(horizontal,channel);
+            }
+            menu.Items.Add("Add axis",null,(_,_)=>Choose());
+            var freeze=menu.Items.Add("Unfreeze axis position",null,(_,_)=>{
+                frozen=!frozen;button.BorderStyle=frozen?BorderStyle.None:BorderStyle.FixedSingle;
+                if(saved!=null){saved.Freeze=frozen;Save(saved);}
+            });
+            menu.Items.Add(new ToolStripMenuItem("Copy/Import axis"));
+            menu.Items.Add(new ToolStripMenuItem("4D Axis"));Extend(menu);
+            menu.Opening+=(_,_)=>freeze.Text=frozen?"Unfreeze axis position":"Freeze axis position";
+            button.ContextMenuStrip=menu;button.Disposed+=(_,_)=>menu.Dispose();
+            button.DoubleClick+=(_,_)=>Choose();
+            button.MouseDown+=(_,_)=>button.BackColor=Color.Lavender;
+            button.MouseLeave+=(_,_)=>button.BackColor=Color.White;
+            owner.Controls.Add(button);button.BringToFront();
+        }
+        void Render(){
+            if(editor!=null){
+                editor.Dispose();editor=null;
+            }
+            host.MinimumSize=Size.Empty;
+            if(saved==null){
+                foreach(Control c in host.Controls)if(c is not Label)c.Enabled=true;
+                host.Height=initial;layout();return;
+            }
+            var m=saved;
+            frozen=m.Freeze;
+            var panel=new Panel{Name=prefix+"Panel",BackColor=host.BackColor,Top=18,Left=4,Width=host.Width-8};
+            editor=panel;
+            int nx=m.Columns.Length,ny=m.Rows.Length;
+            bool surface=nx>1&&ny>1;
+            var grid=new Panel{Name=prefix+"Grid",AutoScroll=true,Top=34,Left=6,Height=Math.Min(320,ny*25+84)};
+            var graph=new SurfacePanel{Name=prefix+"Graph",Visible=false};
+            panel.Controls.Add(grid);
+            var fixedLabels=new List<(Control,Point,bool)>();
+            NumericUpDown Number(string name,decimal value,int x,int y,int digits,decimal min,decimal max){
+                var n=new NumericUpDown{Name=prefix+name,Minimum=min,Maximum=max,DecimalPlaces=digits,
+                    Increment=1m/(decimal)Math.Pow(10,digits),Value=value,Width=80,Left=x,Top=y,
+                    BorderStyle=BorderStyle.FixedSingle,TextAlign=HorizontalAlignment.Center};
+                grid.Controls.Add(n);return n;
+            }
+            NumericUpDown[] Axis(bool horizontal){
+                var a=horizontal?m.Columns:m.Rows;
+                if((horizontal?m.X:m.Y)=="")return [];
+                var row=a.Select((v,i)=>Number((horizontal?"X":"Y")+i,v,horizontal?94+80*i:12,
+                    horizontal?24+ny*25:24+(ny-1-i)*25,Math.Max(1,(int)((decimal.GetBits(v)[3]>>16)&255)),-1000000,1000000)).ToArray();
+                for(int i=0;i<row.Length;i++){
+                    int j=i;
+                    var n=row[i];
+                    fixedLabels.Add((n,n.Location,horizontal));
+                    n.ValueChanged+=(_,_)=>{
+                        a[j]=n.Value;
+                        bool valid=AxisMap.Ordered(a);
+                        foreach(var item in row)item.BackColor=valid?Color.WhiteSmoke:Color.LightPink;
+                        if(valid)Save(m);
+                    };
+                }
+                EditRow(row,true);ShadeCells(row,true);Extend(row[0].ContextMenuStrip!);
+                var items=row[0].ContextMenuStrip!.Items.OfType<ToolStripMenuItem>().ToArray();
+                var change=items.Single(t=>t.Text=="Change axis source...");
+                change.Enabled=true;
+                change.Click+=(_,_)=>{
+                    if(PickChannel(horizontal?m.Y:m.X) is not string source)return;
+                    var next=Clone();if(horizontal)next.X=source;else next.Y=source;Commit(next);
+                };
+                var freeze=new ToolStripMenuItem();
+                void FreezeText()=>freeze.Text=m.Freeze?"Unfreeze axis position":"Freeze axis position";
+                FreezeText();
+                freeze.Click+=(_,_)=>{m.Freeze=!m.Freeze;Save(m);Render();};
+                row[0].ContextMenuStrip!.Items.Add(freeze);
+                return row;
+            }
+            var xs=Axis(true);var ys=Axis(false);
+            if(xs.Length==0)Empty(grid,new Rectangle(94,24+ny*25,80,23),true);
+            if(ys.Length==0)Empty(grid,new Rectangle(12,24,80,23),false);
+            var cells=m.Values[layer].Select((v,i)=>Number("Value"+i,v,94+i%nx*80,24+i/nx*25,m.Digits,m.Min,m.Max)).ToArray();
+            for(int i=0;i<cells.Length;i++){
+                int k=i;
+                cells[i].ReadOnly=m.Locked[i];
+                cells[i].ValueChanged+=(_,_)=>{m.Values[layer][k]=cells[k].Value;Save(m);};
+            }
+            foreach(var row in cells.Chunk(nx)){
+                EditRow(row,false,xs.Length>0?xs:null);Extend(row[0].ContextMenuStrip!);
+            }
+            ShadeCells(cells);
+            grid.Controls.Add(Caption(m.Y,12,0,290,21));
+            grid.Controls.Add(Caption(m.Unit,320,0,310,21));
+            if(xs.Length>0)grid.Controls.Add(Caption(m.X,94,50+ny*25,460,21));
+            grid.Scroll+=(_,_)=>{
+                foreach(var (n,origin,horizontal) in fixedLabels){
+                    if(!m.Freeze)continue;
+                    if(horizontal)n.Top=Math.Min(origin.Y+grid.AutoScrollPosition.Y,grid.ClientSize.Height-24);
+                    else n.Left=origin.X;
+                    n.BringToFront();
+                }
+            };
+            var restore=new Button{Name=prefix+"Restore",Text="Remove axis",Left=6,Top=1,Width=112,Height=27,BackColor=PanelColor};
+            restore.Click+=(_,_)=>{
+                if(MessageBox.Show(this,"Return to the original table and discard all added axes and their edits?",
+                    "Remove axis",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                try{if(path!=null)File.Delete(path);}
+                catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return;}
+                saved=null;layer=0;Render();
+            };
+            panel.Controls.Add(restore);
+            if(m.Layers.Length>1){
+                var z=Selector();z.Name=prefix+"Layer";z.SetBounds(126,2,214,24);
+                foreach(decimal v in m.Layers)z.Items.Add(m.Z+" "+v);
+                z.SelectedIndex=layer;
+                z.SelectedIndexChanged+=(_,_)=>{
+                    if(!m.Valid()){if(z.SelectedIndex!=layer)z.SelectedIndex=layer;return;}
+                    if(layer!=z.SelectedIndex){layer=z.SelectedIndex;Render();}
+                };
+                panel.Controls.Add(z);
+                var point=Number("LayerPoint",m.Layers[layer],347,2,1,-1000000,1000000);
+                panel.Controls.Add(point);point.Location=new Point(347,2);
+                point.ValueChanged+=(_,_)=>{
+                    m.Layers[layer]=point.Value;
+                    point.BackColor=AxisMap.Ordered(m.Layers)?Color.White:Color.LightPink;
+                    if(m.Valid()){z.Items[layer]=m.Z+" "+point.Value;Save(m);}
+                };
+            }
+            foreach(Control c in host.Controls)if(c is not Label)c.Enabled=false;
+            void Fit(){
+                grid.Width=Math.Max(300,panel.Width-14);
+                host.MinimumSize=new Size(0,panel.Bottom+6);
+                host.Height=panel.Bottom+6;
+                layout();
+            }
+            panel.Resize+=(_,_)=>grid.Width=Math.Max(300,panel.Width-14);
+            if(surface){
+                panel.Controls.Add(graph);
+                MatrixViews(prefix,panel,grid,graph,cells,xs,ys,()=>m.Unit,()=>m.X,()=>m.Y,Fit);
+            }else panel.Height=grid.Bottom+6;
+            host.Controls.Add(panel);panel.BringToFront();
+            panel.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;
+            Fit();
+        }
+        foreach(var menu in menus.OfType<ContextMenuStrip>().Distinct())Extend(menu);
+        if(!matrix)Empty(host,slot,false);
+        if(scalar)Empty(host,new Rectangle(slot.Right,slot.Bottom,68,22),true);
+        if(active!=null){
+            host.Layout+=(_,_)=>{
+                bool available=active();
+                foreach(var field in host.Controls.OfType<AxisButton>().ToArray())field.Visible=available;
+                if(editor!=null&&!editor.IsDisposed)editor.Visible=available;
+            };
+        }
+        if(saved!=null){
+            host.VisibleChanged+=(_,_)=>{if(host.Visible&&editor==null&&saved!=null)Render();};
+        }
+    }
+}

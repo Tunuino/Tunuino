@@ -59,6 +59,7 @@ internal sealed partial class StartWindow
         var axis=Caption(lang switch{"pt"=>"Temperatura do ar de admissão","de"=>"Ansauglufttemperatur","fr"=>"Température d'air d'admission",_=>"Intake air temp"},40,102,600,20);
         trim.TextAlign=axis.TextAlign=ContentAlignment.MiddleCenter;
         frame.Controls.AddRange([help,trim,axis]);
+        frame.SizeChanged+=(_,_)=>box.Height=frame.Bottom+8;
         PrimeGrid(frame,data,Save,axis);
         scroll.Resize+=(_,_)=>box.Width=Math.Max(710,scroll.ClientSize.Width-28);
         return page;

@@ -157,6 +157,9 @@ internal sealed partial class StartWindow
                 corrections.SetBounds(left,table.Bottom+4,width,second.Bottom+10);
             }finally{arranging=false;}
         }
+        first.SizeChanged+=(_,_)=>{second.Top=first.Bottom+4;corrections.Height=second.Bottom+10;};
+        AttachAxes(second,"accCorrection2",()=>Snapshot([single],[],"","%"),new Rectangle(8,37,32,23),
+            Arrange,[single.ContextMenuStrip],scalar:true);
         MatrixViews("acc",frame,grid,graph,cells,rpm,rate,()=>"%",()=>"RPM",()=>"TPS Rate (%/sec)",Arrange);
         foreach(var button in frame.Controls.OfType<Button>())
             button.Click+=(_,_)=>scroll.ScrollControlIntoView(table);
