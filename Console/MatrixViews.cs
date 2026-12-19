@@ -191,6 +191,7 @@ internal sealed partial class StartWindow
         foreach(var cell in matrix.Concat(revBreaks).Concat(throttleAxis))cell.ValueChanged+=(_,_)=>section.Invalidate();
         
         void ArrangeView(){
+            if(prefix=="acc"&&frame.Controls.ContainsKey("accExtraPanel"))return;
             section.SetBounds(8,grid.Bottom,Math.Clamp(frame.Width-16,200,530),208);
             section.Visible=view==0&&sectionIndex>=0;
             frame.Height=view==0?grid.Bottom+5+(sectionIndex>=0?208:0):view==2?Math.Clamp(ClientSize.Height-296,grid.Bottom+250,Math.Max(640,grid.Bottom+250)):405;

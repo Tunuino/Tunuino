@@ -387,6 +387,7 @@ internal sealed partial class StartWindow
             int cw=Math.Clamp((host.Width-130)/nx,54,80);
             bool surface=nx>1&&ny>1;
             var grid=new Panel{Name=prefix+"Grid",AutoScroll=true,Top=34,Left=6,Height=Math.Min(320,ny*25+84)};
+            if(id=="acc"&&!surface&&m.Layers.Length==1)grid.Top=1;
             var graph=new SurfacePanel{Name=prefix+"Graph",Visible=false};
             panel.Controls.Add(grid);
             var fixedLabels=new List<(Control,Point,bool)>();
@@ -445,8 +446,8 @@ internal sealed partial class StartWindow
             }
             ShadeCells(cells);
             grid.Controls.Add(Caption(m.Y,12,0,290,21));
-            grid.Controls.Add(Caption(m.Unit,320,0,310,21));
-            if(xs.Length>0)grid.Controls.Add(Caption(m.X,94,50+ny*25,460,21));
+            grid.Controls.Add(Caption(id=="acc"?"% fuel added (of base fuel)":m.Unit,320,0,310,21));
+            if(xs.Length>0)grid.Controls.Add(Caption(id=="acc"&&m.X=="RPM"?"RPM (rpm)":m.X,94,50+ny*25,460,21));
             grid.Scroll+=(_,_)=>{
                 foreach(var (n,origin,horizontal) in fixedLabels){
                     if(!m.Freeze)continue;
@@ -463,7 +464,7 @@ internal sealed partial class StartWindow
                 catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return;}
                 saved=null;layer=0;Render();
             };
-            panel.Controls.Add(restore);
+            panel.Controls.Add(restore);restore.Visible=id!="acc";
             if(m.Layers.Length>1){
                 var z=Selector();z.Name=prefix+"Layer";z.SetBounds(126,2,214,24);
                 foreach(decimal v in m.Layers)z.Items.Add(m.Z+" "+v);
