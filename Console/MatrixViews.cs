@@ -24,8 +24,15 @@ internal sealed partial class StartWindow
         void SelectPoint(int i,bool extend){
             if(i<0)return;
             if(!extend)first=i;
-            last=i;RefreshSelection();
+            last=i;
+            for(int row=Math.Min(first/nx,last/nx);row<=Math.Max(first/nx,last/nx);row++){
+                var rowMenu=(RowMenu)matrix[row*nx].ContextMenuStrip!;
+                rowMenu.SelectCells(first%nx,false);
+                rowMenu.SelectCells(last%nx,true);
+            }
+            RefreshSelection();
         }
+        surface.SelectVertex=SelectPoint;
         for(int k=0;k<matrix.Length;k++){
             int i=k;
             var cell=matrix[i];
@@ -131,7 +138,7 @@ internal sealed partial class StartWindow
         int view=0;
         var buttons=new List<Button>();
         void ArrangeView(){
-            frame.Height=view==0?208:view==2?555:405;
+            frame.Height=view==0?208:view==2?Math.Clamp(ClientSize.Height-296,454,640):405;
             grid.Visible=view!=1;graph.Visible=view!=0;
             info.Visible=view!=0;info.Top=view==2?203:32;
             int y=info.Bottom+3;
@@ -150,6 +157,9 @@ internal sealed partial class StartWindow
             button.Click+=(_,_)=>{view=index;ArrangeView();LayoutRows();};
             buttons.Add(button);frame.Controls.Add(button);button.BringToFront();
         }
+        void ResizeSurface(object? sender,EventArgs e){if(view==2&&!frame.IsDisposed)ArrangeView();}
+        Resize+=ResizeSurface;
+        frame.Disposed+=(_,_)=>Resize-=ResizeSurface;
         frame.Resize+=(_,_)=>{ArrangeView();LayoutRows();};
         ArrangeView();
         foreach(var n in matrix.Concat(revBreaks).Concat(throttleAxis))n.ValueChanged+=(_,_)=>RefreshSelection();

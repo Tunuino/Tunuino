@@ -10,7 +10,8 @@ internal sealed class SurfacePanel : Panel
         SetStyle(ControlStyles.Selectable,true);
         TabStop=true;
     }
-    internal float Angle=.29f, Tilt=.39f;
+    internal Action<int,bool> SelectVertex=null!;
+    internal float Angle=.29f, Tilt=.85f;
     internal bool Wire,Invert,DebugView;
     private int[] hits=[];
     private int stride;

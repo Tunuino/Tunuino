@@ -301,6 +301,22 @@ internal static class StartChecks
                 if(!cell.ReadOnly)throw new InvalidOperationException("3D lock "+key);
                 items[3].PerformClick();
                 if(cell.ReadOnly)throw new InvalidOperationException("3D unlock");
+                if(key=="rev"){
+                    var mid=(NumericUpDown)Find("revValue35");
+                    var old=mid.Value;
+                    surface.SelectVertex(24,false);surface.SelectVertex(26,true);
+                    items[2].PerformClick();items[0].PerformClick();
+                    if(mid.Value!=old||!mid.ReadOnly)throw new InvalidOperationException("Protected interpolation");
+                    items[3].PerformClick();items[0].PerformClick();
+                    if(mid.Value!=6278)throw new InvalidOperationException("Horizontal interpolation "+mid.Value);
+                    mid.Value=old;
+                    mid=(NumericUpDown)Find("revValue40");old=mid.Value;
+                    surface.SelectVertex(24,false);surface.SelectVertex(12,true);
+                    items[1].PerformClick();
+                    if(mid.Value!=5666)throw new InvalidOperationException("Vertical interpolation "+mid.Value);
+                    mid.Value=old;
+                    surface.SelectVertex(20,false);
+                }
                 foreach(int index in new[]{6,8,9,11}){
                     var option=(ToolStripMenuItem)items[index];
                     bool original=option.Checked;option.PerformClick();
