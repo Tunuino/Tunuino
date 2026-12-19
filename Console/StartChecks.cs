@@ -619,6 +619,20 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[8];Application.DoEvents();
+            if(!Find("ocRpm0").Visible||ReadCell("ocRpm1")!=2571||ReadCell("ocX0")!=-30||Find("ocDynamic").Visible)
+                throw new InvalidOperationException("Overrun CLT");
+            if(code=="en")Capture(form,Path.Combine(directory,"overrun.png"));
+            SelectSetting("ocMap",1);SelectSetting("ocType",1);
+            if(Find("ocPressure").Visible||!Find("ocDynamic").Visible||Find("ocRpm0").Visible||ReadCell("ocDynamic")!=0)
+                throw new InvalidOperationException("Overrun dynamic");
+            if(code=="en")Capture(form,Path.Combine(directory,"overrun-dynamic.png"));
+            SelectSetting("ocMode",0);
+            if(Find("ocTps").Visible||Find("ocFuel").Visible||!Find("ocAngle").Visible)throw new InvalidOperationException("Overrun disabled");
+            SelectSetting("ocMode",1);SelectSetting("ocMap",0);SelectSetting("ocType",0);
+            SelectSetting("ocRetard",0);SelectSetting("ocEnrich",0);
+            if(Find("ocFuel").Visible||Find("ocAngle").Visible||ReadCell("ocRpm1")!=2571)throw new InvalidOperationException("Overrun options");
+            SelectSetting("ocRetard",1);SelectSetting("ocEnrich",1);
             tree.SelectedNode=fuelNodes[7];Application.DoEvents();
             var trimGrid=(DataGridView)Find("faTrim");
             if(!trimGrid.Visible||trimGrid.ColumnCount!=7||trimGrid.RowCount!=7||
@@ -888,9 +902,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=8)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=9)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=9)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=10)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -922,7 +936,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=8 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=9 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
