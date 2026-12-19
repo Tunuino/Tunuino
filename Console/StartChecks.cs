@@ -630,15 +630,25 @@ internal static class StartChecks
                 throw new InvalidOperationException("Baro reference");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"baro.png"));
-                ((StartWindow.AxisButton)Find("baroExtraYSlot")).AddSource("RPM");
-                foreach(int view in new[]{1,2,0}){
-                    ((Button)Find("baroExtraView"+view)).PerformClick();Application.DoEvents();
-                    if(Find("baroExtraGraph").Visible!=(view!=0)||Find("baroExtraGrid").Visible!=(view!=1)||ReadCell("baroExtraValue47")!=13.4m)
-                        throw new InvalidOperationException("Baro views");
-                    if(view==2)Capture(form,Path.Combine(directory,"baro-combined.png"));
-                }
+                if(Find("baroCorner").ContextMenuStrip!=null||form.Controls.Find("baroExtraYSlot",true).Length>0||
+                    form.Controls.Find("baroExtraView1",true).Length>0)throw new InvalidOperationException("Baro fixed dimension");
+                var baroCells=baroTable[0,0].ContextMenuStrip!;
+                var baroAxis=baroTable[0,1].ContextMenuStrip!;
+                if(!baroCells.Items.Cast<ToolStripItem>().Select(t=>t.Text).SequenceEqual(new[]{"Interpolate horizontal ('H')","Load from file..."})||
+                    !baroAxis.Items.Cast<ToolStripItem>().Select(t=>t.Text).SequenceEqual(new[]{"Edit...","Rescale axis..."}))
+                    throw new InvalidOperationException("Baro menus");
+                bool boundsChecked=false;
+                form.InspectAxisDialog=dialog=>{
+                    var group=dialog.Controls.OfType<GroupBox>().Single();
+                    boundsChecked=!group.Controls.OfType<CheckBox>().Any()&&group.Controls.OfType<TextBox>().OrderBy(t=>t.Top).Select(t=>t.Text).SequenceEqual(new[]{"20","120"});
+                    Capture(dialog,Path.Combine(directory,"baro-scale.png"));
+                    dialog.DialogResult=DialogResult.OK;
+                };
+                baroAxis.Items[1].PerformClick();form.InspectAxisDialog=null;
+                if(!boundsChecked||baroTable.ColumnCount!=8||(decimal)baroTable[0,1].Value! !=20||(decimal)baroTable[7,1].Value! !=120)
+                    throw new InvalidOperationException("Baro rescale");
                 SelectSetting("baroEnable",0);
-                if(Find("baroExtraGrid").Visible)throw new InvalidOperationException("Baro toggle");
+                if(baroTable.Visible)throw new InvalidOperationException("Baro toggle");
                 SelectSetting("baroEnable",1);
             }
             tree.SelectedNode=fuelNodes[4];Application.DoEvents();
@@ -846,7 +856,7 @@ internal static class StartChecks
                 if(((NumericUpDown)restored.Controls.Find("accExtraY5",true).Single()).Value!=100)
                     throw new InvalidOperationException("Acceleration channel persistence");
                 nav.SelectedNode=nav.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="Baro Trim");Application.DoEvents();
-                if(!restored.Controls.Find("baroExtraGrid",true).Single().Visible)throw new InvalidOperationException("Baro persistence");
+                if((decimal)((DataGridView)restored.Controls.Find("baroGrid",true).Single())[7,1].Value! !=120)throw new InvalidOperationException("Baro persistence");
                 restored.Close();
             }
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);

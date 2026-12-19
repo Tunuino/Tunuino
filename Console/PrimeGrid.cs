@@ -7,7 +7,7 @@ internal sealed partial class StartWindow
         bool iat=iatAxis!=null;
         string prefix=baro?"baro":acceleration?"accClt":iat?"iat":"prime",key=baro?"baro":acceleration?"accClt":iat?"iat":"wu18";
         decimal minimum=baro?-90:iat?-100:0,maximum=baro?50:1000;
-        decimal axisMin=baro?40:-40,axisMax=baro?115.1m:200;
+        decimal axisMin=baro?20:-40,axisMax=baro?120:200;
         bool fahrenheit=!baro&&iat&&prefs["tempUnit"]=="Fahrenheit";
         decimal Display(decimal c)=>fahrenheit?Math.Round(c*1.8m+32,1):c;
         decimal Celsius(decimal t)=>fahrenheit?Math.Round((t-32)/1.8m,1):t;
@@ -31,11 +31,11 @@ internal sealed partial class StartWindow
             dx=[-40,-20,0,20,40,50,60,70,80,90,100,110];
             dv=[12,8.7m,5.3m,2,0,-1,-2.2m,-3.3m,-4.5m,-5.7m,-6.8m,-8];
         }
-        int count=(int)Math.Clamp(data.GetValueOrDefault(prefix+"Count",dx.Length),1,64);
+        int count=baro?8:(int)Math.Clamp(data.GetValueOrDefault(prefix+"Count",dx.Length),1,64);
         for(int i=0;i<count;i++){
             x.Add(data.GetValueOrDefault(key+"x"+i,i<dx.Length?dx[i]:i+90));
             v.Add(data.GetValueOrDefault(key+"v"+i,i<dv.Length?dv[i]:0));
-            locked.Add(data.GetValueOrDefault(prefix+"Lock"+i)==1);
+            locked.Add(!baro&&data.GetValueOrDefault(prefix+"Lock"+i)==1);
         }
         bool Valid(decimal[] a)=>a.Length==x.Count && a.All(t=>t>=axisMin && t<=axisMax) && a.Zip(a.Skip(1)).All(p=>p.First<p.Second);
         void Warn()=>MessageBox.Show(this,L("fi45"),baro?"Baro Trim":acceleration?"Enrichment Correction":iat?"IAT Trim":L("wu18"));
@@ -92,7 +92,7 @@ internal sealed partial class StartWindow
             dialog.Controls.AddRange([field,ok,cancel]);dialog.AcceptButton=ok;dialog.CancelButton=cancel;
             UsePlainNumbers(field);field.Select(0,field.Text.Length);return dialog.ShowDialog(this)==DialogResult.OK?field.Value:null;
         }
-        bool step=data.GetValueOrDefault(prefix+"Step")==1;
+        bool step=!baro&&data.GetValueOrDefault(prefix+"Step")==1;
         decimal At(decimal t){
             int i=x.FindIndex(a=>a>=t);
             if(i<0)return v[^1];if(i==0||x[i]==t)return v[i];
@@ -138,6 +138,34 @@ internal sealed partial class StartWindow
             Item(sub,"Copy axis",()=>{try{Clipboard.SetText(string.Join("\t",x.Select(Display)));}catch(System.Runtime.InteropServices.ExternalException e){MessageBox.Show(this,e.Message);}});
             Item(sub,"Import axis",()=>Import(true,false));
         }
+        if(baro){
+            host.Controls.Add(new Label{Name="baroCorner",BackColor=Color.WhiteSmoke,Bounds=new Rectangle(9,grid.Top,49,48)});
+            var horizontal=Item(cells.Items,"Interpolate horizontal ('H')",Interpolate);
+            Item(cells.Items,"Load from file...",()=>Import(false,true));
+            cells.Opening+=(_,_)=>horizontal.Enabled=Selection().Length>=3;
+            Item(axisMenu.Items,"Edit...",()=>{if(Ask(Unit(),Display(x[pos]),axisMin,Display(axisMax)) is decimal t){t=Celsius(t);var a=x.ToArray();a[pos]=t;if(!Valid(a)){Warn();return;}x[pos]=t;Sync();}});
+            Item(axisMenu.Items,"Rescale axis...",()=>{
+                if(ScaleChannel("Baro pressure (kPa)",8,[20,120],true) is not {} points)return;
+                var scaled=points.Select(Round).ToList();
+                if(!Valid(scaled.ToArray())){Warn();return;}
+                v=scaled.Select(At).ToList();x=scaled;Sync();
+            });
+            for(int j=0;j<8;j++){
+                grid[j,0].ContextMenuStrip=cells;
+                grid[j,1].ContextMenuStrip=axisMenu;
+            }
+            grid.CellMouseDown+=(_,e)=>{
+                if(e.Button!=MouseButtons.Right||e.ColumnIndex<0||e.RowIndex<0)return;
+                pos=e.ColumnIndex;var target=grid[pos,e.RowIndex];
+                if(!target.Selected){grid.ClearSelection();grid.CurrentCell=target;target.Selected=true;}
+            };
+            grid.KeyDown+=(_,e)=>{
+                if(e.KeyCode==Keys.H&&e.Modifiers==Keys.None&&!grid.IsCurrentCellInEditMode){
+                    Interpolate();e.SuppressKeyPress=true;
+                }
+            };
+            return;
+        }
         var c=cells.Items;
         Item(c,"Change value",()=>{if(Ask("Change value",v[pos],minimum,maximum) is decimal n)Apply(i=>n);});
         Item(c,"Add/Subtract value",()=>{if(Ask("Add/Subtract value",0) is decimal n)Apply(i=>v[i]+n);});
@@ -154,12 +182,6 @@ internal sealed partial class StartWindow
         var ac=axisMenu.Items;
         Item(ac,"Edit...",()=>{if(Ask(Unit(),Display(x[pos]),axisMin,Display(axisMax)) is decimal t){t=Celsius(t);var a=x.ToArray();a[pos]=t;if(!Valid(a)){Warn();return;}x[pos]=t;Sync();}});
         var scale=Item(ac,"Rescale axis...",()=>{
-            if(baro){
-                if(ScaleChannel("Baro pressure (kPa)",existing:x.ToArray()) is not {} points)return;
-                var scaled=points.Select(Round).ToList();
-                if(scaled.Any(t=>t<axisMin||t>axisMax)||!AxisMap.Ordered(scaled.ToArray())){Warn();return;}
-                v=scaled.Select(At).ToList();x=scaled;locked=scaled.Select(_=>false).ToList();Sync();return;
-            }
             if(Ask("Minimum "+Unit(),Display(x[0]),axisMin,Display(axisMax)) is not decimal lo || Ask("Maximum "+Unit(),Display(x[^1]),axisMin,Display(axisMax)) is not decimal hi ||
                Ask("Columns",x.Count,2,64,0) is not decimal size)return;
             lo=Celsius(lo);hi=Celsius(hi);

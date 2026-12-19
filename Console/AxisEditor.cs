@@ -76,7 +76,7 @@ internal sealed partial class StartWindow
             throw new InvalidDataException("Channel catalog");
     }
     internal Action<Form>? InspectAxisDialog;
-    private decimal[]? ScaleChannel(string key,int? fixedCount=null,decimal[]? existing=null){
+    private decimal[]? ScaleChannel(string key,int? fixedCount=null,decimal[]? existing=null,bool boundsOnly=false){
         var points=existing??Points(key);
         int count=fixedCount??points.Length;
         string unit=key.EndsWith(')')?key[(key.LastIndexOf('(')+1)..^1]:key=="RPM"?"rpm":"";
@@ -87,6 +87,7 @@ internal sealed partial class StartWindow
         box.Paint+=(_,e)=>{using var p=new Pen(Color.OrangeRed,2);e.Graphics.DrawLines(p,new Point[]{new(6,10),new(1,10),new(1,288),new(278,288),new(278,10),new(14+TextRenderer.MeasureText(box.Text,box.Font).Width,10)});};
         TextBox Field(string label,int top,decimal v){
             var t=new TextBox{Left=144,Top=top,Width=75,Text=v.ToString()};
+            if(boundsOnly&&top>=140)return t;
             box.Controls.Add(Caption(label,14,top,130,23));box.Controls.Add(t);
             return t;
         }
@@ -98,7 +99,7 @@ internal sealed partial class StartWindow
         var step=Field("Cell division:",181,0);
         var cancel=new Button{Text="Cancel",Left=113,Top=247,Width=75,Height=30,BackColor=Color.Firebrick,DialogResult=DialogResult.Cancel};
         var ok=new Button{Text="OK",Left=192,Top=247,Width=75,Height=30,BackColor=Color.Green,DialogResult=DialogResult.OK};
-        box.Controls.AddRange([change,cancel,ok]);d.AcceptButton=ok;d.CancelButton=cancel;
+        if(!boundsOnly)box.Controls.Add(change);box.Controls.AddRange([cancel,ok]);d.AcceptButton=ok;d.CancelButton=cancel;
         decimal[]? result=null;
         bool updating=false;
         bool Read(TextBox t,out decimal v)=>decimal.TryParse(t.Text,System.Globalization.NumberStyles.Float,null,out v)&&v>=-1000000&&v<=1000000;
@@ -114,7 +115,7 @@ internal sealed partial class StartWindow
                     valid=Read(step,out decimal delta)&&delta>0;
                     if(valid)hi.Text=(a+delta*(n-1)).ToString();
                 }
-                if(valid&&Read(hi,out var b)&&b>a){
+                if(valid&&Read(hi,out var b)&&b>a&&(!boundsOnly||(a>=20&&b<=120))){
                     if(sender!=step)step.Text=((b-a)/(n-1)).ToString("0.######");
                     var line=Enumerable.Range(0,n).Select(i=>i==n-1?b:decimal.Round(a+(b-a)*i/(n-1),6)).ToArray();
                     if(AxisMap.Ordered(line)){result=line;ok.Enabled=true;}
