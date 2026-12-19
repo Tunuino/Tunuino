@@ -625,7 +625,22 @@ internal static class StartChecks
                 trimGrid[1,0].ContextMenuStrip!.Items.Count!=8||trimGrid[0,0].ContextMenuStrip!.Items.Count!=6||
                 ReadCell("faRateValue0")!=.60m||ReadCell("faRateValue35")!=.70m||Find("faApply").Enabled||
                 Find("faNeg").Visible)throw new InvalidOperationException("Adaptation initial");
-            if(code=="en")Capture(form,Path.Combine(directory,"adaptation.png"));
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"adaptation.png"));
+                var trimAxis=trimGrid[0,0].ContextMenuStrip!.Items;
+                trimAxis[3].PerformClick();
+                if(trimGrid.RowCount!=7)throw new InvalidOperationException("Trim maximum");
+                trimAxis[2].PerformClick();
+                if(trimGrid.RowCount!=6)throw new InvalidOperationException("Trim remove");
+                trimAxis[4].PerformClick();
+                if(trimGrid.RowCount!=7)throw new InvalidOperationException("Trim insert");
+                trimGrid.CurrentCell=trimGrid[1,0];
+                trimGrid.BeginEdit(true);
+                ((TextBox)trimGrid.EditingControl!).Text="3";
+                if(!trimGrid.EndEdit()||Convert.ToDecimal(trimGrid[1,0].Value)!=3)throw new InvalidOperationException("Trim edit");
+                form.ResetLocalTrim();
+                if(Convert.ToDecimal(trimGrid[1,0].Value)!=0||Convert.ToDecimal(trimGrid[0,0].Value)!=120)throw new InvalidOperationException("Trim reset");
+            }
             SelectSetting("faMode",0);
             if(trimGrid.Visible||Find("faEdge").Visible)throw new InvalidOperationException("Adaptation off");
             SelectSetting("faMode",2);SelectSetting("faRange",1);
