@@ -313,7 +313,8 @@ internal sealed partial class StartWindow : Form
             number.Controls.Add(gutter);
             gutter.SendToBack();
             void Fill(){
-                int inset=number.Name.StartsWith("faRate",StringComparison.Ordinal)?1:0;
+                // Preserve the border on every numeric editor, including dynamically added axes.
+                int inset=number.BorderStyle==BorderStyle.None?0:1;
                 gutter.SetBounds(edit.Right,inset,Math.Max(0,number.ClientSize.Width-edit.Right-inset),Math.Max(0,number.ClientSize.Height-2*inset));
             }
             gutter.MouseDown+=(_,_)=>edit.Focus();

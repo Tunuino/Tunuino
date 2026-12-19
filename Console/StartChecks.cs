@@ -1021,12 +1021,17 @@ internal static class StartChecks
 
     private static void Capture(Form form, string path)
     {
-        static void CheckNumbers(Control parent){
+        void CheckNumbers(Control parent){
             if(!parent.Visible)return;
             if(parent is NumericUpDown n){
                 if(n.Controls.Cast<Control>().Any(c=>c is not TextBoxBase && c is not Panel && c.Visible) ||
                     !n.Controls.OfType<TextBoxBase>().Single().Visible)
                     throw new InvalidOperationException("Unexpected spinner or hidden editor: "+n.Name);
+                if(n.BorderStyle!=BorderStyle.None){
+                    var fill=n.Controls.OfType<Panel>().Single();
+                    if(fill.Top<1||fill.Bottom>=n.ClientSize.Height||fill.Right>=n.ClientSize.Width)
+                        throw new InvalidOperationException("Numeric border covered: "+n.Name+" in "+path);
+                }
                 return;
             }
             foreach(Control child in parent.Controls)CheckNumbers(child);
