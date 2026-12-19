@@ -644,6 +644,7 @@ internal static class StartChecks
                 trimGrid[1,0].ContextMenuStrip!.Items[3].PerformClick();
                 if(Convert.ToDecimal(trimGrid[2,1].Value)!=0||Convert.ToDecimal(trimGrid[1,0].Value)!=3)throw new InvalidOperationException("Trim selection");
                 form.ResetLocalTrim();
+                trimGrid.ClearSelection();
                 if(Convert.ToDecimal(trimGrid[1,0].Value)!=0||Convert.ToDecimal(trimGrid[0,0].Value)!=120)throw new InvalidOperationException("Trim reset");
             }
             SelectSetting("faMode",0);
