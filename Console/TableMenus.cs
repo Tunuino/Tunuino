@@ -5,6 +5,7 @@ internal sealed partial class StartWindow
     internal sealed class RowMenu : ContextMenuStrip
     {
         internal Action<int,bool> SelectCells=null!;
+        internal Action<int,bool> SetLocked=null!;
     }
     // Fixed-size curves share the existing field validation, units and persistence.
     private static void EditRow(IEnumerable<NumericUpDown> fields,bool axis=false,NumericUpDown[]? positions=null,Action<ToolStripMenuItem>? sourceMenu=null)
@@ -99,15 +100,16 @@ internal sealed partial class StartWindow
         }else{
             Add("Add/Subtract value",()=>{if(Ask("Add/Subtract value",0,-100000,100000,row[active].DecimalPlaces) is decimal t)Apply(i=>row[i].Value+t);});
             Add("Add/Subtract %",()=>{if(Ask("Add/Subtract %",0,-1000,1000,2) is decimal t)Apply(i=>row[i].Value*(1+t/100));});
+            menu.SetLocked=(i,state)=>{
+                if(fixedCells[i])return;
+                if(state)locked.Add(i);else locked.Remove(i);
+                row[i].ReadOnly=state;
+                foreach(Control child in row[i].Controls)if(child is not TextBoxBase)child.Enabled=!state;
+                row[i].ForeColor=state?Color.DarkRed:Color.Blue;
+            };
             var toggle=Add("Lock cells",()=>{
                 bool state=!locked.Contains(active);
-                for(int i=left;i<=right;i++){
-                    if(fixedCells[i])continue;
-                    if(state)locked.Add(i);else locked.Remove(i);
-                    row[i].ReadOnly=state;
-                    foreach(Control child in row[i].Controls)if(child is not TextBoxBase)child.Enabled=!state;
-                    row[i].ForeColor=state?Color.DarkRed:Color.Blue;
-                }
+                for(int i=left;i<=right;i++)menu.SetLocked(i,state);
             });
             if(positions!=null&&positions.Length==row.Length){
                 var sub=Add("Copy/Import axis",()=>{}).DropDownItems;

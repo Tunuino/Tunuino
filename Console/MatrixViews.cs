@@ -5,14 +5,137 @@ internal sealed partial class StartWindow
         NumericUpDown[] matrix,NumericUpDown[] revBreaks,NumericUpDown[] throttleAxis,
         Func<string> title,Func<string> horizontal,Func<string> vertical,Action LayoutRows)
     {
+        var surface=(SurfacePanel)graph;
+        var info=new GroupBox{Name=prefix+"Selected",Text="Selected cell",Left=10,Width=448,Height=46,ForeColor=Color.White};
+        var value=Caption("",7,16,430,23);
+        info.Controls.Add(value);frame.Controls.Add(info);
+        int nx=revBreaks.Length,ny=throttleAxis.Length,first=(ny-1)*nx,last=first;
+        bool full=true;
+        bool Inside(int v,int a,int b)=>v>=Math.Min(a,b)&&v<=Math.Max(a,b);
+        bool Selected(int i)=>Inside(i%nx,first%nx,last%nx)&&Inside(i/nx,first/nx,last/nx);
+        IEnumerable<int> Range()=>Enumerable.Range(0,matrix.Length).Where(Selected);
+        void RefreshSelection(){
+            int x=last%nx,y=ny-1-last/nx;
+            value.Text=$"{revBreaks[x].Value:0.###} {horizontal()},  {throttleAxis[y].Value:0.###} {vertical()},  {matrix[last].Value:0.###} {title()}";
+            for(int i=0;i<matrix.Length;i++)
+                matrix[i].ForeColor=matrix[i].ReadOnly?Color.DarkRed:Selected(i)?Color.Blue:Color.FromArgb(30,34,41);
+            graph.Invalidate();
+        }
+        void SelectPoint(int i,bool extend){
+            if(i<0)return;
+            if(!extend)first=i;
+            last=i;RefreshSelection();
+        }
+        for(int k=0;k<matrix.Length;k++){
+            int i=k;
+            var cell=matrix[i];
+            cell.Enter+=(_,_)=>{if((Control.ModifierKeys&Keys.Shift)==0)SelectPoint(i,false);};
+            void Pick(object? sender,MouseEventArgs e){
+                if(e.Button==MouseButtons.Left)SelectPoint(i,(Control.ModifierKeys&Keys.Shift)!=0);
+            }
+            cell.MouseDown+=Pick;
+            foreach(Control child in cell.Controls)child.MouseDown+=Pick;
+        }
+        void Lock(bool state){
+            foreach(int i in Range()){
+                var row=(RowMenu)matrix[i].ContextMenuStrip!;
+                row.SetLocked(i%nx,state);
+            }
+            RefreshSelection();
+        }
+        void Interpolate(bool across){
+            int a=across?first%nx:first/nx,b=across?last%nx:last/nx;
+            if(Math.Abs(a-b)<2)return;
+            decimal Axis(int j)=>across?revBreaks[j].Value:throttleAxis[ny-1-j].Value;
+            decimal span=Axis(b)-Axis(a);
+            if(span==0)return;
+            var edits=new List<(NumericUpDown cell,decimal next)>();
+            foreach(int i in Range()){
+                int j=across?i%nx:i/nx;
+                if(j==a||j==b||matrix[i].ReadOnly)continue;
+                decimal End(int n)=>matrix[across?i-j+n:n*nx+i%nx].Value;
+                var cell=matrix[i];
+                decimal next=Math.Round(End(a)+(End(b)-End(a))*(Axis(j)-Axis(a))/span,cell.DecimalPlaces);
+                if(next<cell.Minimum||next>cell.Maximum)return;
+                edits.Add((cell,next));
+            }
+            foreach(var edit in edits)edit.cell.Value=edit.next;
+        }
+        var menu=new ContextMenuStrip{Name=prefix+"SurfaceMenu"};
+        graph.ContextMenuStrip=menu;
+        graph.Disposed+=(_,_)=>menu.Dispose();
+        ToolStripMenuItem Item(string text,Action? action=null){
+            var item=new ToolStripMenuItem(text){Enabled=action!=null};
+            if(action!=null)item.Click+=(_,_)=>action();
+            menu.Items.Add(item);return item;
+        }
+        void Toggle(string text,bool initial,Action<bool> apply){
+            var item=new ToolStripMenuItem(text){Checked=initial,CheckOnClick=true};
+            item.CheckedChanged+=(_,_)=>{apply(item.Checked);graph.Invalidate();};
+            menu.Items.Add(item);
+        }
+        var h=Item("Interpolate horizontal (H)",()=>Interpolate(true));
+        var v=Item("Interpolate vertical (V)",()=>Interpolate(false));
+        var pin=Item("Lock cells",()=>Lock(true));
+        var unpin=Item("Unlock cells",()=>Lock(false));
+        Item("Clear tuned markers");
+        Item("Extended RT items");
+        Toggle("Wire surface (less colors)",false,b=>surface.Wire=b);
+        Item("Force Follow (CTRL)");
+        Toggle("Enable full rotation",true,b=>{full=b;if(!b)surface.Angle=Math.Clamp(surface.Angle,-1.45f,1.45f);});
+        Toggle("Inverted load axis",false,b=>surface.Invert=b);
+        Item("Live autotune settings");
+        Toggle("Show debug",false,b=>surface.DebugView=b);
+        Item("Value traceline");
+        menu.Opening+=(_,_)=>{
+            pin.Enabled=Range().Any(i=>!matrix[i].ReadOnly);
+            unpin.Enabled=Range().Any(i=>matrix[i].ReadOnly);
+            h.Enabled=Math.Abs(first%nx-last%nx)>=2;
+            v.Enabled=Math.Abs(first/nx-last/nx)>=2;
+        };
+        bool rotating=false;
+        Point previous=Point.Empty;
+        graph.MouseDown+=(_,e)=>{
+            int i=surface.Hit(e.Location);
+            if(e.Button==MouseButtons.Right){if(i>=0&&!Selected(i))SelectPoint(i,false);return;}
+            if(e.Button!=MouseButtons.Left)return;
+            graph.Focus();graph.Capture=true;previous=e.Location;
+            rotating=i<0;
+            if(!rotating)SelectPoint(i,(Control.ModifierKeys&Keys.Shift)!=0);
+        };
+        graph.MouseMove+=(_,e)=>{
+            if(!graph.Capture||e.Button!=MouseButtons.Left)return;
+            if(!rotating){SelectPoint(surface.Hit(e.Location),true);return;}
+            float angle=surface.Angle+(e.X-previous.X)*.009f;
+            surface.Angle=full?angle:Math.Clamp(angle,-1.45f,1.45f);
+            surface.Tilt=Math.Clamp(surface.Tilt+(e.Y-previous.Y)*.009f,.06f,1.52f);
+            previous=e.Location;graph.Invalidate();
+        };
+        graph.MouseUp+=(_,_)=>graph.Capture=false;
+        graph.PreviewKeyDown+=(_,e)=>{if(e.KeyCode is Keys.Left or Keys.Right or Keys.Up or Keys.Down)e.IsInputKey=true;};
+        graph.KeyDown+=(_,e)=>{
+            int i=last;
+            switch(e.KeyCode){
+                case Keys.H:Interpolate(true);break;
+                case Keys.V:Interpolate(false);break;
+                case Keys.Left:if(i%nx>0)i--;break;
+                case Keys.Right:if(i%nx<nx-1)i++;break;
+                case Keys.Up:if(i>=nx)i-=nx;break;
+                case Keys.Down:if(i<matrix.Length-nx)i+=nx;break;
+                default:return;
+            }
+            if(i!=last)SelectPoint(i,e.Shift);
+            e.SuppressKeyPress=true;
+        };
+        graph.Paint+=(_,e)=>surface.Render(e.Graphics,matrix,revBreaks,throttleAxis,Selected,horizontal(),vertical());
         int view=0;
         var buttons=new List<Button>();
         void ArrangeView(){
-            bool stacked=view==2 && frame.Width<845;
-            frame.Height=view==0?208:stacked?456:view==1?302:278;
+            frame.Height=view==0?208:view==2?555:405;
             grid.Visible=view!=1;graph.Visible=view!=0;
-            int x=view==2&&!stacked?460:8,y=stacked?207:37;
-            graph.SetBounds(x,y,Math.Max(300,frame.Width-x-8),frame.Height-y-9);
+            info.Visible=view!=0;info.Top=view==2?203:32;
+            int y=info.Bottom+3;
+            graph.SetBounds(8,y,Math.Max(300,frame.Width-16),Math.Max(100,frame.Height-y-9));
             int right=frame.Width-10;
             for(int i=2;i>=0;i--){
                 var b=buttons[i];right-=b.Width;b.Left=right;right-=4;
@@ -29,38 +152,8 @@ internal sealed partial class StartWindow
         }
         frame.Resize+=(_,_)=>{ArrangeView();LayoutRows();};
         ArrangeView();
-        foreach(var n in matrix.Concat(revBreaks).Concat(throttleAxis))n.ValueChanged+=(_,_)=>graph.Invalidate();
-        graph.Paint+=(_,e)=>{
-            var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            decimal lo=matrix.Min(n=>n.Value),hi=matrix.Max(n=>n.Value);
-            float width=graph.Width-114,height=graph.Height-76;
-            float Fraction(NumericUpDown[] a,int i)=>(float)((a[i].Value-a[0].Value)/Math.Max(0.00001m,a[^1].Value-a[0].Value));
-            var ys=throttleAxis;int ny=ys.Length,nx=revBreaks.Length;
-            PointF PointAt(int i,int j,decimal z){
-                float x=Fraction(revBreaks,i),y=Fraction(ys,j);
-                return new PointF(60+width*(x*.78f+y*.22f),25+height*(1-y*.36f-.64f*(float)((z-lo)/Math.Max(0.00001m,hi-lo))));
-            }
-            decimal Z(int i,int j)=>matrix[(ny-1-j)*nx+i].Value;
-            for(int j=ny-1;j>=0;j--){
-                var p=PointAt(0,j,lo);
-                g.DrawLine(Pens.Gray,p,PointAt(nx-1,j,lo));
-
-            }
-            for(int i=0;i<nx;i++){
-                var p=PointAt(i,0,lo);g.DrawLine(Pens.Gray,p,PointAt(i,ny-1,lo));
-                g.DrawString(revBreaks[i].Value.ToString(),Font,Brushes.White,p.X-8,p.Y+4);
-            }
-            for(int j=ny-2;j>=0;j--)for(int i=0;i<nx-1;i++){
-                PointF[] poly=[PointAt(i,j,Z(i,j)),PointAt(i+1,j,Z(i+1,j)),PointAt(i+1,j+1,Z(i+1,j+1)),PointAt(i,j+1,Z(i,j+1))];
-                using var brush=new SolidBrush(TableShade((Z(i,j)+Z(i+1,j)+Z(i,j+1)+Z(i+1,j+1))/4,lo,hi));
-                g.FillPolygon(brush,poly);g.DrawPolygon(Pens.DimGray,poly);
-            }
-            for(int j=0;j<ny;j++){
-                var p=PointAt(0,j,lo);
-                g.DrawString(ys[j].Value.ToString("0.###"),Font,Brushes.White,1,p.Y-6);
-            }
-            g.DrawString($"{title()}   {lo:0.###} – {hi:0.###}    /    {vertical()}",Font,Brushes.White,8,1);
-            g.DrawString(horizontal(),Font,Brushes.White,55,graph.Height-23);
-        };
+        foreach(var n in matrix.Concat(revBreaks).Concat(throttleAxis))n.ValueChanged+=(_,_)=>RefreshSelection();
+        graph.VisibleChanged+=(_,_)=>{if(graph.Visible)RefreshSelection();};
+        RefreshSelection();
     }
 }

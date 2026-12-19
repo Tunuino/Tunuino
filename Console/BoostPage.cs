@@ -119,7 +119,7 @@ internal sealed partial class StartWindow
         var frame=new TableFrame {Name="bcFrame",Left=10,Top=22,Width=606,Height=208};
         table.Controls.Add(frame);
         var grid=new Panel{Name="bcGrid",Left=7,Top=18,Width=448,Height=186};
-        var graph=new Panel{Name="bcGraph",Visible=false};
+        var graph=new SurfacePanel{Name="bcGraph",Visible=false};
         var caption=Caption(L("bcTable"),12,0,200,18);caption.AutoSize=true;
         frame.Controls.AddRange([caption,grid,graph]);
         var help=Caption("?",6,2,18,19);help.ForeColor=Color.DeepSkyBlue;BindHelp(help,HelpTopic.Boost);grid.Controls.Add(help);

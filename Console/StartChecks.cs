@@ -292,10 +292,27 @@ internal static class StartChecks
             if(Find("revSourceLabel").Text==originalLabel)throw new InvalidOperationException("Axis menu");
             sourceAction.DropDownItems[0].PerformClick();
             Capture(form,Path.Combine(directory,code+"-rev-table.png"));
+            void CheckSurface(string key,string cellKey){
+                var surface=(SurfacePanel)Find(key+"Graph");
+                var items=surface.ContextMenuStrip!.Items;
+                if(items.Count!=13||!Find(key+"Selected").Visible||items[10].Enabled)throw new InvalidOperationException("Surface menu");
+                var cell=(NumericUpDown)Find(cellKey);
+                items[2].PerformClick();
+                if(!cell.ReadOnly)throw new InvalidOperationException("3D lock "+key);
+                items[3].PerformClick();
+                if(cell.ReadOnly)throw new InvalidOperationException("3D unlock");
+                foreach(int index in new[]{6,8,9,11}){
+                    var option=(ToolStripMenuItem)items[index];
+                    bool original=option.Checked;option.PerformClick();
+                    if(original==option.Checked)throw new InvalidOperationException("Surface toggle");
+                    surface.Refresh();option.PerformClick();
+                }
+            }
             foreach(int viewIndex in new[]{1,2,0}){
                 ((Button)Find("revView"+viewIndex)).PerformClick();Application.DoEvents();
                 if(Find("revGraph").Visible!=(viewIndex!=0)||Find("revGrid").Visible!=(viewIndex!=1)||ReadCell("revValue46")!=5333)
                     throw new InvalidOperationException("Rev view switch");
+                if(viewIndex==1)CheckSurface("rev","revValue34");
                 if(code=="en"&&viewIndex!=0)Capture(form,Path.Combine(directory,"rev-view"+viewIndex+".png"));
             }
             var axis=(NumericUpDown)Find("revValue29");
@@ -330,6 +347,7 @@ internal static class StartChecks
                 if(Find("bcGraph").Visible!=(mode!=0)||Find("bcGrid").Visible!=(mode!=1)||
                     !boostSnapshot.SequenceEqual(Enumerable.Range(9,29).Select(i=>ReadCell("bcValue"+i))))
                     throw new InvalidOperationException("Boost view switch");
+                if(mode==1)CheckSurface("bc","bcValue18");
                 if(code=="en"&&mode!=0)Capture(form,Path.Combine(directory,"boost-view"+mode+".png"));
             }
             cell.Value=2.76m;

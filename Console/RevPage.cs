@@ -161,7 +161,7 @@ internal sealed partial class StartWindow
         outer.Resize+=(_,_)=>frame.Width=Math.Max(606,outer.Width-24);
         var legend=Caption(L("revTab"),12,0,180,18);legend.AutoSize=true;
         var grid=new Panel{Name="revGrid",Left=7,Top=18,Width=448,Height=186};
-        var graph=new Panel{Name="revGraph",Visible=false};
+        var graph=new SurfacePanel{Name="revGraph",Visible=false};
         frame.Controls.AddRange([legend,grid,graph]);
         var qTable=Caption("?",5,0,18,19);qTable.ForeColor=Color.DeepSkyBlue;BindHelp(qTable,HelpTopic.Rev);
         var heading=Caption(lang=="en"?"Rev limit RPM":L("revTab"),86,0,350,19);heading.TextAlign=ContentAlignment.MiddleCenter;
