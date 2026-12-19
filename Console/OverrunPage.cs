@@ -137,11 +137,64 @@ internal sealed partial class StartWindow
         const string rpm="Overrun deactivation RPM",clt="Coolant temp (°C)";
         var frame=Table(rpm,106,()=>type.SelectedIndex==0);
         Help(frame,8,16);Center(frame,"RPM",98,15,348);Center(frame,clt,98,82,348);
-        frame.Controls.Add(new Panel{Left=40,Top=36,Width=58,Height=46,BackColor=Color.White});
+        var selector=new Button{Name="ocSlice",Left=40,Top=36,Width=58,Height=23,FlatStyle=FlatStyle.Flat,
+            BackColor=Color.White,AccessibleName="Section graph view",UseVisualStyleBackColor=false};
+        selector.FlatAppearance.BorderColor=Color.LightGray;
+        var section=new Panel{Name="ocSection",Visible=false,Left=8,Top=106,Width=520,Height=208};
+        frame.Controls.AddRange([selector,section,new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White}]);
         decimal[] temps=[-30,0,10,40,70,90],limits=[3000,2571,2429,2000,2000,2000];
         var xs=temps.Select((v,i)=>Cell(frame,"ocX"+i,v,1,-100,300,98+58*i,59,58)).ToArray();
         axes.Add(xs);
         var cells=limits.Select((v,i)=>Cell(frame,"ocRpm"+i,v,0,0,50000,98+58*i,36,58)).ToArray();
+        section.Paint+=(_,e)=>{
+            var axis=xs;
+            var data=cells.Select(c=>c.Value).ToArray();
+            decimal padding=Math.Max(1m,Math.Ceiling((data.Max()-data.Min())/10m));
+            decimal low=Math.Max(0,data.Min()-padding),high=data.Max()+padding;
+            var g=e.Graphics;
+            int w=section.Width-105;
+            if(w<30||axis.Zip(axis.Skip(1)).Any(p=>p.First.Value>=p.Second.Value))return;
+            void LabelAt(string text,float x,float y)=>g.DrawString(text,section.Font,Brushes.White,x,y);
+            LabelAt("Section graph view",66,0);
+            var state=g.Save();
+            g.TranslateTransform(0,107);g.RotateTransform(-90);
+            LabelAt("RPM",0,0);
+            g.Restore(state);
+            LabelAt(clt,65+(w-g.MeasureString(clt,section.Font).Width)/2,184);
+            g.FillRectangle(Brushes.DarkGray,65,20,w,140);
+            for(int j=0;j<=6;j++){
+                float y=160-j*140f/6;
+                g.DrawLine(Pens.Gray,65,y,65+w,y);
+                LabelAt((low+(high-low)*j/6).ToString("0.##"),16,y-7);
+            }
+            var line=new PointF[axis.Length];
+            float edge=-1;
+            for(int j=0;j<axis.Length;j++){
+                float x=65+w*(float)((axis[j].Value-axis[0].Value)/(axis[^1].Value-axis[0].Value));
+                line[j]=new PointF(x,160-140*(float)((data[j]-low)/(high-low)));
+                g.DrawLine(Pens.Gray,x,20,x,160);
+                string tick=axis[j].Value.ToString("0.0");
+                float width=g.MeasureString(tick,section.Font).Width;
+                if(x-width/2>edge){LabelAt(tick,x-width/2,162);edge=x+width/2;}
+            }
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var red=new Pen(Color.Red,2);
+            g.DrawLines(red,line);
+            foreach(var pt in line)g.DrawEllipse(red,pt.X-3,pt.Y-3,6,6);
+        };
+        void ShowSection(bool on){
+            section.Visible=on;
+            selector.BackColor=on?Color.FromArgb(205,205,255):Color.White;
+            selector.FlatAppearance.BorderColor=on?Color.Black:Color.LightGray;
+            frame.Height=on?320:106;
+            Arrange();
+        }
+        selector.Click+=(_,_)=>ShowSection(true);
+        foreach(var n in cells.Concat(xs)){
+            n.Enter+=(_,_)=>ShowSection(false);
+            n.ValueChanged+=(_,_)=>section.Invalidate();
+        }
+        type.SelectedIndexChanged+=(_,_)=>ShowSection(false);
         ShadeCells(xs,true);ShadeCells(cells);
         EditRow(xs,true);EditRow(cells,false,xs);
         foreach(var m in cells.Select(c=>c.ContextMenuStrip!).Distinct()){

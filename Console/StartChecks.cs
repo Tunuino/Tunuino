@@ -623,6 +623,11 @@ internal static class StartChecks
             if(!Find("ocRpm0").Visible||ReadCell("ocRpm1")!=2571||ReadCell("ocX0")!=-30||Find("ocDynamic").Visible)
                 throw new InvalidOperationException("Overrun CLT");
             if(code=="en")Capture(form,Path.Combine(directory,"overrun.png"));
+            ((Button)Find("ocSlice")).PerformClick();Application.DoEvents();
+            if(!Find("ocSection").Visible)throw new InvalidOperationException("Overrun section missing");
+            if(code=="en")Capture(form,Path.Combine(directory,"overrun-section.png"));
+            Find("ocRpm0").Focus();Application.DoEvents();
+            if(Find("ocSection").Visible)throw new InvalidOperationException("Overrun section still visible");
             SelectSetting("ocMap",1);SelectSetting("ocType",1);
             if(Find("ocPressure").Visible||!Find("ocDynamic").Visible||Find("ocRpm0").Visible||ReadCell("ocDynamic")!=0)
                 throw new InvalidOperationException("Overrun dynamic");
