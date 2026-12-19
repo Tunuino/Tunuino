@@ -135,6 +135,7 @@ internal sealed partial class StartWindow
             e.SuppressKeyPress=true;
         };
         graph.Paint+=(_,e)=>surface.Render(e.Graphics,matrix,revBreaks,throttleAxis,Selected,horizontal(),vertical());
+        var buttons=new List<Button>();
         int view=0,sectionIndex=-1;
         bool alongX=true;
         var section=new Panel{Name=prefix+"Section",Visible=false,Left=8,Height=208};
@@ -188,7 +189,7 @@ internal sealed partial class StartWindow
         BindSlice(throttleAxis,true);BindSlice(revBreaks,false);
         foreach(var cell in matrix)cell.Enter+=(_,_)=>{if(sectionIndex>=0)ShowSlice(-1,true);};
         foreach(var cell in matrix.Concat(revBreaks).Concat(throttleAxis))cell.ValueChanged+=(_,_)=>section.Invalidate();
-        var buttons=new List<Button>();
+        
         void ArrangeView(){
             section.SetBounds(8,grid.Bottom,Math.Clamp(frame.Width-16,200,530),208);
             section.Visible=view==0&&sectionIndex>=0;
