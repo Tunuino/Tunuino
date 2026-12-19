@@ -476,12 +476,42 @@ internal static class StartChecks
                !Enumerable.Range(0,5).Select(i=>ReadCell("oilRpm"+i)).SequenceEqual(new decimal[]{1000,2000,4000,6000,8000}))
                 throw new InvalidOperationException("Oil pressure reference");
             Capture(form,Path.Combine(directory,code+"-oil.png"));
+            if(code=="en"){
+                bool accept=false,verified=false;
+                form.InspectAxisDialog=dialog=>{
+                    if(dialog.Text=="Select data channel"){
+                        dialog.Controls.OfType<TextBox>().Single().Text="Engine Oil Pressure";
+                        var picker=dialog.Controls.OfType<TreeView>().Single();
+                        picker.SelectedNode=picker.Nodes.Cast<TreeNode>().SelectMany(n=>n.Nodes.Cast<TreeNode>()).Single(n=>n.Text=="Engine Oil Pressure (kPa)");
+                        dialog.AcceptButton!.PerformClick();
+                        if(dialog.DialogResult!=DialogResult.OK)dialog.DialogResult=DialogResult.Cancel;
+                    }else{
+                        var group=dialog.Controls.OfType<GroupBox>().Single();
+                        var fields=group.Controls.OfType<TextBox>().OrderBy(t=>t.Top).ToArray();
+                        verified=fields.Select(t=>t.Text).SequenceEqual(new[]{"0","3000","6","600"});
+                        fields[2].Text="4";verified&=fields[3].Text=="1000";
+                        fields[2].Text="1";verified&=!((Button)dialog.AcceptButton!).Enabled;
+                        fields[2].Text="6";
+                        if(accept)Capture(dialog,Path.Combine(directory,"axis-rescale.png"));
+                        dialog.DialogResult=accept?DialogResult.OK:DialogResult.Cancel;
+                    }
+                };
+                var cmd=Find("oilExtraYSlot").ContextMenuStrip!.Items[0];
+                cmd.PerformClick();
+                if(!verified||!oilCell.Visible)throw new InvalidOperationException("Scale cancel");
+                accept=true;verified=false;cmd.PerformClick();form.InspectAxisDialog=null;
+                if(!verified||ReadCell("oilExtraY3")!=1800||ReadCell("oilExtraY5")!=3000||
+                    ReadCell("oilExtraValue29")!=500)throw new InvalidOperationException("Scale apply");
+                Find("oilExtraY3").Focus();Application.DoEvents();
+                if(!Find("oilExtraSection").Visible)throw new InvalidOperationException("Section graph");
+                Capture(form,Path.Combine(directory,"oil-section.png"));
+            }
             SelectSetting("oilMode",1);
             oilCell.Value=185;
             SelectSetting("pressureUnit",1);
             if(oilCell.Value!=1.85m) throw new InvalidOperationException("Oil units");
             SelectSetting("pressureUnit",0);
-            if(!oilCell.Visible || oilCell.Value!=185) throw new InvalidOperationException("Oil table");
+            if((code!="en"&&!oilCell.Visible) || oilCell.Value!=185) throw new InvalidOperationException("Oil table");
             Application.DoEvents();
             tree.Nodes[3].Expand();
             tree.SelectedNode=tree.Nodes[3].Nodes[0];

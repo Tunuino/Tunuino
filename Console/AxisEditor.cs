@@ -59,6 +59,7 @@ internal sealed partial class StartWindow
         return result;
     }
     private static decimal[] Points(string key){
+        if(key=="Engine Oil Pressure (kPa)")return [0,600,1200,1800,2400,3000];
         if(Presets.TryGetValue(key,out var values))return values.ToArray();
         if(key.EndsWith(" (%)"))return [0,25,50,75,100];
         if(key.EndsWith(" (°C)"))return [-40,0,40,80,120];
@@ -73,6 +74,58 @@ internal sealed partial class StartWindow
             Presets.Keys.Any(k=>!ChannelGroups.ContainsKey(k))||
             ChannelGroups.Any(p=>p.Value==""||p.Key==""||!AxisMap.Ordered(Points(p.Key))))
             throw new InvalidDataException("Channel catalog");
+    }
+    internal Action<Form>? InspectAxisDialog;
+    private decimal[]? ScaleChannel(string key,int? fixedCount=null){
+        var points=Points(key);
+        int count=fixedCount??points.Length;
+        string unit=key.EndsWith(')')?key[(key.LastIndexOf('(')+1)..^1]:key=="RPM"?"rpm":"";
+        using var d=new Form{Text="Rescale axis",ClientSize=new Size(292,300),BackColor=PanelColor,ForeColor=Color.White,
+            FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,MaximizeBox=false,MinimizeBox=false};
+        var box=new GroupBox{Text=d.Text,ForeColor=Color.White,Bounds=new Rectangle(6,4,280,290)};
+        d.Controls.Add(box);
+        box.Paint+=(_,e)=>{using var p=new Pen(Color.OrangeRed,2);e.Graphics.DrawRectangle(p,1,10,277,278);};
+        TextBox Field(string label,int top,decimal v){
+            var t=new TextBox{Left=144,Top=top,Width=75,Text=v.ToString()};
+            box.Controls.Add(Caption(label,14,top,130,23));box.Controls.Add(t);
+            return t;
+        }
+        var lo=Field("Axis lowest value:",25,points[0]);
+        var hi=Field("Axis highest value:",62,points[^1]);
+        foreach(int y in new[]{25,62})box.Controls.Add(Caption(unit,222,y,55,24));
+        var change=new CheckBox{Left=15,Top=103,Width=240,Text="Change number of cells",Checked=fixedCount==null,Enabled=fixedCount==null};
+        var size=Field("Number of cells:",144,count);
+        var step=Field("Cell division:",181,0);
+        var cancel=new Button{Text="Cancel",Left=113,Top=247,Width=75,Height=30,BackColor=Color.Firebrick,DialogResult=DialogResult.Cancel};
+        var ok=new Button{Text="OK",Left=192,Top=247,Width=75,Height=30,BackColor=Color.Green,DialogResult=DialogResult.OK};
+        box.Controls.AddRange([change,cancel,ok]);d.AcceptButton=ok;d.CancelButton=cancel;
+        decimal[]? result=null;
+        bool updating=false;
+        bool Read(TextBox t,out decimal v)=>decimal.TryParse(t.Text,System.Globalization.NumberStyles.Float,null,out v)&&v>=-1000000&&v<=1000000;
+        void UpdateFields(object? sender,EventArgs e){
+            if(updating)return;
+            updating=true;
+            size.Enabled=step.Enabled=change.Checked;
+            if(!change.Checked)size.Text=count.ToString();
+            ok.Enabled=false;result=null;
+            if(Read(lo,out var a)&&int.TryParse(size.Text,out int n)&&n>=2&&n<=64){
+                bool valid=true;
+                if(sender==step){
+                    valid=Read(step,out decimal delta)&&delta>0;
+                    if(valid)hi.Text=(a+delta*(n-1)).ToString();
+                }
+                if(valid&&Read(hi,out var b)&&b>a){
+                    if(sender!=step)step.Text=((b-a)/(n-1)).ToString("0.######");
+                    var line=Enumerable.Range(0,n).Select(i=>i==n-1?b:decimal.Round(a+(b-a)*i/(n-1),6)).ToArray();
+                    if(AxisMap.Ordered(line)){result=line;ok.Enabled=true;}
+                }
+            }
+            updating=false;
+        }
+        foreach(var t in new[]{lo,hi,size,step})t.TextChanged+=UpdateFields;
+        change.CheckedChanged+=UpdateFields;UpdateFields(null,EventArgs.Empty);
+        d.Shown+=(_,_)=>InspectAxisDialog?.Invoke(d);
+        return d.ShowDialog(this)==DialogResult.OK?result:null;
     }
     private string? PickChannel(params string[] exclude){
         using var dialog=new Form{Text="Select data channel",BackColor=PanelColor,ForeColor=Color.White,
@@ -104,6 +157,7 @@ internal sealed partial class StartWindow
         tree.AfterSelect+=(_,e)=>ok.Enabled=e.Node?.Parent!=null;
         tree.NodeMouseDoubleClick+=(_,e)=>{if(e.Node.Parent!=null)ok.PerformClick();};
         dialog.Controls.AddRange([search,tree,cancel,ok]);dialog.AcceptButton=ok;dialog.CancelButton=cancel;Filter();
+        dialog.Shown+=(_,_)=>InspectAxisDialog?.Invoke(dialog);
         return dialog.ShowDialog(this)==DialogResult.OK?tree.SelectedNode?.Text:null;
     }
 
@@ -149,9 +203,9 @@ internal sealed partial class StartWindow
             saved=m;Render();
         }
         AxisMap Clone()=>JsonSerializer.Deserialize<AxisMap>(JsonSerializer.Serialize(Current()))!;
-        void Expand(bool horizontal,string channel){
+        void Expand(bool horizontal,string channel,decimal[]? scale=null){
             var m=Clone();
-            var points=Points(channel);
+            var points=scale??Points(channel);
             m.Freeze=frozen;
             if(horizontal){
                 if(m.X!="")return;
@@ -166,9 +220,9 @@ internal sealed partial class StartWindow
             }
             Commit(m);
         }
-        void AddLayer(string channel){
+        void AddLayer(string channel,decimal[]? scale=null){
             var m=Clone();if(m.Layers.Length>1)return;
-            m.Z=channel;m.Layers=Points(channel);m.Values=m.Layers.Select(_=>m.Values[0].ToArray()).ToArray();Commit(m);
+            m.Z=channel;m.Layers=scale??Points(channel);m.Values=m.Layers.Select(_=>m.Values[0].ToArray()).ToArray();Commit(m);
         }
         void Copy(){
             var m=Current();copiedAxes=(m.X,m.Y,m.Columns.ToArray(),m.Rows.ToArray());
@@ -191,7 +245,7 @@ internal sealed partial class StartWindow
             var fourth=all.FirstOrDefault(t=>t.Text=="4D Axis");
             if(fourth==null)return;
             fourth.Enabled=true;fourth.DropDownItems.Clear();
-            var add=fourth.DropDownItems.Add("Add 4D axis",null,(_,_)=>{var a=Current();if(PickChannel(a.X,a.Y) is string key)AddLayer(key);});
+            var add=fourth.DropDownItems.Add("Add 4D axis",null,(_,_)=>{var a=Current();if(PickChannel(a.X,a.Y) is string key&&ScaleChannel(key) is {} values)AddLayer(key,values);});
             var copy=all.FirstOrDefault(t=>t.Text=="Copy/Import axis");
             ToolStripItem? paste=null;
             if(copy!=null){
@@ -210,7 +264,7 @@ internal sealed partial class StartWindow
             var menu=new ContextMenuStrip();
             void Choose(){
                 var m=Current();
-                if(PickChannel(horizontal?m.Y:m.X,m.Z) is string channel)Expand(horizontal,channel);
+                if(PickChannel(horizontal?m.Y:m.X,m.Z) is string channel&&ScaleChannel(channel) is {} axis)Expand(horizontal,channel,axis);
             }
             menu.Items.Add("Add axis",null,(_,_)=>Choose());
             var freeze=menu.Items.Add("Unfreeze axis position",null,(_,_)=>{
@@ -276,7 +330,10 @@ internal sealed partial class StartWindow
                 change.Enabled=true;
                 change.Click+=(_,_)=>{
                     if(PickChannel(horizontal?m.Y:m.X,m.Z) is not string source)return;
-                    var next=Clone();if(horizontal)next.X=source;else next.Y=source;Commit(next);
+                    if(ScaleChannel(source,a.Length) is not {} scale)return;
+                    var next=Clone();
+                    if(horizontal){next.X=source;next.Columns=scale;}else{next.Y=source;next.Rows=scale;}
+                    Commit(next);
                 };
                 var freeze=new ToolStripMenuItem();
                 void FreezeText()=>freeze.Text=m.Freeze?"Unfreeze axis position":"Freeze axis position";

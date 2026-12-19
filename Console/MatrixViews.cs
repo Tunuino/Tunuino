@@ -135,10 +135,64 @@ internal sealed partial class StartWindow
             e.SuppressKeyPress=true;
         };
         graph.Paint+=(_,e)=>surface.Render(e.Graphics,matrix,revBreaks,throttleAxis,Selected,horizontal(),vertical());
-        int view=0;
+        int view=0,sectionIndex=-1;
+        bool alongX=true;
+        var section=new Panel{Name=prefix+"Section",Visible=false,Left=8,Height=208};
+        frame.Controls.Add(section);
+        section.Paint+=(_,e)=>{
+            if(sectionIndex<0)return;
+            var axis=alongX?revBreaks:throttleAxis;
+            var data=axis.Select((n,i)=>matrix[alongX?(ny-1-sectionIndex)*nx+i:(ny-1-i)*nx+sectionIndex].Value).ToArray();
+            decimal low=Math.Min(0,data.Min()),high=Math.Max(0,data.Max());
+            if(low==high)high=low+1;
+            high+=(high-low)*.02m;
+            var g=e.Graphics;
+            int w=section.Width-105;
+            if(w<30||axis.Zip(axis.Skip(1)).Any(p=>p.First.Value>=p.Second.Value))return;
+            void LabelAt(string text,float x,float y)=>g.DrawString(text,section.Font,Brushes.White,x,y);
+            LabelAt("Section graph view",66,0);
+            LabelAt(title(),0,0);
+            LabelAt(alongX?horizontal():vertical(),65+w/3,184);
+            g.FillRectangle(Brushes.DarkGray,65,20,w,140);
+            for(int j=0;j<=6;j++){
+                float y=160-j*140f/6;
+                g.DrawLine(Pens.Gray,65,y,65+w,y);
+                LabelAt((low+(high-low)*j/6).ToString("0.0"),6,y-7);
+            }
+            var line=new PointF[axis.Length];
+            float edge=-1;
+            for(int j=0;j<axis.Length;j++){
+                float x=65+w*(float)((axis[j].Value-axis[0].Value)/(axis[^1].Value-axis[0].Value));
+                line[j]=new PointF(x,160-140*(float)((data[j]-low)/(high-low)));
+                g.DrawLine(Pens.Gray,x,20,x,160);
+                string tick=axis[j].Value.ToString("0.###");
+                float width=g.MeasureString(tick,section.Font).Width;
+                if(x-width/2>edge){LabelAt(tick,x-width/2,162);edge=x+width/2;}
+            }
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var red=new Pen(Color.Red,2);
+            g.DrawLines(red,line);
+            foreach(var pt in line)g.DrawEllipse(red,pt.X-3,pt.Y-3,6,6);
+        };
+        void ShowSlice(int index,bool row){
+            if(view!=0)return;
+            alongX=row;sectionIndex=index;ArrangeView();section.Invalidate();LayoutRows();
+        }
+        void BindSlice(NumericUpDown[] axis,bool row){
+            for(int j=0;j<axis.Length;j++){
+                int k=j;
+                axis[j].Enter+=(_,_)=>ShowSlice(k,row);
+                axis[j].MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left)ShowSlice(k,row);};
+            }
+        }
+        BindSlice(throttleAxis,true);BindSlice(revBreaks,false);
+        foreach(var cell in matrix)cell.Enter+=(_,_)=>{if(sectionIndex>=0)ShowSlice(-1,true);};
+        foreach(var cell in matrix.Concat(revBreaks).Concat(throttleAxis))cell.ValueChanged+=(_,_)=>section.Invalidate();
         var buttons=new List<Button>();
         void ArrangeView(){
-            frame.Height=view==0?grid.Bottom+5:view==2?Math.Clamp(ClientSize.Height-296,grid.Bottom+250,Math.Max(640,grid.Bottom+250)):405;
+            section.SetBounds(8,grid.Bottom,Math.Clamp(frame.Width-16,200,530),208);
+            section.Visible=view==0&&sectionIndex>=0;
+            frame.Height=view==0?grid.Bottom+5+(sectionIndex>=0?208:0):view==2?Math.Clamp(ClientSize.Height-296,grid.Bottom+250,Math.Max(640,grid.Bottom+250)):405;
             grid.Visible=view!=1;graph.Visible=view!=0;
             info.Visible=view!=0;info.Top=view==2?grid.Bottom:32;
             int y=info.Bottom+3;
