@@ -175,6 +175,11 @@ internal sealed partial class StartWindow
         foreach(var name in new[]{"Reset trim","Apply correction to VE-table"}){
             var action=new Panel{Left=12,Width=260,Height=27};
             var button=new Button{Text=name,Name=name=="Reset trim"?"faReset":"faApply",Width=212,Height=26,BackColor=PanelColor,ForeColor=Color.White};
+            if(name=="Reset trim"){
+                button.FlatStyle=FlatStyle.Flat;
+                button.FlatAppearance.BorderColor=Color.Gray;
+                button.FlatAppearance.BorderSize=1;
+            }
             if(name=="Reset trim")button.Click+=(_,_)=>{
                 if(MessageBox.Show(this,"Reset the local fuel trim values to zero?",name,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)ResetLocalTrim();
             };
