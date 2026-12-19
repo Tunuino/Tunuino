@@ -7,7 +7,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda }
+    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation }
 
     internal static string TopicFile(HelpTopic topic)=>topic switch {
         HelpTopic.Engine=>"settings-configuration-engine_settings.html",
@@ -22,6 +22,7 @@ internal sealed partial class StartWindow
         HelpTopic.Advanced=>"settings-limits-advanced_warning_outputs.html",
         HelpTopic.OilCut=>"settings-limits-oil_pressure_cut.html",
         HelpTopic.Injection=>"settings-fuel-fuel_inj_general.html",
+        HelpTopic.Adaptation=>"settings-fuel-adaptation.html",
         HelpTopic.Lambda=>"settings-fuel-lambda_control.html",
         HelpTopic.Baro=>"settings-fuel-fuel_baro_trim.html",
         HelpTopic.Acceleration=>"settings-fuel-fuel_acc_enrich.html",

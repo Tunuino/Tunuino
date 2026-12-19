@@ -619,6 +619,29 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[7];Application.DoEvents();
+            var trimGrid=(DataGridView)Find("faTrim");
+            if(!trimGrid.Visible||trimGrid.ColumnCount!=7||trimGrid.RowCount!=7||
+                trimGrid[1,0].ContextMenuStrip!.Items.Count!=8||trimGrid[0,0].ContextMenuStrip!.Items.Count!=6||
+                ReadCell("faRateValue0")!=.60m||ReadCell("faRateValue35")!=.70m||Find("faApply").Enabled||
+                Find("faNeg").Visible)throw new InvalidOperationException("Adaptation initial");
+            if(code=="en")Capture(form,Path.Combine(directory,"adaptation.png"));
+            SelectSetting("faMode",0);
+            if(trimGrid.Visible||Find("faEdge").Visible)throw new InvalidOperationException("Adaptation off");
+            SelectSetting("faMode",2);SelectSetting("faRange",1);
+            if(!Find("faNeg").Visible||ReadCell("faNeg")!=-20||ReadCell("faPos")!=20)throw new InvalidOperationException("Adaptation range");
+            if(code=="en")Capture(form,Path.Combine(directory,"adaptation-range.png"));
+            SelectSetting("faMode",1);SelectSetting("faRange",0);
+            foreach(int view in new[]{1,2,0}){
+                ((Button)Find("faRateView"+view)).PerformClick();Application.DoEvents();
+                if(Find("faRateGraph").Visible!=(view!=0)||Find("faRateGrid").Visible!=(view!=1))throw new InvalidOperationException("Adaptation view");
+                if(view==1)CheckSurface("faRate","faRateValue30");
+            }
+            if(code=="en"){
+                ((Panel)Find("adaptationPage").Controls.OfType<Panel>().First()).ScrollControlIntoView(Find("faApply"));
+                Application.DoEvents();Capture(form,Path.Combine(directory,"adaptation-trim.png"));
+            }
+            ((NumericUpDown)Find("faRateValue0")).Value=.55m;
             tree.SelectedNode=fuelNodes[6];Application.DoEvents();
             var hz=(DataGridView)Find("lcFreqGrid");
             if(!hz.Visible||hz.ColumnCount!=6||!Enumerable.Range(0,6).Select(i=>(decimal)hz[i,0].Value!).SequenceEqual(new decimal[]{3,4,5,6,6,6})
@@ -844,9 +867,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=7)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=8)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=8)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=9)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -878,7 +901,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=7 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=8 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
@@ -902,6 +925,7 @@ internal static class StartChecks
                 restored.Close();
             }
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
+            if(((NumericUpDown)reopened.Controls.Find("faRateValue0",true).Single()).Value!=.55m)throw new InvalidOperationException("Adaptation persistence");
             if(((NumericUpDown)reopened.Controls.Find("lcPosValue0",true).Single()).Value!=29)throw new InvalidOperationException("Lambda persistence");
             if(((NumericUpDown)reopened.Controls.Find("manualPump",true).Single()).Value!=1.2m)throw new InvalidOperationException("Prime persistence");
             if(((NumericUpDown)reopened.Controls.Find("wuTime5",true).Single()).Value!=0.125m)

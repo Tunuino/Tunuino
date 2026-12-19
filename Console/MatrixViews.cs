@@ -223,6 +223,6 @@ internal sealed partial class StartWindow
         RefreshSelection();
         if(frame is TableFrame original)
             AttachAxes(original,prefix,()=>Snapshot(matrix,revBreaks,horizontal(),title(),throttleAxis,vertical()),
-                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="acc"||prefix.StartsWith("lc"))?revBreaks:null,accY:(prefix=="acc"||prefix.StartsWith("lc"))?throttleAxis:null);
+                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate")?revBreaks:null,accY:(prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate")?throttleAxis:null);
     }
 }
