@@ -264,7 +264,7 @@ internal sealed partial class StartWindow
                 var m=Clone();
                 var old=horizontal?m.Columns:m.Rows;
                 if(!m.Valid()||!AxisMap.Ordered(next))return;
-                if(next[0]<0||next[^1]>50000){MessageBox.Show(this,"Axis limits: 0 to 50000.");return;}
+                if((name=="RPM"||name=="TPS Rate (%/sec)")&&(next[0]<0||next[^1]>50000)){MessageBox.Show(this,"Axis limits: 0 to 50000.");return;}
                 if(m.Locked.Any(x=>x)&&!next.SequenceEqual(old)){
                     MessageBox.Show(this,"Unlock cells before resizing the axis.");return;
                 }
@@ -309,6 +309,25 @@ internal sealed partial class StartWindow
                     Commit(m);
                 };
             }
+            var drop=Item("Remove axis");
+            drop.Enabled=true;
+            drop.Click+=(_,_)=>{
+                var m=Clone();
+                if(!m.Valid())return;
+                int width=m.Columns.Length;
+                int[] kept=horizontal?Enumerable.Range(0,m.Rows.Length).Select(i=>i*width).ToArray():
+                    Enumerable.Range((m.Rows.Length-1)*width,width).ToArray();
+                if(m.Locked.Where((v,i)=>v&&!kept.Contains(i)).Any()){
+                    MessageBox.Show(this,"Unlock cells before removing the axis.");return;
+                }
+                if(InspectAxisDialog==null&&MessageBox.Show(this,
+                    "Remove "+(horizontal?m.X:m.Y)+"? Only the values at the lowest axis point will be kept in each layer.",
+                    "Remove axis",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                m.Values=m.Values.Select(values=>kept.Select(i=>values[i]).ToArray()).ToArray();
+                m.Locked=kept.Select(i=>m.Locked[i]).ToArray();
+                if(horizontal){m.X="";m.Columns=[0];}else{m.Y="";m.Rows=[0];}
+                Commit(m);
+            };
             var remove=Item("Remove column/row");
             remove.Enabled=axis.Length>2;
             remove.Click+=(_,_)=>ResizeAxis(Values().Where((_,i)=>i!=menu.ActiveIndex()).ToArray(),NameOfAxis());
@@ -325,8 +344,7 @@ internal sealed partial class StartWindow
                 };
             }
         }
-        if(accX!=null)BindAccelerationAxis(accX,true);
-        if(accY!=null)BindAccelerationAxis(accY,false);
+        if(accX!=null&&accY!=null){BindAccelerationAxis(accX,true);BindAccelerationAxis(accY,false);}
         void Empty(Panel owner,Rectangle bounds,bool horizontal){
             var button=new AxisButton{Name=prefix+(owner==host?"":"Expanded")+(horizontal?"XSlot":"YSlot"),Bounds=bounds,BackColor=Color.White,
                 AccessibleName=horizontal?"Add X axis":"Add Y axis",Cursor=Cursors.Hand};
@@ -437,7 +455,7 @@ internal sealed partial class StartWindow
                     n.BringToFront();
                 }
             };
-            var restore=new Button{Name=prefix+"Restore",Text="Remove axis",Left=6,Top=1,Width=112,Height=27,BackColor=PanelColor};
+            var restore=new Button{Name=prefix+"Restore",Text=id=="acc"?"Restore original":"Remove axis",Left=6,Top=1,Width=112,Height=27,BackColor=PanelColor};
             restore.Click+=(_,_)=>{
                 if(MessageBox.Show(this,"Return to the original table and discard all added axes and their edits?",
                     "Remove axis",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;

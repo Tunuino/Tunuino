@@ -106,13 +106,13 @@ internal sealed partial class StartWindow
         var graph=new SurfacePanel{Name="accGraph",Visible=false};
         frame.Controls.AddRange([grid,graph]);Help(grid,3,0);
         Center(grid,"% fuel added (of base fuel)",92,0,378);
-
-        void PaintRate(object? sender,PaintEventArgs e){
+        Center(grid,"RPM (rpm)",92,184,378);
+        grid.Paint+=(_,e)=>{
             var state=e.Graphics.Save();
             e.Graphics.TranslateTransform(0,158);e.Graphics.RotateTransform(-90);
             e.Graphics.DrawString("TPS Rate (%/sec)",Font,Brushes.White,8,2);
             e.Graphics.Restore(state);
-        }
+        };
         int[] rates=[20,100,300,800,1400,2000];
         decimal[] defaults=[
             80,65,50,35,20,5,
@@ -121,19 +121,12 @@ internal sealed partial class StartWindow
             40.5m,35.3m,18.1m,12.8m,7.6m,2.4m,
             34.4m,30.3m,14.3m,10.2m,6.2m,2.1m,
             32,28.4m,12.8m,9.2m,5.6m,2];
-        // Earlier builds persisted all 36 cells even if only a mode changed.
-        bool legacy=Enumerable.Range(0,30).Any(i=>data.GetValueOrDefault("accValue"+i,defaults[i])!=defaults[i])
-            ||rates.Where((v,i)=>data.GetValueOrDefault("accTps"+i,v)!=v).Any();
-        if(legacy)grid.Paint+=PaintRate;
-        else{grid.Height=94;frame.Height=116;}
-        Center(grid,"RPM (rpm)",92,legacy?184:69,378);
-        var rpm=Enumerable.Range(0,6).Select(i=>Cell(grid,"accRpm"+i,1000*(i+1),0,0,50000,92+63*i,legacy?160:45,63)).ToArray();
-        var rate=legacy?rates.Select((v,i)=>Cell(grid,"accTps"+i,v,1,0,50000,24,22+23*(5-i),68)).ToArray():Array.Empty<NumericUpDown>();
+        var rpm=Enumerable.Range(0,6).Select(i=>Cell(grid,"accRpm"+i,1000*(i+1),0,0,50000,92+63*i,160,63)).ToArray();
+        var rate=rates.Select((v,i)=>Cell(grid,"accTps"+i,v,1,0,50000,24,22+23*(5-i),68)).ToArray();
         foreach(var axis in new[]{rpm,rate}){
-            if(axis.Length==0)continue;
             axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);
         }
-        var cells=defaults.Skip(legacy?0:30).Select((v,i)=>Cell(grid,"accValue"+(legacy?i:i+30),v,1,0,1000,92+63*(i%6),22+23*(i/6),63)).ToArray();
+        var cells=defaults.Select((v,i)=>Cell(grid,"accValue"+i,v,1,0,1000,92+63*(i%6),22+23*(i/6),63)).ToArray();
         foreach(var row in cells.Chunk(6))EditRow(row,false,rpm);
         ShadeCells(cells);
         var first=new TableFrame{Height=128};
@@ -167,10 +160,7 @@ internal sealed partial class StartWindow
         first.SizeChanged+=(_,_)=>{second.Top=first.Bottom+4;corrections.Height=second.Bottom+10;};
         AttachAxes(second,"accCorrection2",()=>Snapshot([single],[],"","%"),new Rectangle(8,37,32,23),
             Arrange,[single.ContextMenuStrip],scalar:true);
-        if(!legacy){
-            AttachAxes(frame,"acc",()=>Snapshot(cells,rpm,"RPM (rpm)","% fuel added (of base fuel)"),
-                new Rectangle(31,39,68,23),Arrange,cells.Concat(rpm).Select(n=>n.ContextMenuStrip),accX:rpm);
-        }else MatrixViews("acc",frame,grid,graph,cells,rpm,rate,()=>"%",()=>"RPM",()=>"TPS Rate (%/sec)",Arrange);
+        MatrixViews("acc",frame,grid,graph,cells,rpm,rate,()=>"%",()=>"RPM",()=>"TPS Rate (%/sec)",Arrange);
         foreach(var button in frame.Controls.OfType<Button>())
             button.Click+=(_,_)=>scroll.ScrollControlIntoView(table);
         mode.SelectedIndexChanged+=(_,_)=>Arrange();

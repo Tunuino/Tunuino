@@ -622,8 +622,7 @@ internal static class StartChecks
             tree.SelectedNode=fuelNodes[4];Application.DoEvents();
             var coolantGrid=(DataGridView)Find("accCltGrid");
             if(!Find("accEvents").Visible||Find("accHold").Visible||ReadCell("accEvents")!=2||
-               !Enumerable.Range(30,6).Select(i=>ReadCell("accValue"+i)).SequenceEqual(new decimal[]{32,28.4m,12.8m,9.2m,5.6m,2})||
-               !Find("accExtraYSlot").Visible||form.Controls.Find("accView1",true).Length!=0||
+               ReadCell("accValue30")!=32||ReadCell("accValue0")!=80||ReadCell("accValue35")!=2||
                coolantGrid.ColumnCount!=8||(decimal)coolantGrid[0,0].Value! !=120||ReadCell("accCorrection2")!=0)
                 throw new InvalidOperationException("Acceleration defaults");
             Capture(form,Path.Combine(directory,code+"-acceleration.png"));
@@ -633,15 +632,13 @@ internal static class StartChecks
             if(!Find("accHold").Visible||Find("accEvents").Visible||ReadCell("accHold")!=.1m||ReadCell("accDecay")!=.1m)
                 throw new InvalidOperationException("Acceleration time");
             SelectSetting("accMode",2);SelectSetting("accSource",0);
-            ((StartWindow.AxisButton)Find("accExtraYSlot")).AddSource("TPS Rate (%/sec)");
-            Application.DoEvents();
-            var accBefore=Enumerable.Range(0,36).Select(i=>ReadCell("accExtraValue"+i)).ToArray();
+            var accBefore=Enumerable.Range(0,36).Select(i=>ReadCell("accValue"+i)).ToArray();
             foreach(int view in new[]{1,2,0}){
-                ((Button)Find("accExtraView"+view)).PerformClick();Application.DoEvents();
-                if(Find("accExtraGraph").Visible!=(view!=0)||Find("accExtraGrid").Visible!=(view!=1)||
-                    !accBefore.SequenceEqual(Enumerable.Range(0,36).Select(i=>ReadCell("accExtraValue"+i))))
+                ((Button)Find("accView"+view)).PerformClick();Application.DoEvents();
+                if(Find("accGraph").Visible!=(view!=0)||Find("accGrid").Visible!=(view!=1)||
+                    !accBefore.SequenceEqual(Enumerable.Range(0,36).Select(i=>ReadCell("accValue"+i))))
                     throw new InvalidOperationException("Acceleration view");
-                if(view==1)CheckSurface("accExtra","accExtraValue30");
+                if(view==1)CheckSurface("acc","accValue30");
                 if(code=="en"&&view!=0)Capture(form,Path.Combine(directory,"acc-view"+view+".png"));
             }
             if(code=="en"){
@@ -651,8 +648,8 @@ internal static class StartChecks
                     menu.Items.OfType<ToolStripMenuItem>().Single(t=>t.Text==command).PerformClick();
                     Application.DoEvents();
                 }
-                AxisCommand("accExtraY4",4,"Insert column/row before");
-                if(ReadCell("accExtraY5")!=1700||ReadCell("accExtraValue0")!=32||ReadCell("accExtraValue12")!=32)
+                AxisCommand("accTps4",4,"Insert column/row before");
+                if(ReadCell("accExtraY5")!=1700||ReadCell("accExtraValue0")!=80||ReadCell("accExtraValue12")!=61.8m)
                     throw new InvalidOperationException("TPS insert");
                 AxisCommand("accExtraY5",5,"Remove column/row");
                 AxisCommand("accExtraX1",1,"Insert column/row after");
@@ -673,6 +670,26 @@ internal static class StartChecks
                 ((Button)Find("accExtraView2")).PerformClick();Application.DoEvents();
                 if(!Find("accExtraGraph").Visible)throw new InvalidOperationException("Acceleration surface");
                 ((Button)Find("accExtraView0")).PerformClick();
+                form.InspectAxisDialog=dialog=>dialog.DialogResult=DialogResult.Cancel;
+                AxisCommand("accExtraY5",5,"Remove axis");
+                if(!Find("accExtraExpandedYSlot").Visible||!Enumerable.Range(0,6).Select(i=>ReadCell("accExtraValue"+i)).SequenceEqual(accBefore.Skip(30)))
+                    throw new InvalidOperationException("TPS removal");
+                Capture(form,Path.Combine(directory,"acc-rpm.png"));
+                string targetChannel="Engine Oil Pressure (kPa)";
+                form.InspectAxisDialog=dialog=>{
+                    if(dialog.Text=="Select data channel"){
+                        dialog.Controls.OfType<TextBox>().Single().Text=targetChannel;
+                        var picker=dialog.Controls.OfType<TreeView>().Single();
+                        picker.SelectedNode=picker.Nodes.Cast<TreeNode>().SelectMany(n=>n.Nodes.Cast<TreeNode>()).Single(n=>n.Text==targetChannel);
+                    }
+                    dialog.DialogResult=DialogResult.OK;
+                };
+                Find("accExtraExpandedYSlot").ContextMenuStrip!.Items[0].PerformClick();
+                Application.DoEvents();
+                if(ReadCell("accExtraY5")!=3000)throw new InvalidOperationException("Replace TPS");
+                targetChannel="Coolant temp (°C)";
+                AxisCommand("accExtraY5",5,"Change axis source...");
+                form.InspectAxisDialog=null;
             }
             var addClt=(StartWindow.AxisButton)Find("accCltExtraYSlot");
             if(addClt.ContextMenuStrip!.Items.Count!=4)throw new InvalidOperationException("Empty axis menu");
@@ -803,6 +820,9 @@ internal static class StartChecks
                 if(((NumericUpDown)restored.Controls.Find("iatExtraValue0",true).Single()).Value!=14 ||
                     restored.Controls.Find("iatGrid",true).Single().Visible)
                     throw new InvalidOperationException("Reopened layer");
+                nav.SelectedNode=nav.Nodes[3].Nodes[4];Application.DoEvents();
+                if(((NumericUpDown)restored.Controls.Find("accExtraY5",true).Single()).Value!=100)
+                    throw new InvalidOperationException("Acceleration channel persistence");
                 restored.Close();
             }
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
