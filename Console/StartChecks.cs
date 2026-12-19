@@ -589,6 +589,28 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[4];Application.DoEvents();
+            var coolantGrid=(DataGridView)Find("accCltGrid");
+            if(!Find("accEvents").Visible||Find("accHold").Visible||ReadCell("accEvents")!=2||
+               ReadCell("accValue30")!=32||ReadCell("accValue0")!=80||ReadCell("accValue35")!=2||
+               coolantGrid.ColumnCount!=8||(decimal)coolantGrid[0,0].Value! !=120||ReadCell("accCorrection2")!=0)
+                throw new InvalidOperationException("Acceleration defaults");
+            Capture(form,Path.Combine(directory,code+"-acceleration.png"));
+            SelectSetting("accMode",0);
+            if(Find("accSource").Visible||Find("accGrid").Visible||coolantGrid.Visible)throw new InvalidOperationException("Acceleration disabled");
+            SelectSetting("accMode",1);SelectSetting("accSource",3);
+            if(!Find("accHold").Visible||Find("accEvents").Visible||ReadCell("accHold")!=.1m||ReadCell("accDecay")!=.1m)
+                throw new InvalidOperationException("Acceleration time");
+            SelectSetting("accMode",2);SelectSetting("accSource",0);
+            var accBefore=Enumerable.Range(0,36).Select(i=>ReadCell("accValue"+i)).ToArray();
+            foreach(int view in new[]{1,2,0}){
+                ((Button)Find("accView"+view)).PerformClick();Application.DoEvents();
+                if(Find("accGraph").Visible!=(view!=0)||Find("accGrid").Visible!=(view!=1)||
+                    !accBefore.SequenceEqual(Enumerable.Range(0,36).Select(i=>ReadCell("accValue"+i))))
+                    throw new InvalidOperationException("Acceleration view");
+                if(view==1)CheckSurface("acc","accValue30");
+                if(code=="en"&&view!=0)Capture(form,Path.Combine(directory,"acc-view"+view+".png"));
+            }
             tree.SelectedNode=fuelNodes[3];Application.DoEvents();
             var iat=(DataGridView)Find("iatGrid");
             if(!iat.Visible||iat.ColumnCount!=12||iat.RowCount!=2||(decimal)iat[0,0].Value! !=12||
@@ -649,9 +671,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=4)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=5)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=5)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=6)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -683,7 +705,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=4 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=5 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();

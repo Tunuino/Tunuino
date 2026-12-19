@@ -2,10 +2,10 @@ using System.Globalization;
 namespace Tunuino;
 internal sealed partial class StartWindow
 {
-    private void PrimeGrid(Panel host,Dictionary<string,decimal> data,Action save,Label? iatAxis=null)
+    private void PrimeGrid(Panel host,Dictionary<string,decimal> data,Action save,Label? iatAxis=null,bool acceleration=false)
     {
         bool iat=iatAxis!=null;
-        string prefix=iat?"iat":"prime",key=iat?"iat":"wu18";
+        string prefix=acceleration?"accClt":iat?"iat":"prime",key=acceleration?"accClt":iat?"iat":"wu18";
         decimal minimum=iat?-100:0;
         bool fahrenheit=iat&&prefs["tempUnit"]=="Fahrenheit";
         decimal Display(decimal c)=>fahrenheit?Math.Round(c*1.8m+32,1):c;
@@ -20,7 +20,10 @@ internal sealed partial class StartWindow
         host.Controls.Add(grid);
         var x=new List<decimal>();var v=new List<decimal>();var locked=new List<bool>();
         decimal[] dx=[-30,-10,5,20,40,55,75,90],dv=[120,110,100,80,60,30,20,10];
-        if(iat){
+        if(acceleration){
+            dx=[-40,-20,0,20,40,60,80,100];
+            dv=[120,120,100,80,60,40,0,0];
+        }else if(iat){
             dx=[-40,-20,0,20,40,50,60,70,80,90,100,110];
             dv=[12,8.7m,5.3m,2,0,-1,-2.2m,-3.3m,-4.5m,-5.7m,-6.8m,-8];
         }
@@ -31,7 +34,7 @@ internal sealed partial class StartWindow
             locked.Add(data.GetValueOrDefault(prefix+"Lock"+i)==1);
         }
         bool Valid(decimal[] a)=>a.Length==x.Count && a.All(t=>t>=-40 && t<=200) && a.Zip(a.Skip(1)).All(p=>p.First<p.Second);
-        void Warn()=>MessageBox.Show(this,L("fi45"),iat?"IAT Trim":L("wu18"));
+        void Warn()=>MessageBox.Show(this,L("fi45"),acceleration?"Enrichment Correction":iat?"IAT Trim":L("wu18"));
         if(!Valid(x.ToArray()) || v.Any(t=>t<minimum||t>1000)){host.Enabled=false;host.Controls.Add(Caption(L("revError"),10,10,500,24));return;}
         bool loading=false;
         void Sync(bool persist=true){
