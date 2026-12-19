@@ -4,10 +4,10 @@ internal sealed partial class StartWindow
 {
     private void PrimeGrid(Panel host,Dictionary<string,decimal> data,Action save)
     {
-        var grid=new DataGridView{Name="primeGrid",Left=34,Top=38,Width=650,Height=68,
+        var grid=new DataGridView{Name="primeGrid",Left=28,Top=38,Width=650,Height=68,
             RowHeadersVisible=false,ColumnHeadersVisible=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
             AllowUserToResizeRows=false,AllowUserToResizeColumns=false,MultiSelect=true,SelectionMode=DataGridViewSelectionMode.CellSelect,
-            ScrollBars=ScrollBars.Horizontal,BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,
+            ScrollBars=ScrollBars.Horizontal,BackgroundColor=host.BackColor,BorderStyle=BorderStyle.None,
             EditMode=DataGridViewEditMode.EditOnKeystrokeOrF2,DefaultCellStyle=new DataGridViewCellStyle{
                 ForeColor=Color.Black,BackColor=Color.WhiteSmoke,Alignment=DataGridViewContentAlignment.MiddleCenter,Format="F1"}};
         host.Controls.Add(grid);

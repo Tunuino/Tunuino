@@ -155,14 +155,10 @@ internal sealed partial class StartWindow
         var outer=sections[^1].box;
         var lang=language.Attribute("id")!.Value;
         outer.Controls[0].Text=lang switch{"pt"=>"Tabela de limite de rotações","de"=>"Drehzahlbegrenzertabelle",_=>"Rev limit table"};
-        var frame=new Panel{Name="revFrame",Left=12,Height=208,Width=606,BackColor=Color.FromArgb(65,67,69)};
+        var frame=new TableFrame{Name="revFrame",Left=12,Height=208,Width=606};
         outer.Controls.Add(frame);
         sections[^1].rows.Add(([frame],()=>true));
         outer.Resize+=(_,_)=>frame.Width=Math.Max(606,outer.Width-24);
-        frame.Paint+=(_,e)=>{
-            e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            e.Graphics.DrawRoundedRectangle(Pens.LightGray,new Rectangle(1,8,frame.Width-3,frame.Height-10),new Size(7,7));
-        };
         var legend=Caption(L("revTab"),12,0,180,18);legend.AutoSize=true;
         var grid=new Panel{Name="revGrid",Left=7,Top=18,Width=448,Height=186};
         var graph=new Panel{Name="revGraph",Visible=false};

@@ -116,12 +116,8 @@ internal sealed partial class StartWindow
             lines[index]=[Caption(label,12,0,left-33,23),q,input,units[index]];
             parent.Controls.AddRange(lines[index]);
         }
-        var frame=new Panel {Name="bcFrame",Left=10,Top=22,Width=606,Height=208,BackColor=Color.FromArgb(65,67,69)};
+        var frame=new TableFrame {Name="bcFrame",Left=10,Top=22,Width=606,Height=208};
         table.Controls.Add(frame);
-        frame.Paint+=(_,e)=>{
-            e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            e.Graphics.DrawRoundedRectangle(Pens.LightGray,new Rectangle(1,8,frame.Width-3,frame.Height-10),new Size(7,7));
-        };
         var grid=new Panel{Name="bcGrid",Left=7,Top=18,Width=448,Height=186};
         var graph=new Panel{Name="bcGraph",Visible=false};
         var caption=Caption(L("bcTable"),12,0,200,18);caption.AutoSize=true;

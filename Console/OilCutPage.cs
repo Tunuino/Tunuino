@@ -102,8 +102,10 @@ internal sealed partial class StartWindow
             return box;
         }
         var main=Box(0,0,136);
-        var table=Box(9,140,146);
-        void ResizeBoxes()=>main.Width=table.Width=Math.Max(580,scroll.ClientSize.Width-28);
+        var outer=Box(9,140,150);
+        var table=new TableFrame{Height=123};
+        table.Attach(outer,Caption(O(10),12,0,180,18),21);
+        void ResizeBoxes()=>main.Width=outer.Width=Math.Max(580,scroll.ClientSize.Width-28);
         scroll.Resize+=(_,_)=>ResizeBoxes();
         page.VisibleChanged+=(_,_)=>ResizeBoxes();
         void Row(int id,int y,Control input)
@@ -133,18 +135,21 @@ internal sealed partial class StartWindow
         Row(7,75,run); Row(8,101,delay);
         run.ValueChanged+=(_,_)=>{cfg.Runtime=run.Value; Save();};
         delay.ValueChanged+=(_,_)=>{cfg.Delay=delay.Value; Save();};
-        var unit=Caption("",220,41,140,20);
+        var unit=Caption("",207,18,140,20);
         unit.TextAlign=ContentAlignment.MiddleCenter;
-        var axis=Caption("RPM (rpm)",220,112,140,20);
+        var axis=Caption("RPM (rpm)",207,92,140,20);
         axis.TextAlign=ContentAlignment.MiddleCenter;
-        table.Controls.AddRange([Caption(O(10),18,22,360,20),unit,axis]);
+        var tableHelp=Caption("?",9,17,18,20);
+        tableHelp.ForeColor=Color.DeepSkyBlue;
+        BindHelp(tableHelp,HelpTopic.OilCut);
+        table.Controls.AddRange([tableHelp,unit,axis]);
         var cells=new NumericUpDown[5];
         bool syncing=false;
         for(int j=0;j<5;j++) {
             int i=j;
             var p=cells[i]=Field("oilPressure"+i,5000,cfg.Kpa[i],1);
             var r=Field("oilRpm"+i,30000,cfg.Rpm[i],0);
-            p.Location=new Point(30+104*i,62); r.Location=new Point(p.Left,86);
+            p.Location=new Point(26+104*i,41); r.Location=new Point(p.Left,65);
             p.AccessibleName=O(10)+" "+(i+1); r.AccessibleName="RPM "+(i+1);
             p.ValueChanged+=(_,_)=>{
                 if(syncing) return;
@@ -173,7 +178,7 @@ internal sealed partial class StartWindow
         void ShowControls(){
             main.Height=cfg.Enabled?136:57;
             foreach(Control c in main.Controls) if(c.Top>=49) c.Visible=cfg.Enabled;
-            table.Visible=cfg.Enabled;
+            outer.Visible=cfg.Enabled;
         }
         ShowControls();
         enable.SelectedIndexChanged+=(_,_)=>{cfg.Enabled=enable.SelectedIndex==1; ShowControls(); Save();};

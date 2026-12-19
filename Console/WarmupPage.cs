@@ -72,7 +72,7 @@ internal sealed partial class StartWindow
                 status.Text=L("revError");scroll.Enabled=false;v=value;
             }
             data[key]=v;
-            var n=new NumericUpDown {Name=key,AccessibleName=key,Left=x,Top=top,Width=74,
+            var n=new NumericUpDown {Name=key,AccessibleName=key,Left=x,Top=top,Width=73,
                 BorderStyle=BorderStyle.FixedSingle,Minimum=lo,Maximum=hi,DecimalPlaces=digits,
                 Increment=digits==3?0.001m:digits==0?1:0.1m,Value=v,ForeColor=Color.Black};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;UpdateCells(true);};
@@ -87,30 +87,38 @@ internal sealed partial class StartWindow
             Cell(p,"wuTime"+id,330,top,id==2?3:0,0,id==2?30:10,id==2?1:3).Width=112;
             p.Controls.Add(Caption("s",450,top,40,23));
         }
-        void Map(Panel p,int id,int[] x,int[]? temps,decimal[] values,decimal lo,decimal hi)
+        void Map(Panel owner,int id,int[] x,int[]? temps,decimal[] values,decimal lo,decimal hi)
         {
             string key="wu"+id;
-            Help(p,12,22);p.Controls.Add(Caption(W(id)+(prime?" · "+W(24):" (%)"),36,22,630,22));
+            var p=new TableFrame();
+            p.Attach(owner,Caption(W(id),12,0,180,18),20);
+            Help(p,9,17);
+            var unit=Caption("(%)",88,18,x.Length*73,22);
+            unit.TextAlign=ContentAlignment.MiddleCenter;
+            p.Controls.Add(unit);
             int rows=temps?.Length??1;
             var map=new NumericUpDown[values.Length];
-            if(temps!=null)p.Controls.Add(Caption("CLT (°C)",12,48,80,24));
+            if(temps!=null)p.Controls.Add(Caption("CLT (°C)",8,18,80,24));
             for(int j=0;j<rows;j++){
-                int top=48+26*(rows-1-j);
+                int top=41+24*(rows-1-j);
                 for(int i=0;i<x.Length;i++){
                     int k=j*x.Length+i;
                     bool zero=!prime && id!=4 && i==x.Length-1;
-                    var n=Cell(p,key+"v"+k,96+75*i,top,values[k],zero?0:lo,zero?0:hi);
+                    var n=Cell(p,key+"v"+k,88+73*i,top,values[k],zero?0:lo,zero?0:hi);
                     n.ReadOnly=zero;map[k]=n;
                 }
             }
             maps.Add(map);
-            if(temps!=null)axes.Add(temps.Select((v,i)=>Cell(p,key+"y"+i,12,48+26*(rows-1-i),v,-40,200,0)).ToArray());
+            if(temps!=null)axes.Add(temps.Select((v,i)=>Cell(p,key+"y"+i,12,41+24*(rows-1-i),v,-40,200,0)).ToArray());
             if(temps!=null)EditRow(axes[^1],true);
-            int bottom=48+26*rows;
-            axes.Add(x.Select((v,i)=>Cell(p,key+"x"+i,96+75*i,bottom,v,temps==null?-40:0,temps==null?200:300,0)).ToArray());
+            int bottom=41+24*rows;
+            axes.Add(x.Select((v,i)=>Cell(p,key+"x"+i,88+73*i,bottom,v,temps==null?-40:0,temps==null?200:300,0)).ToArray());
             EditRow(axes[^1],true);
             foreach(var row in map.Chunk(x.Length))EditRow(row,false,axes[^1]);
-            p.Controls.Add(Caption(temps==null?W(25):W(11)+" (s)",96,bottom+24,500,22));
+            var axis=Caption(temps==null?W(25):W(11)+" (s)",88,bottom+24,x.Length*73,22);
+            axis.TextAlign=ContentAlignment.MiddleCenter;
+            p.Controls.Add(axis);
+            p.Height=axis.Bottom+6;
         }
         if(prime){
             Seconds(Group(1,57),2,23);
@@ -127,13 +135,15 @@ internal sealed partial class StartWindow
                 c.SelectedIndexChanged+=(_,_)=>{data[key]=c.SelectedIndex;UpdateCells(true);};
                 box.Controls.Add(c);return c;
             }
-            var pulse=Group(13,185);
+            var pulse=Group(13,190);
             var mode=Mode(pulse,14,1,15,16,17);
-            var curve=new Panel {Left=0,Top=50,Width=704,Height=130};
-            pulse.Controls.Add(curve);
-            Help(curve,10,9);
-            curve.Controls.Add(Caption(W(18)+" · "+W(24),34,9,630,23));
-            curve.Controls.Add(Caption(W(25),34,106,630,22));
+            var curve=new TableFrame{Height=132};
+            curve.Attach(pulse,Caption(W(18),12,0,180,18),50);
+            Help(curve,10,17);
+            foreach(var label in new[]{Caption(W(24),30,16,650,21),Caption(W(25),30,106,650,21)}){
+                label.TextAlign=ContentAlignment.MiddleCenter;
+                curve.Controls.Add(label);
+            }
             PrimeGrid(curve,data,()=>UpdateCells(true));
             var manual=Group(19,120);
             var enable=Mode(manual,20,0,15,21);
@@ -147,7 +157,7 @@ internal sealed partial class StartWindow
             extra.Controls.Add(Caption(W(24),450,30,232,23));
             void LayoutPrime(){
                 curve.Visible=mode.SelectedIndex!=0;
-                pulse.Height=mode.SelectedIndex==0?57:185;
+                pulse.Height=mode.SelectedIndex==0?57:190;
                 manual.Top=pulse.Bottom+5;
                 extra.Visible=enable.SelectedIndex!=0;
                 manual.Height=enable.SelectedIndex==0?57:120;
@@ -156,11 +166,11 @@ internal sealed partial class StartWindow
             enable.SelectedIndexChanged+=(_,_)=>LayoutPrime();
             LayoutPrime();
         }else{
-        var start=Group(3,185);
+        var start=Group(3,211);
         Map(start,4,[-30,-10,5,20,40,55,75,90],null,[320,283.3m,255.8m,228.3m,191.7m,164.2m,127.5m,100],-40,3200);
-        Seconds(start,5,123);Seconds(start,6,151);
-        Map(Group(7,126),8,[-30,-15,0,15,30,45,60,75],null,[54,44.4m,34.8m,25.2m,15.6m,6,0,0],-40,300);
-        Map(Group(9,256),10,[0,5,10,20,40,60],[0,20,40,60,80,100],[
+        Seconds(start,5,149);Seconds(start,6,177);
+        Map(Group(7,150),8,[-30,-15,0,15,30,45,60,75],null,[54,44.4m,34.8m,25.2m,15.6m,6,0,0],-40,300);
+        Map(Group(9,270),10,[0,5,10,20,40,60],[0,20,40,60,80,100],[
             60,45,30,0,0,0, 48,35.2m,22.5m,0,0,0, 36,25.5m,15,0,0,0,
             24,15.8m,7.5m,0,0,0, 12,6,5,0,0,0, 5,4,3,0,0,0],-50,400);
         }

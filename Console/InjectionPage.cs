@@ -58,10 +58,12 @@ internal sealed partial class StartWindow
         var units=new List<Action>();
         bool syncing=false;
         Action<int>? fitPulse=null;
+        var layouts=new List<Action>();
         void Arrange()
         {
             scroll.SuspendLayout();
             fitPulse?.Invoke(Math.Max(680,scroll.ClientSize.Width-28)-24);
+            foreach(var layout in layouts)layout();
             int y=scroll.AutoScrollPosition.Y;
             foreach(var (box,rows) in groups) {
                 int top=23;
@@ -110,6 +112,53 @@ internal sealed partial class StartWindow
             groups[^1].box.Controls.AddRange(fields);
             bool custom=manualOnly;
             groups[^1].rows.Add((fields,()=> (!custom || profile==null) && (show?.Invoke()??true)));
+        }
+        void FrameRows(int count,string title,string unit,bool afr=false)
+        {
+            var (owner,rows)=groups[^1];
+            var source=rows.GetRange(rows.Count-count,count);
+            rows.RemoveRange(rows.Count-count,count);
+            var frame=new TableFrame();
+            frame.Attach(owner,Caption(title,12,0,180,18),0);
+            var help=Caption("?",9,15,16,20);
+            help.ForeColor=Color.DeepSkyBlue;
+            BindHelp(help,secondary?HelpTopic.Secondary:HelpTopic.Injection);
+            var heading=Caption(unit,0,16,200,20);
+            heading.TextAlign=ContentAlignment.MiddleCenter;
+            frame.Controls.AddRange([help,heading]);
+            foreach(var (fields,_) in source){
+                frame.Controls.AddRange(fields);
+                if(secondary)foreach(var c in fields)if(c.Name.Length>0)c.Name="sec_"+c.Name;
+            }
+            layouts.Add(()=>{
+                int y=37;
+                int left=afr?124:source.Any(r=>r.show() && r.fields.Any(c=>c.Name.Contains("deadP")))?160:42;
+                int span=0;
+                foreach(var (fields,show) in source){
+                    bool active=show();
+                    foreach(var c in fields)c.Visible=active;
+                    if(!active)continue;
+                    var label=fields[0];
+                    var cells=fields.OfType<NumericUpDown>().ToArray();
+                    bool pressure=cells.Any(c=>c.Name.Contains("deadP"));
+                    bool axis=cells.Length==0 || cells[0].Name.Contains("deadV") || cells[0].Name.Contains("stageVolts")
+                        || cells[0].Name.Contains("angleR") || cells[0].Name.Contains("flowP") || cells[0].Name.Contains("minV");
+                    label.Visible=pressure||axis||afr;
+                    label.SetBounds(axis?left:14,y,axis?Math.Max(200,span):left-18,22);
+                    if(label is Label caption)caption.TextAlign=axis?ContentAlignment.MiddleCenter:ContentAlignment.MiddleRight;
+                    if(axis && cells.Length>0)label.Top=y+24;
+                    int x=left;
+                    foreach(var cell in cells){
+                        cell.Location=new Point(x,y);
+                        x+=cell.Width;
+                    }
+                    span=Math.Max(span,x-left);
+                    y+=axis && cells.Length>0?47:24;
+                }
+                heading.Left=left;heading.Width=Math.Max(span,100);
+                frame.Height=y+7;
+            });
+            rows.Add(([frame],()=>source.Any(r=>r.show())));
         }
         Label? driverNote=null;
         void Row(int id,Control field,string suffix="",Func<bool>? show=null)
@@ -224,6 +273,7 @@ internal sealed partial class StartWindow
             Add(fields.ToArray(),()=>type.SelectedIndex==6);
         }
         Add([Caption("DIN 1 Active       0                         1",130,0,350,22)],()=>type.SelectedIndex==6);
+        FrameRows(3,F(8),"AFR",true);
         ShadeCells(afrCells);
         foreach(var row in afrCells.Chunk(2))EditRow(row);
         }
@@ -342,9 +392,10 @@ internal sealed partial class StartWindow
         Display(25);manualOnly=true;
         var flow=Pick(21,[F(22),F(23),F(24)],385);
         Row(25,Number("inj25",secondary?1690:819,2),F(73),()=>flow.SelectedIndex==0);
-        Line("flowP","kPa",oldFlow?[100,200,300,400,500]:[300,400,500,600,700,800],1,()=>flow.SelectedIndex!=0,true,0,true);
         Line("flowV","cc/min",oldFlow?new decimal[5]:[1000,1100,1200,1300,1400,1500],2,()=>flow.SelectedIndex==1);
         Line("flowT","cc/min",oldFlow?new decimal[5]:[1000,1100,1200,1300,1400,1500],2,()=>flow.SelectedIndex==2);
+        Line("flowP","kPa",oldFlow?[100,200,300,400,500]:[300,400,500,600,700,800],1,()=>flow.SelectedIndex!=0,true,0,true);
+        FrameRows(3,F(25),"cc/min");
         manualOnly=false;
         var tracking=Pick(26,[F(72),F(28),F(29)+" 1",F(29)+" 2"],385);
         Row(30,Number("inj30",300,1,0,5000,true),prefs["pressureUnit"],()=>tracking.SelectedIndex<2);
@@ -362,11 +413,12 @@ internal sealed partial class StartWindow
         }
         Line("deadV",F(50)+" (V)",oldDead?[8,10,12,14,16]:[8,10,12,14,16,18],2,()=>!secondary || method.SelectedIndex==0,true);
         if(secondary)Line("stageVolts",F(50)+" (V)",[8,10,12,14,16],2,()=>method.SelectedIndex==1,true);
+        FrameRows((oldDead?5:6)+(secondary?3:2),F(35),F(35)+" (ms)");
         manualOnly=false;Group(36);Display(36);manualOnly=true;
         var pulse=Pick(36,[F(51),F(52)]);
         Line("pulseY",F(36)+" (ms)",oldPulse?new decimal[5]:[0m,0.291m,0.239m,0.193m,0.151m,0.116m,0.086m,0.063m,0.044m,0.03m,0.02m,0.013m,0.009m,0.007m,0.006m,0.006m,0.006m,0.007m,0.007m,0.007m,0.007m,0.006m,0.005m,0.003m,0.002m,0.001m,0m,0m,0m],3,()=>pulse.SelectedIndex==1,false,-100);
         Line("pulseX","ms",oldPulse?[0,1,2,3,4]:[0m,0.125m,0.25m,0.375m,0.5m,0.625m,0.75m,0.875m,1m,1.125m,1.25m,1.375m,1.5m,1.625m,1.75m,1.875m,2m,2.125m,2.25m,2.375m,2.5m,2.625m,2.75m,2.875m,3m,3.125m,3.25m,3.375m,3.5m],3,()=>pulse.SelectedIndex==1,true);
-        var pulseBox=new Panel{Name="pulseBox",Left=12,BackColor=Color.FromArgb(65,67,69)};
+        var pulseBox=new TableFrame{Name="pulseBox",Left=12};
         var pulseValues=curves["pulseY"];var pulseTimes=curves["pulseX"];
         var lang=language.Attribute("id")!.Value;
         var legend=Caption(lang switch{"pt"=>"Tempo adicional","de"=>"Zusatzzeit",_=>"Added time"},12,0,180,18);
@@ -387,10 +439,6 @@ internal sealed partial class StartWindow
             if(secondary)n.Name="sec_"+n.Name;
             pulseBox.Controls.Add(n);
         }
-        pulseBox.Paint+=(_,e)=>{
-            e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            e.Graphics.DrawRoundedRectangle(Pens.LightGray,new Rectangle(1,8,pulseBox.Width-3,pulseBox.Height-10),new Size(7,7));
-        };
         fitPulse=width=>{
             const int start=26;
             int available=width-start-10;
@@ -419,12 +467,14 @@ internal sealed partial class StartWindow
         var minimum=Pick(37,[F(51),F(52)]);
         Line("minMs","ms",new decimal[customMin?5:1],3,()=>minimum.SelectedIndex==1);
         Line("minV",F(50)+" (V)",[8,10,12,14,16],1,()=>customMin && minimum.SelectedIndex==1,true);
+        FrameRows(2,F(37),"(ms)");
         manualOnly=false;
         Group(38);
         Pick(39,["° BTDC","° ATDC"]);Pick(40,[F(41),F(42)]);
         Group(43);
         Line("angleY","°",new decimal[oldAngles?5:8],1,null,false,-720);
         Line("angleR","RPM",oldAngles?[1000,2000,4000,6000,8000]:[1000,2000,3000,4000,5000,6000,7000,8000],0,null,true);
+        FrameRows(2,F(43),"°");
         }else{
             foreach(var section in groups)
                 foreach(Control field in section.box.Controls)

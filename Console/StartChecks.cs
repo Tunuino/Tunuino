@@ -482,6 +482,8 @@ internal static class StartChecks
                         throw new InvalidOperationException("Pulse column "+i);
                 }
             }
+            foreach(var field in new[]{"angleR7","flowP5","deadP6_0","deadMs0","minMs0","pulseX0"})
+                if(Find(field).Parent is not TableFrame)throw new InvalidOperationException("Missing table frame "+field);
             CheckPulse("");
             if(code=="en"){
                 var fuelPage=(Panel)Find("injectionPage");
@@ -500,10 +502,10 @@ internal static class StartChecks
                 fuelPage.Dock=previousDock;Application.DoEvents();
             }
             SelectSetting("inj36",0);
-            ((Panel)Find("angleR7").Parent!.Parent!).ScrollControlIntoView(Find("angleR7").Parent!);
+            ((Panel)Find("angleR7").Parent!.Parent!.Parent!).ScrollControlIntoView(Find("angleR7").Parent!.Parent!);
             Application.DoEvents();
             Capture(form,Path.Combine(directory,code+"-tables.png"));
-            ((Panel)Find("angleR7").Parent!.Parent!).AutoScrollPosition=Point.Empty;
+            ((Panel)Find("angleR7").Parent!.Parent!.Parent!).AutoScrollPosition=Point.Empty;
             var mapUse=(ComboBox)Find("inj5");
             int ChoiceIndex(string name)=>((ComboBox)Find(name)).SelectedIndex;
             if(mapUse.Items.Count!=2 || mapUse.SelectedIndex!=(code=="de"?1:0) ||
