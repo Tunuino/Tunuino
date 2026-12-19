@@ -126,7 +126,7 @@ internal sealed partial class StartWindow
             p.Controls.Add(axis);
             p.Height=axis.Bottom+6;
             if(temps==null)return;
-            var graph=new SurfacePanel{Name="aseGraph",Visible=false};
+            var graph=new SurfacePanel{Name="aseGraph",Visible=false,Tilt=1.15f,Angle=.19f};
             frame.Controls.Add(graph);
             // Storage starts at the lowest CLT. The editor expects the top row first.
             var display=map.Chunk(x.Length).Reverse().SelectMany(row=>row).ToArray();
