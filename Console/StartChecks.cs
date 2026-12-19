@@ -638,6 +638,11 @@ internal static class StartChecks
                 trimGrid.BeginEdit(true);
                 ((TextBox)trimGrid.EditingControl!).Text="3";
                 if(!trimGrid.EndEdit()||Convert.ToDecimal(trimGrid[1,0].Value)!=3)throw new InvalidOperationException("Trim edit");
+                trimGrid.ClearSelection();
+                trimGrid[1,0].Selected=true;
+                for(int col=2;col<=4;col++)trimGrid[col,1].Selected=true;
+                trimGrid[1,0].ContextMenuStrip!.Items[3].PerformClick();
+                if(Convert.ToDecimal(trimGrid[2,1].Value)!=0||Convert.ToDecimal(trimGrid[1,0].Value)!=3)throw new InvalidOperationException("Trim selection");
                 form.ResetLocalTrim();
                 if(Convert.ToDecimal(trimGrid[1,0].Value)!=0||Convert.ToDecimal(trimGrid[0,0].Value)!=120)throw new InvalidOperationException("Trim reset");
             }

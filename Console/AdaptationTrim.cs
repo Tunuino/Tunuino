@@ -77,12 +77,26 @@ internal sealed partial class StartWindow
             if(!next.All(Valid)){MessageBox.Show(this,L("fi45"));return;}
             values=next;Sync();
         }
+        bool CanMix(int[] ids,bool across,bool down){
+            if(ids.Length<3)return false;
+            if(across&&down){
+                int w=ids.Max(i=>i%nx)-ids.Min(i=>i%nx)+1,d=ids.Max()/nx-ids.Min()/nx+1;
+                return w>=2&&d>=2&&ids.Length==w*d;
+            }
+            return ids.GroupBy(i=>across?i/nx:i%nx).Any(g=>g.Count()>=3);
+        }
         void Interpolate(bool across,bool down){
-            var ids=Selected();if(ids.Length<3)return;
+            var ids=Selected();if(!CanMix(ids,across,down))return;
             int l=ids.Min(i=>i%nx),r=ids.Max(i=>i%nx),t=ids.Min()/nx,b=ids.Max()/nx;
             decimal Mix(decimal a,decimal z,decimal ratio)=>a+(z-a)*ratio;
             Modify(i=>{
                 int j=i/nx,k=i%nx;
+                if(across!=down){
+                    var line=ids.Where(p=>across?p/nx==j:p%nx==k).ToArray();
+                    if(line.Length<3)return values[i];
+                    decimal At(int p)=>across?x[p%nx]:y[ny-1-p/nx];
+                    return Mix(values[line[0]],values[line[^1]],(At(i)-At(line[0]))/(At(line[^1])-At(line[0])));
+                }
                 decimal Row(int row)=>!across||l==r?values[row*nx+k]:Mix(values[row*nx+l],values[row*nx+r],(x[k]-x[l])/(x[r]-x[l]));
                 return !down||b==t?Row(j):Mix(Row(t),Row(b),(y[ny-1-j]-y[ny-1-t])/(y[ny-1-b]-y[ny-1-t]));
             });
@@ -102,8 +116,8 @@ internal sealed partial class StartWindow
         modes.DropDownItems.Add("Full interpolation (default)",null,(_,_)=>{nearest=false;Sync();});
         modes.DropDownItems.Add("No interpolation, use closest cell value",null,(_,_)=>{nearest=true;Sync();});
         menu.Opening+=(_,_)=>{
-            var ids=Selected();int w=ids.Select(i=>i%nx).Distinct().Count(),d=ids.Select(i=>i/nx).Distinct().Count();
-            h.Enabled=w>=3;v.Enabled=d>=3;area.Enabled=w>=2&&d>=2;
+            var ids=Selected();
+            h.Enabled=CanMix(ids,true,false);v.Enabled=CanMix(ids,false,true);area.Enabled=CanMix(ids,true,true);
             ((ToolStripMenuItem)modes.DropDownItems[0]).Checked=!nearest;((ToolStripMenuItem)modes.DropDownItems[1]).Checked=nearest;
         };
         grid.KeyDown+=(_,e)=>{

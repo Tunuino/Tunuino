@@ -178,7 +178,15 @@ internal sealed partial class StartWindow
             if(name=="Reset trim")button.Click+=(_,_)=>{
                 if(MessageBox.Show(this,"Reset the local fuel trim values to zero?",name,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)ResetLocalTrim();
             };
-            else button.Enabled=false;
+            else {
+                button.Enabled=false;
+                button.Paint+=(_,e)=>{
+                    e.Graphics.Clear(PanelColor);
+                    ControlPaint.DrawBorder(e.Graphics,button.ClientRectangle,Color.Gray,ButtonBorderStyle.Solid);
+                    TextRenderer.DrawText(e.Graphics,button.Text,button.Font,button.ClientRectangle,Color.LightGray,
+                        TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+                };
+            }
             action.Controls.Add(button);groups[^1].box.Controls.Add(action);groups[^1].fields.Add((action,()=>true));
         }
         foreach(var c in new[]{mode,limits})c.SelectedIndexChanged+=(_,_)=>Arrange();
