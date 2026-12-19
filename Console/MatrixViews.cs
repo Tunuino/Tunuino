@@ -191,7 +191,7 @@ internal sealed partial class StartWindow
         foreach(var cell in matrix.Concat(revBreaks).Concat(throttleAxis))cell.ValueChanged+=(_,_)=>section.Invalidate();
         
         void ArrangeView(){
-            if(prefix=="acc"&&frame.Controls.ContainsKey("accExtraPanel"))return;
+            if(frame.Controls.ContainsKey(prefix+"ExtraPanel"))return;
             section.SetBounds(8,grid.Bottom,Math.Clamp(frame.Width-16,200,530),208);
             section.Visible=view==0&&sectionIndex>=0;
             frame.Height=view==0?grid.Bottom+5+(sectionIndex>=0?208:0):view==2?Math.Clamp(ClientSize.Height-296,grid.Bottom+250,Math.Max(640,grid.Bottom+250)):405;
@@ -223,6 +223,6 @@ internal sealed partial class StartWindow
         RefreshSelection();
         if(frame is TableFrame original)
             AttachAxes(original,prefix,()=>Snapshot(matrix,revBreaks,horizontal(),title(),throttleAxis,vertical()),
-                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:prefix=="acc"?revBreaks:null,accY:prefix=="acc"?throttleAxis:null);
+                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="acc"||prefix.StartsWith("lc"))?revBreaks:null,accY:(prefix=="acc"||prefix.StartsWith("lc"))?throttleAxis:null);
     }
 }

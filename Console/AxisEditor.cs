@@ -115,7 +115,7 @@ internal sealed partial class StartWindow
                     valid=Read(step,out decimal delta)&&delta>0;
                     if(valid)hi.Text=(a+delta*(n-1)).ToString();
                 }
-                if(valid&&Read(hi,out var b)&&b>a&&(!boundsOnly||(a>=20&&b<=120))){
+                if(valid&&Read(hi,out var b)&&b>a&&(!boundsOnly||(a>=points[0]&&b<=points[^1]))){
                     if(sender!=step)step.Text=((b-a)/(n-1)).ToString("0.######");
                     var line=Enumerable.Range(0,n).Select(i=>i==n-1?b:decimal.Round(a+(b-a)*i/(n-1),6)).ToArray();
                     if(AxisMap.Ordered(line)){result=line;ok.Enabled=true;}
@@ -258,7 +258,7 @@ internal sealed partial class StartWindow
                 if(paste!=null)paste.Visible=copiedAxes!=null;
             };
         }
-        void BindAccelerationAxis(NumericUpDown[] axis,bool horizontal){
+        void BindMatrixAxis(NumericUpDown[] axis,bool horizontal){
             var menu=(RowMenu)axis[0].ContextMenuStrip!;
             ToolStripMenuItem Item(string name)=>menu.Items.OfType<ToolStripMenuItem>().Single(t=>t.Text==name);
             void ResizeAxis(decimal[] next,string name){
@@ -345,7 +345,7 @@ internal sealed partial class StartWindow
                 };
             }
         }
-        if(accX!=null&&accY!=null){BindAccelerationAxis(accX,true);BindAccelerationAxis(accY,false);}
+        if(accX!=null&&accY!=null){BindMatrixAxis(accX,true);BindMatrixAxis(accY,false);}
         void Empty(Panel owner,Rectangle bounds,bool horizontal){
             var button=new AxisButton{Name=prefix+(owner==host?"":"Expanded")+(horizontal?"XSlot":"YSlot"),Bounds=bounds,BackColor=Color.White,
                 AccessibleName=horizontal?"Add X axis":"Add Y axis",Cursor=Cursors.Hand};
@@ -425,7 +425,7 @@ internal sealed partial class StartWindow
                     if(horizontal){next.X=source;next.Columns=scale;}else{next.Y=source;next.Rows=scale;}
                     Commit(next);
                 };
-                if(id=="acc")BindAccelerationAxis(row,horizontal);
+                if(id=="acc"||id.StartsWith("lc"))BindMatrixAxis(row,horizontal);
                 var freeze=new ToolStripMenuItem();
                 void FreezeText()=>freeze.Text=m.Freeze?"Unfreeze axis position":"Freeze axis position";
                 FreezeText();
@@ -465,7 +465,7 @@ internal sealed partial class StartWindow
                 catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return;}
                 saved=null;layer=0;Render();
             };
-            panel.Controls.Add(restore);restore.Visible=id!="acc";
+            panel.Controls.Add(restore);restore.Visible=id!="acc"&&!id.StartsWith("lc");
             if(m.Layers.Length>1){
                 var z=Selector();z.Name=prefix+"Layer";z.SetBounds(126,2,214,24);
                 foreach(decimal v in m.Layers)z.Items.Add(m.Z+" "+v);

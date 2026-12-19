@@ -2,26 +2,26 @@ using System.Globalization;
 namespace Tunuino;
 internal sealed partial class StartWindow
 {
-    private void PrimeGrid(Panel host,Dictionary<string,decimal> data,Action save,Label? iatAxis=null,bool acceleration=false,bool baro=false)
+    private void PrimeGrid(Panel host,Dictionary<string,decimal> data,Action save,Label? iatAxis=null,bool acceleration=false,bool baro=false,bool frequency=false)
     {
         bool iat=iatAxis!=null;
-        string prefix=baro?"baro":acceleration?"accClt":iat?"iat":"prime",key=baro?"baro":acceleration?"accClt":iat?"iat":"wu18";
-        decimal minimum=baro?-90:iat?-100:0,maximum=baro?50:1000;
-        decimal axisMin=baro?20:-40,axisMax=baro?120:200;
-        bool fahrenheit=!baro&&iat&&prefs["tempUnit"]=="Fahrenheit";
+        string prefix=frequency?"lcFreq":baro?"baro":acceleration?"accClt":iat?"iat":"prime",key=frequency?"lcFreq":baro?"baro":acceleration?"accClt":iat?"iat":"wu18";
+        decimal minimum=frequency?1:baro?-90:iat?-100:0,maximum=frequency?20:baro?50:1000;
+        decimal axisMin=frequency?0:baro?20:-40,axisMax=frequency?18000:baro?120:200;
+        bool fahrenheit=!frequency&&!baro&&iat&&prefs["tempUnit"]=="Fahrenheit";
         decimal Display(decimal c)=>fahrenheit?Math.Round(c*1.8m+32,1):c;
         decimal Celsius(decimal t)=>fahrenheit?Math.Round((t-32)/1.8m,1):t;
-        string Unit()=>baro?"kPa":fahrenheit?"°F":"°C";
+        string Unit()=>frequency?"rpm":baro?"kPa":fahrenheit?"°F":"°C";
         var grid=new DataGridView{Name=prefix+"Grid",Left=58,Top=iat?34:38,Width=608,Height=68,
             RowHeadersVisible=false,ColumnHeadersVisible=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
             AllowUserToResizeRows=false,AllowUserToResizeColumns=false,MultiSelect=true,SelectionMode=DataGridViewSelectionMode.CellSelect,
             ScrollBars=ScrollBars.Horizontal,BackgroundColor=host.BackColor,BorderStyle=BorderStyle.None,
             EditMode=DataGridViewEditMode.EditOnKeystrokeOrF2,DefaultCellStyle=new DataGridViewCellStyle{
-                ForeColor=Color.Black,BackColor=Color.WhiteSmoke,Alignment=DataGridViewContentAlignment.MiddleCenter,Format="F1"}};
+                ForeColor=Color.Black,BackColor=Color.WhiteSmoke,Alignment=DataGridViewContentAlignment.MiddleCenter,Format=frequency?"F0":"F1"}};
         host.Controls.Add(grid);
         var x=new List<decimal>();var v=new List<decimal>();var locked=new List<bool>();
         decimal[] dx=[-30,-10,5,20,40,55,75,90],dv=[120,110,100,80,60,30,20,10];
-        if(baro){
+        if(frequency){dx=[1000,2000,3000,4000,5000,6000];dv=[3,4,5,6,6,6];}else if(baro){
             dx=[60,68.2m,76.5m,84.8m,93.1m,101.4m,108.2m,115.1m];
             dv=[-40.8m,-32.7m,-24.5m,-16.3m,-8.2m,0,6.7m,13.4m];
         }else if(acceleration){
@@ -31,14 +31,14 @@ internal sealed partial class StartWindow
             dx=[-40,-20,0,20,40,50,60,70,80,90,100,110];
             dv=[12,8.7m,5.3m,2,0,-1,-2.2m,-3.3m,-4.5m,-5.7m,-6.8m,-8];
         }
-        int count=baro?8:(int)Math.Clamp(data.GetValueOrDefault(prefix+"Count",dx.Length),1,64);
+        int count=frequency?6:baro?8:(int)Math.Clamp(data.GetValueOrDefault(prefix+"Count",dx.Length),1,64);
         for(int i=0;i<count;i++){
             x.Add(data.GetValueOrDefault(key+"x"+i,i<dx.Length?dx[i]:i+90));
             v.Add(data.GetValueOrDefault(key+"v"+i,i<dv.Length?dv[i]:0));
-            locked.Add(!baro&&data.GetValueOrDefault(prefix+"Lock"+i)==1);
+            locked.Add(!frequency&&!baro&&data.GetValueOrDefault(prefix+"Lock"+i)==1);
         }
         bool Valid(decimal[] a)=>a.Length==x.Count && a.All(t=>t>=axisMin && t<=axisMax) && a.Zip(a.Skip(1)).All(p=>p.First<p.Second);
-        void Warn()=>MessageBox.Show(this,L("fi45"),baro?"Baro Trim":acceleration?"Enrichment Correction":iat?"IAT Trim":L("wu18"));
+        void Warn()=>MessageBox.Show(this,L("fi45"),frequency?"Controller frequency":baro?"Baro Trim":acceleration?"Enrichment Correction":iat?"IAT Trim":L("wu18"));
         if(!Valid(x.ToArray()) || v.Any(t=>t<minimum||t>maximum)){host.Enabled=false;host.Controls.Add(Caption(L("revError"),10,10,500,24));return;}
         bool loading=false;
         void Sync(bool persist=true){
@@ -61,7 +61,7 @@ internal sealed partial class StartWindow
         if(iatAxis!=null){
             string caption=iatAxis.Text;
             void UpdateUnits(){
-                fahrenheit=!baro&&prefs["tempUnit"]=="Fahrenheit";
+                fahrenheit=!frequency&&!baro&&prefs["tempUnit"]=="Fahrenheit";
                 iatAxis.Text=caption+" ("+Unit()+")";
                 Sync(false);
             }
@@ -69,7 +69,7 @@ internal sealed partial class StartWindow
             UpdateUnits();
         }else Sync(false);
         bool Parse(string? s,out decimal d)=>decimal.TryParse(s?.Replace(',','.'),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out d);
-        decimal Round(decimal d)=>Math.Round(d,1);
+        decimal Round(decimal d)=>Math.Round(d,frequency?0:1);
         grid.CellValidating+=(_,e)=>{
             if(loading||!grid.IsCurrentCellInEditMode)return;
             bool ok=Parse(e.FormattedValue?.ToString(),out var n);
@@ -92,7 +92,7 @@ internal sealed partial class StartWindow
             dialog.Controls.AddRange([field,ok,cancel]);dialog.AcceptButton=ok;dialog.CancelButton=cancel;
             UsePlainNumbers(field);field.Select(0,field.Text.Length);return dialog.ShowDialog(this)==DialogResult.OK?field.Value:null;
         }
-        bool step=!baro&&data.GetValueOrDefault(prefix+"Step")==1;
+        bool step=!frequency&&!baro&&data.GetValueOrDefault(prefix+"Step")==1;
         decimal At(decimal t){
             int i=x.FindIndex(a=>a>=t);
             if(i<0)return v[^1];if(i==0||x[i]==t)return v[i];
@@ -138,19 +138,19 @@ internal sealed partial class StartWindow
             Item(sub,"Copy axis",()=>{try{Clipboard.SetText(string.Join("\t",x.Select(Display)));}catch(System.Runtime.InteropServices.ExternalException e){MessageBox.Show(this,e.Message);}});
             Item(sub,"Import axis",()=>Import(true,false));
         }
-        if(baro){
-            host.Controls.Add(new Label{Name="baroCorner",BackColor=Color.WhiteSmoke,Bounds=new Rectangle(9,grid.Top,49,48)});
+        if(baro||frequency){
+            host.Controls.Add(new Label{Name=prefix+"Corner",BackColor=Color.WhiteSmoke,Bounds=new Rectangle(9,grid.Top,49,48)});
             var horizontal=Item(cells.Items,"Interpolate horizontal ('H')",Interpolate);
             Item(cells.Items,"Load from file...",()=>Import(false,true));
             cells.Opening+=(_,_)=>horizontal.Enabled=Selection().Length>=3;
-            Item(axisMenu.Items,"Edit...",()=>{if(Ask(Unit(),Display(x[pos]),axisMin,Display(axisMax)) is decimal t){t=Celsius(t);var a=x.ToArray();a[pos]=t;if(!Valid(a)){Warn();return;}x[pos]=t;Sync();}});
+            Item(axisMenu.Items,"Edit...",()=>{if(Ask(Unit(),Display(x[pos]),axisMin,Display(axisMax),frequency?0:1) is decimal t){t=Celsius(t);var a=x.ToArray();a[pos]=t;if(!Valid(a)){Warn();return;}x[pos]=t;Sync();}});
             Item(axisMenu.Items,"Rescale axis...",()=>{
-                if(ScaleChannel("Baro pressure (kPa)",8,[20,120],true) is not {} points)return;
+                if(ScaleChannel(frequency?"RPM":"Baro pressure (kPa)",count,[axisMin,axisMax],true) is not {} points)return;
                 var scaled=points.Select(Round).ToList();
                 if(!Valid(scaled.ToArray())){Warn();return;}
                 v=scaled.Select(At).ToList();x=scaled;Sync();
             });
-            for(int j=0;j<8;j++){
+            for(int j=0;j<count;j++){
                 grid[j,0].ContextMenuStrip=cells;
                 grid[j,1].ContextMenuStrip=axisMenu;
             }

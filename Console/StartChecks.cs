@@ -619,6 +619,38 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[6];Application.DoEvents();
+            var hz=(DataGridView)Find("lcFreqGrid");
+            if(!hz.Visible||hz.ColumnCount!=6||!Enumerable.Range(0,6).Select(i=>(decimal)hz[i,0].Value!).SequenceEqual(new decimal[]{3,4,5,6,6,6})
+                ||Find("lcFreqCorner").ContextMenuStrip!=null||hz[1,1].ContextMenuStrip!.Items.Count!=2||
+                ReadCell("lcNegValue30")!=-35||ReadCell("lcPosValue35")!=30||ReadCell("lcTime1")!=.4m)
+                throw new InvalidOperationException("Lambda defaults");
+            if(code=="en")Capture(form,Path.Combine(directory,"lambda.png"));
+            SelectSetting("lcType",0);
+            if(hz.Visible||Find("lcClt").Visible)throw new InvalidOperationException("Lambda disabled");
+            SelectSetting("lcType",1);SelectSetting("lcRate",0);SelectSetting("lcDelay",1);SelectSetting("lcMode",1);
+            if(!Find("lcStep").Visible||Find("lcGain").Visible||hz.Visible||ReadCell("lcTable1")!=.5m||
+                !Find("lcMapDelta").Visible||ReadCell("lcUser")!=5)throw new InvalidOperationException("Lambda options");
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"lambda-options.png"));
+                ((StartWindow.AxisButton)Find("lcUserExtraXSlot")).AddSource("RPM");
+                ((StartWindow.AxisButton)Find("lcUserExtraExpandedYSlot")).AddSource("Throttle position (%)");
+                ((Button)Find("lcUserExtraView2")).PerformClick();Application.DoEvents();
+                if(!Find("lcUserExtraGraph").Visible)throw new InvalidOperationException("Lambda user frequency");
+            }
+            SelectSetting("lcType",2);SelectSetting("lcRate",1);SelectSetting("lcDelay",0);SelectSetting("lcMode",0);
+            foreach(string mapKey in new[]{"lcNeg","lcPos"}){
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find(mapKey+"View"+view)).PerformClick();Application.DoEvents();
+                    if(Find(mapKey+"Graph").Visible!=(view!=0)||Find(mapKey+"Grid").Visible!=(view!=1))throw new InvalidOperationException("Lambda view");
+                    if(view==1)CheckSurface(mapKey,mapKey+"Value30");
+                    if(code=="en"&&mapKey=="lcNeg"&&view==2){
+                        ((Panel)Find("lambdaPage").Controls.OfType<Panel>().First()).ScrollControlIntoView(Find("lcNegGrid"));
+                        Application.DoEvents();Capture(form,Path.Combine(directory,"lambda-map.png"));
+                    }
+                }
+            }
+            ((NumericUpDown)Find("lcPosValue0")).Value=29;
             tree.SelectedNode=fuelNodes[5];Application.DoEvents();
             var baroTable=(DataGridView)Find("baroGrid");
             if(baroTable.Visible||!Find("baroEnable").Visible)throw new InvalidOperationException("Baro off");
@@ -802,9 +834,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=6)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=7)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=7)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=8)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -836,7 +868,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=6 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=7 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
@@ -860,6 +892,7 @@ internal static class StartChecks
                 restored.Close();
             }
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
+            if(((NumericUpDown)reopened.Controls.Find("lcPosValue0",true).Single()).Value!=29)throw new InvalidOperationException("Lambda persistence");
             if(((NumericUpDown)reopened.Controls.Find("manualPump",true).Single()).Value!=1.2m)throw new InvalidOperationException("Prime persistence");
             if(((NumericUpDown)reopened.Controls.Find("wuTime5",true).Single()).Value!=0.125m)
                 throw new InvalidOperationException("Warmup persistence or invalid axis");
