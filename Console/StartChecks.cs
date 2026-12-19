@@ -615,6 +615,26 @@ internal static class StartChecks
                 Inj("wu8v2").Value!=34.8m || Inj("wu10v7").Value!=35.2m || Inj("wu10v35").Maximum!=0 ||
                 Inj("wu4v0").BackColor==Inj("wu4v7").BackColor)throw new InvalidOperationException("Warmup defaults");
             Capture(form,Path.Combine(directory,code+"-warmup.png"));
+            var aseBefore=Enumerable.Range(0,36).Select(i=>ReadCell("wu10v"+i)).ToArray();
+            foreach(int mode in new[]{1,2,0}){
+                ((Button)Find("aseView"+mode)).PerformClick();Application.DoEvents();
+                var graph=(SurfacePanel)Find("aseGraph");
+                if(graph.Visible!=(mode!=0)||Find("aseGrid").Visible!=(mode!=1)||
+                    !aseBefore.SequenceEqual(Enumerable.Range(0,36).Select(i=>ReadCell("wu10v"+i))))
+                    throw new InvalidOperationException("ASE view switch");
+                if(mode==1){
+                    CheckSurface("ase","wu10v0");
+                    graph.SelectVertex(0,false);
+                    graph.ContextMenuStrip!.Items[2].PerformClick();
+                    if(!Inj("wu10v30").ReadOnly||Inj("wu10v0").ReadOnly)throw new InvalidOperationException("ASE CLT orientation");
+                    graph.ContextMenuStrip.Items[3].PerformClick();
+                    graph.SelectVertex(35,false);
+                    graph.ContextMenuStrip.Items[3].PerformClick();
+                    if(!Inj("wu10v5").ReadOnly)throw new InvalidOperationException("ASE fixed column");
+                    graph.SelectVertex(30,false);
+                }
+                if(code=="en"&&mode!=0)Capture(form,Path.Combine(directory,"ase-view"+mode+".png"));
+            }
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();

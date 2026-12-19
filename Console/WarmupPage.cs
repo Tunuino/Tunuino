@@ -90,17 +90,23 @@ internal sealed partial class StartWindow
         void Map(Panel owner,int id,int[] x,int[]? temps,decimal[] values,decimal lo,decimal hi)
         {
             string key="wu"+id;
-            var p=new TableFrame();
-            p.Attach(owner,Caption(W(id),12,0,180,18),20);
-            Help(p,9,17);
-            var unit=Caption("(%)",88,18,x.Length*73,22);
+            var frame=new TableFrame();
+            frame.Attach(owner,Caption(W(id),12,0,180,18),20);
+            Panel p=frame;
+            if(temps!=null){
+                p=new Panel{Name="aseGrid",Top=17,Left=5,Width=530};
+                frame.Controls.Add(p);
+            }
+            Help(p,9,temps==null?17:0);
+            var unit=Caption(temps==null?"(%)":"Trim (+/- %)",88,temps==null?18:0,x.Length*73,22);
             unit.TextAlign=ContentAlignment.MiddleCenter;
             p.Controls.Add(unit);
             int rows=temps?.Length??1;
             var map=new NumericUpDown[values.Length];
-            if(temps!=null)p.Controls.Add(Caption("CLT (°C)",8,18,80,24));
+            int origin=temps==null?41:22;
+            if(temps!=null)p.Controls.Add(Caption("CLT (°C)",26,0,62,22));
             for(int j=0;j<rows;j++){
-                int top=41+24*(rows-1-j);
+                int top=origin+24*(rows-1-j);
                 for(int i=0;i<x.Length;i++){
                     int k=j*x.Length+i;
                     bool zero=!prime && id!=4 && i==x.Length-1;
@@ -109,9 +115,9 @@ internal sealed partial class StartWindow
                 }
             }
             maps.Add(map);
-            if(temps!=null)axes.Add(temps.Select((v,i)=>Cell(p,key+"y"+i,12,41+24*(rows-1-i),v,-40,200,0)).ToArray());
+            if(temps!=null)axes.Add(temps.Select((v,i)=>Cell(p,key+"y"+i,12,origin+24*(rows-1-i),v,-40,200,0)).ToArray());
             if(temps!=null)EditRow(axes[^1],true);
-            int bottom=41+24*rows;
+            int bottom=origin+24*rows;
             axes.Add(x.Select((v,i)=>Cell(p,key+"x"+i,88+73*i,bottom,v,temps==null?-40:0,temps==null?200:300,0)).ToArray());
             EditRow(axes[^1],true);
             foreach(var row in map.Chunk(x.Length))EditRow(row,false,axes[^1]);
@@ -119,6 +125,15 @@ internal sealed partial class StartWindow
             axis.TextAlign=ContentAlignment.MiddleCenter;
             p.Controls.Add(axis);
             p.Height=axis.Bottom+6;
+            if(temps==null)return;
+            var graph=new SurfacePanel{Name="aseGraph",Visible=false};
+            frame.Controls.Add(graph);
+            // Storage starts at the lowest CLT. The editor expects the top row first.
+            var display=map.Chunk(x.Length).Reverse().SelectMany(row=>row).ToArray();
+            MatrixViews("ase",frame,p,graph,display,axes[^1],axes[^2],
+                ()=>"%",()=>axis.Text,()=>W(25),()=>owner.Height=frame.Bottom+9);
+            foreach(var button in frame.Controls.OfType<Button>())
+                button.Click+=(_,_)=>scroll.ScrollControlIntoView(owner);
         }
         if(prime){
             Seconds(Group(1,57),2,23);

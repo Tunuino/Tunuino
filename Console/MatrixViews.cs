@@ -138,9 +138,9 @@ internal sealed partial class StartWindow
         int view=0;
         var buttons=new List<Button>();
         void ArrangeView(){
-            frame.Height=view==0?208:view==2?Math.Clamp(ClientSize.Height-296,454,640):405;
+            frame.Height=view==0?grid.Bottom+5:view==2?Math.Clamp(ClientSize.Height-296,grid.Bottom+250,Math.Max(640,grid.Bottom+250)):405;
             grid.Visible=view!=1;graph.Visible=view!=0;
-            info.Visible=view!=0;info.Top=view==2?203:32;
+            info.Visible=view!=0;info.Top=view==2?grid.Bottom:32;
             int y=info.Bottom+3;
             graph.SetBounds(8,y,Math.Max(300,frame.Width-16),Math.Max(100,frame.Height-y-9));
             int right=frame.Width-10;
