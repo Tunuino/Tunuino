@@ -639,6 +639,7 @@ internal static class StartChecks
             SelectSetting("iatExtraLayer",0);
             if(ReadCell("iatExtraValue0")!=12 || ReadCell("iatExtraValue71")!=-8)throw new InvalidOperationException("Layer isolation");
             ((Button)Find("iatExtraView2")).PerformClick();Application.DoEvents();
+            if(iat.Visible||!Find("iatExtraGraph").Visible)throw new InvalidOperationException("Expanded table overlap");
             if(code=="en")Capture(form,Path.Combine(directory,"iat-expanded.png"));
             tree.SelectedNode=fuelNodes[2];Application.DoEvents();
             foreach(var name in new[]{"revValue34","bcValue18","oilPressure0","deadMs0","sec_deadMs0","angleY0","wu4v0","wu8v0","wu10v0","sec_pulseY1"}){
@@ -728,6 +729,19 @@ internal static class StartChecks
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
             form.Close();
+            if(code=="en"){
+                using var restored=new StartWindow(start,code,Preferences.Load(path),path);
+                restored.Show();restored.Ecu.SelectedIndex=0;
+                var nav=restored.Controls.Find("navigation",true).OfType<TreeView>().Single();
+                nav.SelectedNode=nav.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="IAT Trim");
+                Application.DoEvents();
+                var layers=(ComboBox)restored.Controls.Find("iatExtraLayer",true).Single();
+                layers.SelectedIndex=1;Application.DoEvents();
+                if(((NumericUpDown)restored.Controls.Find("iatExtraValue0",true).Single()).Value!=14 ||
+                    restored.Controls.Find("iatGrid",true).Single().Visible)
+                    throw new InvalidOperationException("Reopened layer");
+                restored.Close();
+            }
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
             if(((NumericUpDown)reopened.Controls.Find("manualPump",true).Single()).Value!=1.2m)throw new InvalidOperationException("Prime persistence");
             if(((NumericUpDown)reopened.Controls.Find("wuTime5",true).Single()).Value!=0.125m)

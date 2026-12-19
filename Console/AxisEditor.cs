@@ -102,6 +102,8 @@ internal sealed partial class StartWindow
             finally{try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
         int initial=host.Height,layer=0;
+        var hidden=new List<Control>();
+        bool expanded=false;
         Panel? editor=null;
         bool frozen=true;
         AxisMap Current()=>saved??snapshot();
@@ -193,7 +195,9 @@ internal sealed partial class StartWindow
             }
             host.MinimumSize=Size.Empty;
             if(saved==null){
-                foreach(Control c in host.Controls)if(c is not Label)c.Enabled=true;
+                expanded=false;
+                foreach(var field in hidden)field.Visible=true;
+                hidden.Clear();
                 host.Height=initial;layout();return;
             }
             var m=saved;
@@ -201,6 +205,7 @@ internal sealed partial class StartWindow
             var panel=new Panel{Name=prefix+"Panel",BackColor=host.BackColor,Top=18,Left=4,Width=host.Width-8};
             editor=panel;
             int nx=m.Columns.Length,ny=m.Rows.Length;
+            int cw=Math.Clamp((host.Width-130)/nx,54,80);
             bool surface=nx>1&&ny>1;
             var grid=new Panel{Name=prefix+"Grid",AutoScroll=true,Top=34,Left=6,Height=Math.Min(320,ny*25+84)};
             var graph=new SurfacePanel{Name=prefix+"Graph",Visible=false};
@@ -208,14 +213,14 @@ internal sealed partial class StartWindow
             var fixedLabels=new List<(Control,Point,bool)>();
             NumericUpDown Number(string name,decimal value,int x,int y,int digits,decimal min,decimal max){
                 var n=new NumericUpDown{Name=prefix+name,Minimum=min,Maximum=max,DecimalPlaces=digits,
-                    Increment=1m/(decimal)Math.Pow(10,digits),Value=value,Width=80,Left=x,Top=y,
+                    Increment=1m/(decimal)Math.Pow(10,digits),Value=value,Width=x>=94?cw:80,Left=x,Top=y,
                     BorderStyle=BorderStyle.FixedSingle,TextAlign=HorizontalAlignment.Center};
                 grid.Controls.Add(n);return n;
             }
             NumericUpDown[] Axis(bool horizontal){
                 var a=horizontal?m.Columns:m.Rows;
                 if((horizontal?m.X:m.Y)=="")return [];
-                var row=a.Select((v,i)=>Number((horizontal?"X":"Y")+i,v,horizontal?94+80*i:12,
+                var row=a.Select((v,i)=>Number((horizontal?"X":"Y")+i,v,horizontal?94+cw*i:12,
                     horizontal?24+ny*25:24+(ny-1-i)*25,Math.Max(1,(int)((decimal.GetBits(v)[3]>>16)&255)),-1000000,1000000)).ToArray();
                 for(int i=0;i<row.Length;i++){
                     int j=i;
@@ -246,7 +251,7 @@ internal sealed partial class StartWindow
             var xs=Axis(true);var ys=Axis(false);
             if(xs.Length==0)Empty(grid,new Rectangle(94,24+ny*25,80,23),true);
             if(ys.Length==0)Empty(grid,new Rectangle(12,24,80,23),false);
-            var cells=m.Values[layer].Select((v,i)=>Number("Value"+i,v,94+i%nx*80,24+i/nx*25,m.Digits,m.Min,m.Max)).ToArray();
+            var cells=m.Values[layer].Select((v,i)=>Number("Value"+i,v,94+i%nx*cw,24+i/nx*25,m.Digits,m.Min,m.Max)).ToArray();
             for(int i=0;i<cells.Length;i++){
                 int k=i;
                 cells[i].ReadOnly=m.Locked[i];
@@ -281,6 +286,7 @@ internal sealed partial class StartWindow
                 foreach(decimal v in m.Layers)z.Items.Add(m.Z+" "+v);
                 z.SelectedIndex=layer;
                 z.SelectedIndexChanged+=(_,_)=>{
+                    if(z.SelectedIndex<0)return;
                     if(!m.Valid()){if(z.SelectedIndex!=layer)z.SelectedIndex=layer;return;}
                     if(layer!=z.SelectedIndex){layer=z.SelectedIndex;Render();}
                 };
@@ -293,7 +299,15 @@ internal sealed partial class StartWindow
                     if(m.Valid()){z.Items[layer]=m.Z+" "+point.Value;Save(m);}
                 };
             }
-            foreach(Control c in host.Controls)if(c is not Label)c.Enabled=false;
+            if(!expanded){
+                initial=host.Height;
+                expanded=true;
+                foreach(Control field in host.Controls){
+                    if(!field.Visible || field is Label && field.Top==0)continue;
+                    hidden.Add(field);
+                    field.Visible=false;
+                }
+            }
             void Fit(){
                 grid.Width=Math.Max(300,panel.Width-14);
                 host.MinimumSize=new Size(0,panel.Bottom+6);
@@ -315,8 +329,14 @@ internal sealed partial class StartWindow
         if(active!=null){
             host.Layout+=(_,_)=>{
                 bool available=active();
-                foreach(var field in host.Controls.OfType<AxisButton>().ToArray())field.Visible=available;
+                foreach(var field in host.Controls.OfType<AxisButton>().ToArray())field.Visible=available&&!expanded;
                 if(editor!=null&&!editor.IsDisposed)editor.Visible=available;
+            };
+        }
+        if(matrix){
+            host.Layout+=(_,_)=>{
+                if(!expanded)return;
+                foreach(var field in hidden)if(field.Visible)field.Visible=false;
             };
         }
         if(saved!=null){

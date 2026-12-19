@@ -132,6 +132,7 @@ internal sealed partial class StartWindow
                 if(secondary)foreach(var c in fields)if(c.Name.Length>0)c.Name="sec_"+c.Name;
             }
             layouts.Add(()=>{
+                if(frame.Controls.OfType<Panel>().Any(p=>p.Name.EndsWith("ExtraPanel")&&p.Visible))return;
                 int y=37;
                 int left=afr?124:source.Any(r=>r.show() && r.fields.Any(c=>c.Name.Contains("deadP")))?160:42;
                 int span=0;
