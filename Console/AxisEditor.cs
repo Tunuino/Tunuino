@@ -325,7 +325,8 @@ internal sealed partial class StartWindow
                 };
             }
         }
-        if(accX!=null&&accY!=null){BindAccelerationAxis(accX,true);BindAccelerationAxis(accY,false);}
+        if(accX!=null)BindAccelerationAxis(accX,true);
+        if(accY!=null)BindAccelerationAxis(accY,false);
         void Empty(Panel owner,Rectangle bounds,bool horizontal){
             var button=new AxisButton{Name=prefix+(owner==host?"":"Expanded")+(horizontal?"XSlot":"YSlot"),Bounds=bounds,BackColor=Color.White,
                 AccessibleName=horizontal?"Add X axis":"Add Y axis",Cursor=Cursors.Hand};
