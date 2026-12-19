@@ -2,15 +2,16 @@ using System.Globalization;
 namespace Tunuino;
 internal sealed partial class StartWindow
 {
-    private void PrimeGrid(Panel host,Dictionary<string,decimal> data,Action save,Label? iatAxis=null,bool acceleration=false)
+    private void PrimeGrid(Panel host,Dictionary<string,decimal> data,Action save,Label? iatAxis=null,bool acceleration=false,bool baro=false)
     {
         bool iat=iatAxis!=null;
-        string prefix=acceleration?"accClt":iat?"iat":"prime",key=acceleration?"accClt":iat?"iat":"wu18";
-        decimal minimum=iat?-100:0;
-        bool fahrenheit=iat&&prefs["tempUnit"]=="Fahrenheit";
+        string prefix=baro?"baro":acceleration?"accClt":iat?"iat":"prime",key=baro?"baro":acceleration?"accClt":iat?"iat":"wu18";
+        decimal minimum=baro?-90:iat?-100:0,maximum=baro?50:1000;
+        decimal axisMin=baro?40:-40,axisMax=baro?115.1m:200;
+        bool fahrenheit=!baro&&iat&&prefs["tempUnit"]=="Fahrenheit";
         decimal Display(decimal c)=>fahrenheit?Math.Round(c*1.8m+32,1):c;
         decimal Celsius(decimal t)=>fahrenheit?Math.Round((t-32)/1.8m,1):t;
-        string Unit()=>fahrenheit?"°F":"°C";
+        string Unit()=>baro?"kPa":fahrenheit?"°F":"°C";
         var grid=new DataGridView{Name=prefix+"Grid",Left=58,Top=iat?34:38,Width=608,Height=68,
             RowHeadersVisible=false,ColumnHeadersVisible=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
             AllowUserToResizeRows=false,AllowUserToResizeColumns=false,MultiSelect=true,SelectionMode=DataGridViewSelectionMode.CellSelect,
@@ -20,7 +21,10 @@ internal sealed partial class StartWindow
         host.Controls.Add(grid);
         var x=new List<decimal>();var v=new List<decimal>();var locked=new List<bool>();
         decimal[] dx=[-30,-10,5,20,40,55,75,90],dv=[120,110,100,80,60,30,20,10];
-        if(acceleration){
+        if(baro){
+            dx=[60,68.2m,76.5m,84.8m,93.1m,101.4m,108.2m,115.1m];
+            dv=[-40.8m,-32.7m,-24.5m,-16.3m,-8.2m,0,6.7m,13.4m];
+        }else if(acceleration){
             dx=[-40,-20,0,20,40,60,80,100];
             dv=[120,120,100,80,60,40,0,0];
         }else if(iat){
@@ -33,9 +37,9 @@ internal sealed partial class StartWindow
             v.Add(data.GetValueOrDefault(key+"v"+i,i<dv.Length?dv[i]:0));
             locked.Add(data.GetValueOrDefault(prefix+"Lock"+i)==1);
         }
-        bool Valid(decimal[] a)=>a.Length==x.Count && a.All(t=>t>=-40 && t<=200) && a.Zip(a.Skip(1)).All(p=>p.First<p.Second);
-        void Warn()=>MessageBox.Show(this,L("fi45"),acceleration?"Enrichment Correction":iat?"IAT Trim":L("wu18"));
-        if(!Valid(x.ToArray()) || v.Any(t=>t<minimum||t>1000)){host.Enabled=false;host.Controls.Add(Caption(L("revError"),10,10,500,24));return;}
+        bool Valid(decimal[] a)=>a.Length==x.Count && a.All(t=>t>=axisMin && t<=axisMax) && a.Zip(a.Skip(1)).All(p=>p.First<p.Second);
+        void Warn()=>MessageBox.Show(this,L("fi45"),baro?"Baro Trim":acceleration?"Enrichment Correction":iat?"IAT Trim":L("wu18"));
+        if(!Valid(x.ToArray()) || v.Any(t=>t<minimum||t>maximum)){host.Enabled=false;host.Controls.Add(Caption(L("revError"),10,10,500,24));return;}
         bool loading=false;
         void Sync(bool persist=true){
             loading=true;
@@ -57,7 +61,7 @@ internal sealed partial class StartWindow
         if(iatAxis!=null){
             string caption=iatAxis.Text;
             void UpdateUnits(){
-                fahrenheit=prefs["tempUnit"]=="Fahrenheit";
+                fahrenheit=!baro&&prefs["tempUnit"]=="Fahrenheit";
                 iatAxis.Text=caption+" ("+Unit()+")";
                 Sync(false);
             }
@@ -70,7 +74,7 @@ internal sealed partial class StartWindow
             if(loading||!grid.IsCurrentCellInEditMode)return;
             bool ok=Parse(e.FormattedValue?.ToString(),out var n);
             var axis=x.ToArray();axis[e.ColumnIndex]=Celsius(n);
-            e.Cancel=!ok||Round(n)!=n||(e.RowIndex==1?!Valid(axis):n<minimum||n>1000);
+            e.Cancel=!ok||Round(n)!=n||(e.RowIndex==1?!Valid(axis):n<minimum||n>maximum);
             grid[e.ColumnIndex,e.RowIndex].ErrorText=e.Cancel?"Invalid value (Esc)":"";
         };
         grid.CellEndEdit+=(_,e)=>{
@@ -97,7 +101,7 @@ internal sealed partial class StartWindow
         int[] Selection()=>grid.SelectedCells.Cast<DataGridViewCell>().Where(c=>c.RowIndex==0).Select(c=>c.ColumnIndex).Order().ToArray();
         void Apply(Func<int,decimal> transform){
             var next=Selection().Where(i=>!locked[i]).Select(i=>(i,n:Round(transform(i)))).ToArray();
-            if(next.Any(p=>p.n<minimum||p.n>1000)){MessageBox.Show(this,$"{minimum} – 1000 %");return;}
+            if(next.Any(p=>p.n<minimum||p.n>maximum)){MessageBox.Show(this,$"{minimum} – {maximum} %");return;}
             foreach(var p in next)v[p.i]=p.n;Sync();
         }
         void Interpolate(){
@@ -125,7 +129,7 @@ internal sealed partial class StartWindow
                 if(a.Length!=x.Count)throw new FormatException();
                 for(int i=0;i<a.Length;i++)if(!Parse(parts[i],out a[i])||Round(a[i])!=a[i])throw new FormatException();
                 if(axis){a=a.Select(Celsius).ToArray();if(!Valid(a)){Warn();return;}x=a.ToList();}
-                else{if(a.Any(t=>t<minimum||t>1000))throw new FormatException();for(int i=0;i<v.Count;i++)if(!locked[i])v[i]=a[i];}
+                else{if(a.Any(t=>t<minimum||t>maximum))throw new FormatException();for(int i=0;i<v.Count;i++)if(!locked[i])v[i]=a[i];}
                 Sync();
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException or FormatException or System.Runtime.InteropServices.ExternalException){MessageBox.Show(this,$"Expected {x.Count} numeric values.");}
         }
@@ -135,7 +139,7 @@ internal sealed partial class StartWindow
             Item(sub,"Import axis",()=>Import(true,false));
         }
         var c=cells.Items;
-        Item(c,"Change value",()=>{if(Ask("Change value",v[pos],minimum,1000) is decimal n)Apply(i=>n);});
+        Item(c,"Change value",()=>{if(Ask("Change value",v[pos],minimum,maximum) is decimal n)Apply(i=>n);});
         Item(c,"Add/Subtract value",()=>{if(Ask("Add/Subtract value",0) is decimal n)Apply(i=>v[i]+n);});
         Item(c,"Add/Subtract %",()=>{if(Ask("Add/Subtract %",0) is decimal n)Apply(i=>v[i]*(1+n/100));});
         var locker=Item(c,"Lock cells",()=>{bool state=!locked[pos];foreach(int i in Selection())locked[i]=state;Sync();});
@@ -148,9 +152,15 @@ internal sealed partial class StartWindow
         Item(c,"Load from file...",()=>Import(false,true));Item(c,"4D Axis");Item(c,"Clear and disable table");Item(c,"Convert to RT value (clears table)");
         cells.Opening+=(_,_)=>{locker.Checked=locked[pos];interp.Enabled=Selection().Length>=3;linear.Checked=!step;steps.Checked=step;};
         var ac=axisMenu.Items;
-        Item(ac,"Edit...",()=>{if(Ask(Unit(),Display(x[pos]),-40,Display(200)) is decimal t){t=Celsius(t);var a=x.ToArray();a[pos]=t;if(!Valid(a)){Warn();return;}x[pos]=t;Sync();}});
+        Item(ac,"Edit...",()=>{if(Ask(Unit(),Display(x[pos]),axisMin,Display(axisMax)) is decimal t){t=Celsius(t);var a=x.ToArray();a[pos]=t;if(!Valid(a)){Warn();return;}x[pos]=t;Sync();}});
         var scale=Item(ac,"Rescale axis...",()=>{
-            if(Ask("Minimum "+Unit(),Display(x[0]),-40,Display(200)) is not decimal lo || Ask("Maximum "+Unit(),Display(x[^1]),-40,Display(200)) is not decimal hi ||
+            if(baro){
+                if(ScaleChannel("Baro pressure (kPa)",existing:x.ToArray()) is not {} points)return;
+                var scaled=points.Select(Round).ToList();
+                if(scaled.Any(t=>t<axisMin||t>axisMax)||!AxisMap.Ordered(scaled.ToArray())){Warn();return;}
+                v=scaled.Select(At).ToList();x=scaled;locked=scaled.Select(_=>false).ToList();Sync();return;
+            }
+            if(Ask("Minimum "+Unit(),Display(x[0]),axisMin,Display(axisMax)) is not decimal lo || Ask("Maximum "+Unit(),Display(x[^1]),axisMin,Display(axisMax)) is not decimal hi ||
                Ask("Columns",x.Count,2,64,0) is not decimal size)return;
             lo=Celsius(lo);hi=Celsius(hi);
             var a=Enumerable.Range(0,(int)size).Select(i=>Round(lo+(hi-lo)*i/(size-1))).ToList();
@@ -165,7 +175,7 @@ internal sealed partial class StartWindow
         });
         void Insert(int i){
             decimal t=i==0?x[0]-1:i==x.Count?x[^1]+1:Round((x[i-1]+x[i])/2);
-            if(t< -40||t>200||x.Contains(t)){Warn();return;}
+            if(t<axisMin||t>axisMax||x.Contains(t)){Warn();return;}
             v.Insert(i,At(t));x.Insert(i,t);locked.Insert(i,false);Sync();
         }
         var before=Item(ac,"Insert column/row before",()=>Insert(pos));
@@ -183,7 +193,7 @@ internal sealed partial class StartWindow
         };
         AttachAxes((TableFrame)host,prefix,()=>new AxisMap{
             X=iatAxis?.Text??L("wu25"),Columns=x.Select(Display).ToArray(),Rows=[0],
-            Values=[v.ToArray()],Locked=locked.ToArray(),Min=minimum,Max=1000,Digits=1,Unit="%"
+            Values=[v.ToArray()],Locked=locked.ToArray(),Min=minimum,Max=maximum,Digits=1,Unit="%"
         },new Rectangle(9,grid.Top,49,24),()=>{},[cells,axisMenu]);
         grid.KeyDown+=(_,e)=>{
             if(e.Modifiers!=Keys.None||grid.IsCurrentCellInEditMode)return;

@@ -110,6 +110,8 @@ internal sealed partial class StartWindow : Form
         var iatNode=fuelGroup.Nodes.Add(iatPage.Text);
         var accPage=AccelerationPage();
         var accNode=fuelGroup.Nodes.Add(accPage.Text);
+        var baroPage=BaroPage();
+        var baroNode=fuelGroup.Nodes.Add(baroPage.Text);
         var stagedNode=new TreeNode(L("fi6"));
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -221,6 +223,7 @@ internal sealed partial class StartWindow : Form
             injectionPage.Visible=tree.SelectedNode==injectionNode;
             problemsPage.Visible=tree.SelectedNode==problemsNode;
             accPage.Visible=tree.SelectedNode==accNode;
+            baroPage.Visible=tree.SelectedNode==baroNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -243,6 +246,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(advancedPage);
         Controls.Add(problemsPage);
         Controls.Add(accPage);
+        Controls.Add(baroPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);

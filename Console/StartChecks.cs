@@ -619,6 +619,28 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[5];Application.DoEvents();
+            var baroTable=(DataGridView)Find("baroGrid");
+            if(baroTable.Visible||!Find("baroEnable").Visible)throw new InvalidOperationException("Baro off");
+            if(code=="en")Capture(form,Path.Combine(directory,"baro-off.png"));
+            SelectSetting("baroEnable",1);
+            if(!baroTable.Visible||baroTable.ColumnCount!=8||
+                !Enumerable.Range(0,8).Select(i=>(decimal)baroTable[i,0].Value!).SequenceEqual(new decimal[]{-40.8m,-32.7m,-24.5m,-16.3m,-8.2m,0,6.7m,13.4m})||
+                !Enumerable.Range(0,8).Select(i=>(decimal)baroTable[i,1].Value!).SequenceEqual(new decimal[]{60,68.2m,76.5m,84.8m,93.1m,101.4m,108.2m,115.1m}))
+                throw new InvalidOperationException("Baro reference");
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"baro.png"));
+                ((StartWindow.AxisButton)Find("baroExtraYSlot")).AddSource("RPM");
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("baroExtraView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("baroExtraGraph").Visible!=(view!=0)||Find("baroExtraGrid").Visible!=(view!=1)||ReadCell("baroExtraValue47")!=13.4m)
+                        throw new InvalidOperationException("Baro views");
+                    if(view==2)Capture(form,Path.Combine(directory,"baro-combined.png"));
+                }
+                SelectSetting("baroEnable",0);
+                if(Find("baroExtraGrid").Visible)throw new InvalidOperationException("Baro toggle");
+                SelectSetting("baroEnable",1);
+            }
             tree.SelectedNode=fuelNodes[4];Application.DoEvents();
             var coolantGrid=(DataGridView)Find("accCltGrid");
             if(!Find("accEvents").Visible||Find("accHold").Visible||ReadCell("accEvents")!=2||
@@ -770,9 +792,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=5)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=6)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=6)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=7)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -804,7 +826,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=5 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=6 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
@@ -823,6 +845,8 @@ internal static class StartChecks
                 nav.SelectedNode=nav.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="Acceleration Enrichment");Application.DoEvents();
                 if(((NumericUpDown)restored.Controls.Find("accExtraY5",true).Single()).Value!=100)
                     throw new InvalidOperationException("Acceleration channel persistence");
+                nav.SelectedNode=nav.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="Baro Trim");Application.DoEvents();
+                if(!restored.Controls.Find("baroExtraGrid",true).Single().Visible)throw new InvalidOperationException("Baro persistence");
                 restored.Close();
             }
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
