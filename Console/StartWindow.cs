@@ -308,6 +308,20 @@ internal sealed partial class StartWindow : Form
             var edit=number.Controls.OfType<TextBoxBase>().Single();
             foreach(Control child in number.Controls)
                 if(child!=edit)child.Visible=false;
+            if(number.Name.StartsWith("faRate",StringComparison.Ordinal)){
+                bool sizing=false;
+                void FitEditor(){
+                    if(sizing)return;
+                    sizing=true;
+                    try{edit.SetBounds(2,edit.Top,Math.Max(1,number.ClientSize.Width-4),edit.Height);}
+                    finally{sizing=false;}
+                }
+                edit.SizeChanged+=(_,_)=>FitEditor();
+                number.Resize+=(_,_)=>FitEditor();
+                number.VisibleChanged+=(_,_)=>FitEditor();
+                FitEditor();
+                return;
+            }
             // UpDownBase reserves a native button gutter even when the buttons are hidden.
             var gutter=new Panel {TabStop=false,BackColor=edit.BackColor,Cursor=Cursors.IBeam,ContextMenuStrip=number.ContextMenuStrip};
             number.Controls.Add(gutter);

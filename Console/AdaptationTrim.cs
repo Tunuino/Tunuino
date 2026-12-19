@@ -12,7 +12,7 @@ internal sealed partial class StartWindow
         bool nearest=data.GetValueOrDefault("trimNearest")==1;
         string X()=>ChannelGroups.Keys.ElementAtOrDefault((int)data.GetValueOrDefault("trimSourceX",-1))??"RPM";
         string Y()=>ChannelGroups.Keys.ElementAtOrDefault((int)data.GetValueOrDefault("trimSourceY",-1))??"MAP (kPa)";
-        var grid=new DataGridView{Name="faTrim",Left=34,Top=36,Width=480,Height=165,RowHeadersVisible=false,ColumnHeadersVisible=false,
+        var grid=new DataGridView{Name="faTrim",Left=31,Top=39,Width=480,Height=165,RowHeadersVisible=false,ColumnHeadersVisible=false,
             AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeColumns=false,AllowUserToResizeRows=false,
             SelectionMode=DataGridViewSelectionMode.CellSelect,MultiSelect=true,BackgroundColor=frame.BackColor,BorderStyle=BorderStyle.None,
             DefaultCellStyle=new DataGridViewCellStyle{Alignment=DataGridViewContentAlignment.MiddleCenter,ForeColor=Color.Black,BackColor=Color.WhiteSmoke}};
@@ -28,7 +28,7 @@ internal sealed partial class StartWindow
         void Sync(bool persist=true){
             loading=true;
             grid.ColumnCount=nx+1;grid.RowCount=ny+1;
-            foreach(DataGridViewColumn col in grid.Columns){col.Width=62;col.SortMode=DataGridViewColumnSortMode.NotSortable;}
+            foreach(DataGridViewColumn col in grid.Columns){col.Width=col.Index==0?68:63;col.SortMode=DataGridViewColumnSortMode.NotSortable;}
             foreach(DataGridViewRow row in grid.Rows)row.Height=23;
             decimal lo=values.Min(),hi=values.Max();
             for(int j=0;j<=ny;j++)for(int i=0;i<=nx;i++){
@@ -37,10 +37,10 @@ internal sealed partial class StartWindow
                 cell.ReadOnly=corner;cell.ContextMenuStrip=corner?null:body?menu:axis;
                 cell.Style.Format=body?"F3":j==ny&&X()=="RPM"?"F0":"F1";
                 cell.Value=corner?null:body?values[j*nx+i-1]:i==0?y[ny-1-j]:x[i-1];
-                cell.Style.BackColor=body?TableShade(values[j*nx+i-1],lo,hi):Color.WhiteSmoke;
+                cell.Style.BackColor=body?TableShade(values[j*nx+i-1],lo,hi):Color.FromArgb(233,237,245);
             }
-            grid.Width=(nx+1)*62+2;grid.Height=(ny+1)*23+2;
-            bottom.Top=grid.Bottom;bottom.Text=X()=="RPM"?"RPM (rpm)":X();bottom.Width=title.Width=grid.Width;
+            grid.Width=68+nx*63+2;grid.Height=(ny+1)*23+2;
+            bottom.Top=grid.Bottom;bottom.Text=X()=="RPM"?"RPM (rpm)":X();bottom.Left=title.Left=grid.Left+68;bottom.Width=title.Width=nx*63;
             frame.Invalidate();loading=false;
             if(!persist)return;
             data["trimWidth"]=nx;data["trimHeight"]=ny;data["trimNearest"]=nearest?1:0;
