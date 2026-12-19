@@ -633,7 +633,7 @@ internal static class StartChecks
             SelectSetting("tempUnit",0);
             if((decimal)iat[2,1].Value! !=0)throw new InvalidOperationException("IAT Celsius");
             var slot=(StartWindow.AxisButton)Find("iatExtraYSlot");
-            slot.AddSource("RPM");slot.AddLayer();
+            StartWindow.CheckChannels();slot.AddSource("RPM");slot.AddLayer();
             SelectSetting("iatExtraLayer",1);
             Inj("iatExtraValue0").Value=14;
             SelectSetting("iatExtraLayer",0);

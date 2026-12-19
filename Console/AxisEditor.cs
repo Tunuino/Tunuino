@@ -31,7 +31,7 @@ internal sealed partial class StartWindow
             Values?.Length==Layers.Length&&Locked?.Length==Rows.Length*Columns.Length&&
             Values.All(v=>v?.Length==Locked.Length&&v.All(n=>n>=Min&&n<=Max));
     }
-    private static readonly Dictionary<string,decimal[]> AxisChannels=new(){
+    private static readonly Dictionary<string,decimal[]> Presets=new(){
         ["RPM"]=[1000,2000,3000,4000,5000,6000],
         ["MAP (kPa)"]=[20,40,60,80,100,150,200],
         ["Throttle position (%)"]=[0,25,50,75,100],
@@ -48,7 +48,33 @@ internal sealed partial class StartWindow
         ["Gear"]=[1,2,3,4,5,6],
         ["MAP Rate (kPa/s)"]=[0,50,100,200,400]
     };
-    private string? PickChannel(string exclude){
+    private static readonly Dictionary<string,string> ChannelGroups=ReadGroups();
+    private static Dictionary<string,string> ReadGroups(){
+        var result=new Dictionary<string,string>();
+        string group="";
+        foreach(var line in ChannelList.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)){
+            if(line.StartsWith('#'))group=line[1..];
+            else result.Add(line,group);
+        }
+        return result;
+    }
+    private static decimal[] Points(string key){
+        if(Presets.TryGetValue(key,out var values))return values.ToArray();
+        if(key.EndsWith(" (%)"))return [0,25,50,75,100];
+        if(key.EndsWith(" (°C)"))return [-40,0,40,80,120];
+        if(key.EndsWith(" (V)"))return [0,1,2,3,4,5];
+        if(key.EndsWith(" (kPa)"))return [0,50,100,150,200];
+        if(key.EndsWith(" (km/h)"))return [0,50,100,150,200];
+        if(key.EndsWith(" (rpm)",StringComparison.OrdinalIgnoreCase))return [0,1000,2000,3000,4000,5000,6000];
+        return [0,1];
+    }
+    internal static void CheckChannels(){
+        if(ChannelGroups.Count!=1766||ChannelGroups.Values.Distinct().Count()!=90||
+            Presets.Keys.Any(k=>!ChannelGroups.ContainsKey(k))||
+            ChannelGroups.Any(p=>p.Value==""||p.Key==""||!AxisMap.Ordered(Points(p.Key))))
+            throw new InvalidDataException("Channel catalog");
+    }
+    private string? PickChannel(params string[] exclude){
         using var dialog=new Form{Text="Select data channel",BackColor=PanelColor,ForeColor=Color.White,
             StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(342,462),FormBorderStyle=FormBorderStyle.FixedDialog,
             MinimizeBox=false,MaximizeBox=false};
@@ -57,11 +83,22 @@ internal sealed partial class StartWindow
         var ok=new Button{Text="OK",DialogResult=DialogResult.OK,Left=240,Top=416,Height=32,Width=90,BackColor=Color.Green};
         var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Left=140,Top=416,Height=32,Width=90,BackColor=Color.Firebrick};
         void Filter(){
-            tree.Nodes.Clear();ok.Enabled=false;
-            var group=tree.Nodes.Add("Engine Control");
-            foreach(string channel in AxisChannels.Keys.Where(n=>n!=exclude&&n.Contains(search.Text,StringComparison.OrdinalIgnoreCase)))
-                group.Nodes.Add(channel);
-            group.Expand();
+            tree.BeginUpdate();
+            try{
+                tree.Nodes.Clear();ok.Enabled=false;
+                string term=search.Text.Trim();
+                foreach(var category in ChannelGroups.GroupBy(p=>p.Value)){
+                    var group=new TreeNode(category.Key);
+                    foreach(var item in category){
+                        if(exclude.Contains(item.Key)||!(category.Key+" "+item.Key).Contains(term,StringComparison.OrdinalIgnoreCase))continue;
+                        group.Nodes.Add(item.Key);
+                    }
+                    if(group.Nodes.Count==0)continue;
+                    tree.Nodes.Add(group);
+                    if(term.Length>0)group.Expand();
+                }
+                if(tree.Nodes.Count>0)tree.TopNode=tree.Nodes[0];
+            }finally{tree.EndUpdate();}
         }
         search.TextChanged+=(_,_)=>Filter();
         tree.AfterSelect+=(_,e)=>ok.Enabled=e.Node?.Parent!=null;
@@ -114,7 +151,7 @@ internal sealed partial class StartWindow
         AxisMap Clone()=>JsonSerializer.Deserialize<AxisMap>(JsonSerializer.Serialize(Current()))!;
         void Expand(bool horizontal,string channel){
             var m=Clone();
-            var points=AxisChannels[channel].ToArray();
+            var points=Points(channel);
             m.Freeze=frozen;
             if(horizontal){
                 if(m.X!="")return;
@@ -129,9 +166,9 @@ internal sealed partial class StartWindow
             }
             Commit(m);
         }
-        void AddLayer(){
+        void AddLayer(string channel){
             var m=Clone();if(m.Layers.Length>1)return;
-            m.Z="Ethanol concentration (%)";m.Layers=[0,85];m.Values=[m.Values[0],m.Values[0].ToArray()];Commit(m);
+            m.Z=channel;m.Layers=Points(channel);m.Values=m.Layers.Select(_=>m.Values[0].ToArray()).ToArray();Commit(m);
         }
         void Copy(){
             var m=Current();copiedAxes=(m.X,m.Y,m.Columns.ToArray(),m.Rows.ToArray());
@@ -154,7 +191,7 @@ internal sealed partial class StartWindow
             var fourth=all.FirstOrDefault(t=>t.Text=="4D Axis");
             if(fourth==null)return;
             fourth.Enabled=true;fourth.DropDownItems.Clear();
-            var add=fourth.DropDownItems.Add("Add 4D axis",null,(_,_)=>AddLayer());
+            var add=fourth.DropDownItems.Add("Add 4D axis",null,(_,_)=>{var a=Current();if(PickChannel(a.X,a.Y) is string key)AddLayer(key);});
             var copy=all.FirstOrDefault(t=>t.Text=="Copy/Import axis");
             ToolStripItem? paste=null;
             if(copy!=null){
@@ -169,11 +206,11 @@ internal sealed partial class StartWindow
         void Empty(Panel owner,Rectangle bounds,bool horizontal){
             var button=new AxisButton{Name=prefix+(owner==host?"":"Expanded")+(horizontal?"XSlot":"YSlot"),Bounds=bounds,BackColor=Color.White,
                 AccessibleName=horizontal?"Add X axis":"Add Y axis",Cursor=Cursors.Hand};
-            button.AddSource=channel=>Expand(horizontal,channel);button.AddLayer=AddLayer;
+            button.AddSource=channel=>Expand(horizontal,channel);button.AddLayer=()=>AddLayer("Ethanol concentration (%)");
             var menu=new ContextMenuStrip();
             void Choose(){
                 var m=Current();
-                if(PickChannel(horizontal?m.Y:m.X) is string channel)Expand(horizontal,channel);
+                if(PickChannel(horizontal?m.Y:m.X,m.Z) is string channel)Expand(horizontal,channel);
             }
             menu.Items.Add("Add axis",null,(_,_)=>Choose());
             var freeze=menu.Items.Add("Unfreeze axis position",null,(_,_)=>{
@@ -238,7 +275,7 @@ internal sealed partial class StartWindow
                 var change=items.Single(t=>t.Text=="Change axis source...");
                 change.Enabled=true;
                 change.Click+=(_,_)=>{
-                    if(PickChannel(horizontal?m.Y:m.X) is not string source)return;
+                    if(PickChannel(horizontal?m.Y:m.X,m.Z) is not string source)return;
                     var next=Clone();if(horizontal)next.X=source;else next.Y=source;Commit(next);
                 };
                 var freeze=new ToolStripMenuItem();
