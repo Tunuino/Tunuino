@@ -84,6 +84,7 @@ internal sealed class SurfacePanel : Panel
         finally{img.UnlockBits(data);}
         g.DrawImageUnscaled(img,0,0);
         g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        var labels=new List<RectangleF>();
         using var format=new StringFormat{Alignment=StringAlignment.Center};
         for(int i=0;i<cells.Length;i++){
             var p=vertices[i];
@@ -91,7 +92,18 @@ internal sealed class SurfacePanel : Panel
                 g.FillEllipse(cells[i].ReadOnly?Brushes.DarkRed:Brushes.Black,p.X-5,p.Y-5,10,10);
                 g.DrawEllipse(selected(i)?Pens.White:Pens.Black,p.X-5,p.Y-5,10,10);
             }
-            if(i%nx==0)g.DrawString(ys[ny-1-i/nx].Value.ToString("0.###"),Font,Brushes.White,p.X-30,p.Y-8,format);
+            if(i%nx==0){
+                string tick=ys[ny-1-i/nx].Value.ToString("0.###");
+                var size=g.MeasureString(tick,Font);
+                var rect=new RectangleF(p.X-14-size.Width,p.Y-size.Height/2,size.Width+3,size.Height);
+                while(labels.Any(r=>r.IntersectsWith(rect)))rect.X-=size.Width+4;
+                if(rect.X<20){
+                    rect.X=20;
+                    while(labels.Any(r=>r.IntersectsWith(rect)))rect.Y+=size.Height;
+                }
+                labels.Add(rect);
+                g.DrawString(tick,Font,Brushes.White,rect.Location);
+            }
             if(i/nx==ny-1)g.DrawString(xs[i%nx].Value.ToString("0.###"),Font,Brushes.White,p.X,p.Y+6,format);
         }
         g.DrawString(xlabel,Font,Brushes.White,w/2,h-23,format);

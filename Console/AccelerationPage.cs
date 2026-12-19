@@ -158,6 +158,8 @@ internal sealed partial class StartWindow
             }finally{arranging=false;}
         }
         MatrixViews("acc",frame,grid,graph,cells,rpm,rate,()=>"%",()=>"RPM",()=>"TPS Rate (%/sec)",Arrange);
+        foreach(var button in frame.Controls.OfType<Button>())
+            button.Click+=(_,_)=>scroll.ScrollControlIntoView(table);
         mode.SelectedIndexChanged+=(_,_)=>Arrange();
         scroll.Resize+=(_,_)=>Arrange();
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
