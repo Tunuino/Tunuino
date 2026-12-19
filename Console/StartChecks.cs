@@ -644,11 +644,21 @@ internal static class StartChecks
                     ((Button)Find(mapKey+"View"+view)).PerformClick();Application.DoEvents();
                     if(Find(mapKey+"Graph").Visible!=(view!=0)||Find(mapKey+"Grid").Visible!=(view!=1))throw new InvalidOperationException("Lambda view");
                     if(view==1)CheckSurface(mapKey,mapKey+"Value30");
+                    if(code=="en"&&view==1){
+                        Find("lambdaPage").Controls.OfType<Panel>().First().ScrollControlIntoView(Find(mapKey+"Graph"));
+                        Application.DoEvents();Capture(form,Path.Combine(directory,mapKey+"-surface.png"));
+                    }
                     if(code=="en"&&mapKey=="lcNeg"&&view==2){
                         ((Panel)Find("lambdaPage").Controls.OfType<Panel>().First()).ScrollControlIntoView(Find("lcNegGrid"));
                         Application.DoEvents();Capture(form,Path.Combine(directory,"lambda-map.png"));
                     }
                 }
+            }
+            if(code=="en"){
+                var mapActions=Find("lcNegMap2").ContextMenuStrip!.Items.OfType<ToolStripMenuItem>();
+                mapActions.Single(t=>t.Text=="Unfreeze axis position").PerformClick();Application.DoEvents();
+                if(!Find("lcNegExtraY2").ContextMenuStrip!.Items.OfType<ToolStripMenuItem>().Any(t=>t.Text=="Freeze axis position"))
+                    throw new InvalidOperationException("Lambda axis freeze");
             }
             ((NumericUpDown)Find("lcPosValue0")).Value=29;
             tree.SelectedNode=fuelNodes[5];Application.DoEvents();

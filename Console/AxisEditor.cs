@@ -310,6 +310,11 @@ internal sealed partial class StartWindow
                     Commit(m);
                 };
             }
+            if(saved==null&&id.StartsWith("lc")){
+                var unfreeze=new ToolStripMenuItem("Unfreeze axis position");
+                unfreeze.Click+=(_,_)=>{var next=Clone();next.Freeze=false;Commit(next);};
+                menu.Items.Insert(menu.Items.IndexOf(Item("Copy/Import axis")),unfreeze);
+            }
             var drop=Item("Remove axis");
             drop.Enabled=true;
             drop.Click+=(_,_)=>{
@@ -430,7 +435,8 @@ internal sealed partial class StartWindow
                 void FreezeText()=>freeze.Text=m.Freeze?"Unfreeze axis position":"Freeze axis position";
                 FreezeText();
                 freeze.Click+=(_,_)=>{m.Freeze=!m.Freeze;Save(m);Render();};
-                row[0].ContextMenuStrip!.Items.Add(freeze);
+                var actions=row[0].ContextMenuStrip!.Items;
+                actions.Insert(actions.IndexOf(items.Single(t=>t.Text=="Copy/Import axis")),freeze);
                 return row;
             }
             var xs=Axis(true);var ys=Axis(false);
