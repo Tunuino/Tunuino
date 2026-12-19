@@ -222,6 +222,6 @@ internal sealed partial class StartWindow
         RefreshSelection();
         if(frame is TableFrame original)
             AttachAxes(original,prefix,()=>Snapshot(matrix,revBreaks,horizontal(),title(),throttleAxis,vertical()),
-                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true);
+                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:prefix=="acc"?revBreaks:null,accY:prefix=="acc"?throttleAxis:null);
     }
 }

@@ -4,6 +4,7 @@ internal sealed partial class StartWindow
 {
     internal sealed class RowMenu : ContextMenuStrip
     {
+        internal Func<int> ActiveIndex=null!;
         internal Action<int,bool> SelectCells=null!;
         internal Action<int,bool> SetLocked=null!;
     }
@@ -144,6 +145,7 @@ internal sealed partial class StartWindow
             };
             n.MouseWheel+=(_,e)=>{if(locked.Contains(i)&&e is HandledMouseEventArgs h)h.Handled=true;};
         }
+        menu.ActiveIndex=()=>active;
         menu.SelectCells=SelectRange;
         menu.Opening+=(_,e)=>{
             var control=menu.SourceControl;

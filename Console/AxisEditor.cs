@@ -76,8 +76,8 @@ internal sealed partial class StartWindow
             throw new InvalidDataException("Channel catalog");
     }
     internal Action<Form>? InspectAxisDialog;
-    private decimal[]? ScaleChannel(string key,int? fixedCount=null){
-        var points=Points(key);
+    private decimal[]? ScaleChannel(string key,int? fixedCount=null,decimal[]? existing=null){
+        var points=existing??Points(key);
         int count=fixedCount??points.Length;
         string unit=key.EndsWith(')')?key[(key.LastIndexOf('(')+1)..^1]:key=="RPM"?"rpm":"";
         using var d=new Form{Text="Rescale axis",ClientSize=new Size(292,300),BackColor=PanelColor,ForeColor=Color.White,
@@ -93,7 +93,7 @@ internal sealed partial class StartWindow
         var lo=Field("Axis lowest value:",25,points[0]);
         var hi=Field("Axis highest value:",62,points[^1]);
         foreach(int y in new[]{25,62})box.Controls.Add(Caption(unit,222,y,55,24));
-        var change=new CheckBox{Left=15,Top=103,Width=240,Text="Change number of cells",Checked=fixedCount==null,Enabled=fixedCount==null};
+        var change=new CheckBox{Left=15,Top=103,Width=240,Text="Change number of cells",Checked=fixedCount==null&&existing==null,Enabled=fixedCount==null};
         var size=Field("Number of cells:",144,count);
         var step=Field("Cell division:",181,0);
         var cancel=new Button{Text="Cancel",Left=113,Top=247,Width=75,Height=30,BackColor=Color.Firebrick,DialogResult=DialogResult.Cancel};
@@ -170,7 +170,7 @@ internal sealed partial class StartWindow
     };
     private (string X,string Y,decimal[] Columns,decimal[] Rows)? copiedAxes;
     private void AttachAxes(TableFrame host,string id,Func<AxisMap> snapshot,Rectangle slot,
-        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null){
+        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null){
         string prefix=id+"Extra";
         string? path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"axes-"+id+".json");
         AxisMap? saved=null;
@@ -257,6 +257,75 @@ internal sealed partial class StartWindow
                 if(paste!=null)paste.Visible=copiedAxes!=null;
             };
         }
+        void BindAccelerationAxis(NumericUpDown[] axis,bool horizontal){
+            var menu=(RowMenu)axis[0].ContextMenuStrip!;
+            ToolStripMenuItem Item(string name)=>menu.Items.OfType<ToolStripMenuItem>().Single(t=>t.Text==name);
+            void ResizeAxis(decimal[] next,string name){
+                var m=Clone();
+                var old=horizontal?m.Columns:m.Rows;
+                if(!m.Valid()||!AxisMap.Ordered(next))return;
+                if(next[0]<0||next[^1]>50000){MessageBox.Show(this,"Axis limits: 0 to 50000.");return;}
+                if(m.Locked.Any(x=>x)&&!next.SequenceEqual(old)){
+                    MessageBox.Show(this,"Unlock cells before resizing the axis.");return;
+                }
+                int w=m.Columns.Length,h=m.Rows.Length;
+                int width=horizontal?next.Length:w,height=horizontal?h:next.Length;
+                decimal[] Project(decimal[] layerValues){
+                    var result=new decimal[width*height];
+                    for(int i=0;i<result.Length;i++){
+                        int x=i%width,y=i/width;
+                        decimal p=next[horizontal?x:height-1-y];
+                        int b=Array.FindIndex(old,v=>v>=p);
+                        if(b<0)b=old.Length-1;
+                        int a=Math.Max(0,b-1);
+                        decimal At(int k)=>layerValues[horizontal?y*w+k:(h-1-k)*w+x];
+                        result[i]=a==b||p>=old[b]?At(b):Math.Round(At(a)+(At(b)-At(a))*(p-old[a])/(old[b]-old[a]),m.Digits);
+                    }
+                    return result;
+                }
+                if(!next.SequenceEqual(old)){
+                    m.Values=m.Values.Select(Project).ToArray();
+                    m.Locked=new bool[width*height];
+                }
+                if(horizontal){m.Columns=next;m.X=name;}else{m.Rows=next;m.Y=name;}
+                Commit(m);
+            }
+            string NameOfAxis()=>horizontal?Current().X:Current().Y;
+            decimal[] Values()=>axis.Select(n=>n.Value).ToArray();
+            var rescale=Item("Rescale axis...");
+            int index=menu.Items.IndexOf(rescale);menu.Items.Remove(rescale);rescale.Dispose();
+            menu.Items.Insert(index,new ToolStripMenuItem("Rescale axis...",null,(_,_)=>{
+                var name=NameOfAxis();
+                if(ScaleChannel(name,existing:Values()) is {} line)ResizeAxis(line,name);
+            }));
+            if(saved==null){
+                var change=Item("Change axis source...");
+                change.Enabled=true;
+                change.Click+=(_,_)=>{
+                    var a=Current();
+                    if(PickChannel(horizontal?a.Y:a.X,a.Z) is not string channel||ScaleChannel(channel,axis.Length) is not {} line)return;
+                    var m=Clone();
+                    if(horizontal){m.X=channel;m.Columns=line;}else{m.Y=channel;m.Rows=line;}
+                    Commit(m);
+                };
+            }
+            var remove=Item("Remove column/row");
+            remove.Enabled=axis.Length>2;
+            remove.Click+=(_,_)=>ResizeAxis(Values().Where((_,i)=>i!=menu.ActiveIndex()).ToArray(),NameOfAxis());
+            foreach(bool before in new[]{true,false}){
+                var insert=Item("Insert column/row "+(before?"before":"after"));
+                insert.Enabled=axis.Length<64;
+                insert.Click+=(_,_)=>{
+                    var a=Values().ToList();
+                    int k=menu.ActiveIndex()+((before==horizontal)?0:1);
+                    decimal p=k==0?2*a[0]-a[1]:k==a.Count?2*a[^1]-a[^2]:(a[k-1]+a[k])/2;
+                    if(k==0&&p<0&&a[0]>0)p=a[0]/2;
+                    if(p<0||p>50000||decimal.Round(p,6)!=p){MessageBox.Show(this,"Rescale axis first.");return;}
+                    a.Insert(k,p);ResizeAxis(a.ToArray(),NameOfAxis());
+                };
+            }
+        }
+        if(accX!=null&&accY!=null){BindAccelerationAxis(accX,true);BindAccelerationAxis(accY,false);}
         void Empty(Panel owner,Rectangle bounds,bool horizontal){
             var button=new AxisButton{Name=prefix+(owner==host?"":"Expanded")+(horizontal?"XSlot":"YSlot"),Bounds=bounds,BackColor=Color.White,
                 AccessibleName=horizontal?"Add X axis":"Add Y axis",Cursor=Cursors.Hand};
@@ -335,6 +404,7 @@ internal sealed partial class StartWindow
                     if(horizontal){next.X=source;next.Columns=scale;}else{next.Y=source;next.Rows=scale;}
                     Commit(next);
                 };
+                if(id=="acc")BindAccelerationAxis(row,horizontal);
                 var freeze=new ToolStripMenuItem();
                 void FreezeText()=>freeze.Text=m.Freeze?"Unfreeze axis position":"Freeze axis position";
                 FreezeText();

@@ -641,6 +641,36 @@ internal static class StartChecks
                 if(view==1)CheckSurface("acc","accValue30");
                 if(code=="en"&&view!=0)Capture(form,Path.Combine(directory,"acc-view"+view+".png"));
             }
+            if(code=="en"){
+                void AxisCommand(string key,int index,string command){
+                    var menu=(StartWindow.RowMenu)Find(key).ContextMenuStrip!;
+                    menu.SelectCells(index,false);
+                    menu.Items.OfType<ToolStripMenuItem>().Single(t=>t.Text==command).PerformClick();
+                    Application.DoEvents();
+                }
+                AxisCommand("accTps4",4,"Insert column/row before");
+                if(ReadCell("accExtraY5")!=1700||ReadCell("accExtraValue0")!=80||ReadCell("accExtraValue12")!=61.8m)
+                    throw new InvalidOperationException("TPS insert");
+                AxisCommand("accExtraY5",5,"Remove column/row");
+                AxisCommand("accExtraX1",1,"Insert column/row after");
+                if(ReadCell("accExtraX2")!=2500)throw new InvalidOperationException("RPM insert");
+                AxisCommand("accExtraX2",2,"Remove column/row");
+                if(!accBefore.SequenceEqual(Enumerable.Range(0,36).Select(i=>ReadCell("accExtraValue"+i))))
+                    throw new InvalidOperationException("Acceleration axis roundtrip");
+                bool checkedScale=false;
+                form.InspectAxisDialog=dialog=>{
+                    checkedScale=dialog.Text=="Rescale axis"&&dialog.Controls.OfType<GroupBox>().Single().Controls.OfType<TextBox>().OrderBy(t=>t.Top).Take(3).Select(t=>decimal.Parse(t.Text)).SequenceEqual(new decimal[]{20,2000,6});
+                    dialog.DialogResult=DialogResult.Cancel;
+                };
+                AxisCommand("accExtraY5",5,"Rescale axis...");
+                form.InspectAxisDialog=null;
+                if(!checkedScale)throw new InvalidOperationException("Acceleration scale");
+                Find("accExtraY5").Focus();Application.DoEvents();
+                if(!Find("accExtraSection").Visible)throw new InvalidOperationException("Acceleration slice");
+                ((Button)Find("accExtraView2")).PerformClick();Application.DoEvents();
+                if(!Find("accExtraGraph").Visible)throw new InvalidOperationException("Acceleration surface");
+                ((Button)Find("accExtraView0")).PerformClick();
+            }
             var addClt=(StartWindow.AxisButton)Find("accCltExtraYSlot");
             if(addClt.ContextMenuStrip!.Items.Count!=4)throw new InvalidOperationException("Empty axis menu");
             addClt.AddSource("RPM");Application.DoEvents();
