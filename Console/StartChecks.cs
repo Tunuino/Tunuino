@@ -820,7 +820,7 @@ internal static class StartChecks
                 if(((NumericUpDown)restored.Controls.Find("iatExtraValue0",true).Single()).Value!=14 ||
                     restored.Controls.Find("iatGrid",true).Single().Visible)
                     throw new InvalidOperationException("Reopened layer");
-                nav.SelectedNode=nav.Nodes[3].Nodes[4];Application.DoEvents();
+                nav.SelectedNode=nav.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="Acceleration Enrichment");Application.DoEvents();
                 if(((NumericUpDown)restored.Controls.Find("accExtraY5",true).Single()).Value!=100)
                     throw new InvalidOperationException("Acceleration channel persistence");
                 restored.Close();
