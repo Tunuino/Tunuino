@@ -84,7 +84,7 @@ internal sealed partial class StartWindow
             FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,MaximizeBox=false,MinimizeBox=false};
         var box=new GroupBox{Text=d.Text,ForeColor=Color.White,Bounds=new Rectangle(6,4,280,290)};
         d.Controls.Add(box);
-        box.Paint+=(_,e)=>{using var p=new Pen(Color.OrangeRed,2);e.Graphics.DrawRectangle(p,1,10,277,278);};
+        box.Paint+=(_,e)=>{using var p=new Pen(Color.OrangeRed,2);e.Graphics.DrawLines(p,new Point[]{new(6,10),new(1,10),new(1,288),new(278,288),new(278,10),new(14+TextRenderer.MeasureText(box.Text,box.Font).Width,10)});};
         TextBox Field(string label,int top,decimal v){
             var t=new TextBox{Left=144,Top=top,Width=75,Text=v.ToString()};
             box.Controls.Add(Caption(label,14,top,130,23));box.Controls.Add(t);
