@@ -13,6 +13,15 @@ internal sealed class SurfacePanel : Panel
     internal Action<int,bool> SelectVertex=null!;
     internal float Angle=.29f, Tilt=.85f;
     internal Color? ZeroSurfaceColor;
+    internal bool KnockPalette;
+    private static Color KnockColor(float level){
+        ReadOnlySpan<int> colors=[0xADD8E6,0x008000,0xFFFF00,0xFF0000];
+        float position=Math.Clamp(level,0,1)*3;
+        int i=Math.Min(2,(int)position);
+        int a=colors[i],b=colors[i+1];
+        int Mix(int shift)=>(int)(((a>>shift)&255)*(1-(position-i))+((b>>shift)&255)*(position-i));
+        return Color.FromArgb(Mix(16),Mix(8),Mix(0));
+    }
     internal bool Wire,Invert,DebugView;
     private int[] hits=[];
     private int stride;
@@ -72,7 +81,7 @@ internal sealed class SurfacePanel : Panel
                 hits[k]=1+(r>=s&&r>=t?ia:s>=t?ib:ic);
                 float level=r*levels[ia]+s*levels[ib]+t*levels[ic];
                 int red=Math.Clamp((int)(510*level),0,255),green=Math.Clamp((int)(440*(1-level)),0,220);
-                pixels[k]=s<edgeB||t<edgeC?Color.WhiteSmoke.ToArgb():Wire?BackColor.ToArgb():low==0&&high==0&&ZeroSurfaceColor is Color flat?flat.ToArgb():Color.FromArgb(red,green,28).ToArgb();
+                pixels[k]=s<edgeB||t<edgeC?Color.WhiteSmoke.ToArgb():Wire?BackColor.ToArgb():KnockPalette?KnockColor(level).ToArgb():low==0&&high==0&&ZeroSurfaceColor is Color flat?flat.ToArgb():Color.FromArgb(red,green,28).ToArgb();
             }
         }
         for(int j=0;j<ny-1;j++)for(int i=0;i<nx-1;i++){

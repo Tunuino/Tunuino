@@ -133,7 +133,7 @@ internal sealed partial class StartWindow
             const string key="cyKnock",unit="(knock intensity)";
             var frame=Table("Sensitivity",233,()=>tables.SelectedIndex==0);
             var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=490,Height=210};
-            var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
+            var graph=new SurfacePanel{Name=key+"Graph",Visible=false,KnockPalette=true};
             frame.Controls.AddRange([grid,graph]);
             Help(grid,3,0);
             Center(grid,unit,90,0,368);Center(grid,"RPM (rpm)",90,185,368);
@@ -174,7 +174,13 @@ internal sealed partial class StartWindow
             Cell(Row("Time","sec"),"knTime",1,1,0,1000);
             Cell(Row("Ignition angle","degrees BTDC"),"knAngle",0,1,-180,180);
             var action=new Panel{Left=15,Width=150,Height=28};
-            action.Controls.Add(new Button{Name="knInduce",Text="Induce Knock",Enabled=false,Width=125,Height=25,FlatStyle=FlatStyle.Flat});
+            var induce=new Button{Name="knInduce",Text="Induce Knock",Enabled=false,Width=125,Height=25,FlatStyle=FlatStyle.Flat};
+            induce.Paint+=(_,e)=>{
+                e.Graphics.Clear(Color.FromArgb(52,52,55));
+                ControlPaint.DrawBorder(e.Graphics,induce.ClientRectangle,Color.DimGray,ButtonBorderStyle.Solid);
+                TextRenderer.DrawText(e.Graphics,induce.Text,induce.Font,induce.ClientRectangle,Color.Gainsboro,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+            };
+            action.Controls.Add(induce);
             groups[^1].box.Controls.Add(action);groups[^1].fields.Add((action,()=>true));
             foreach(var input in new[]{tables,hold,window,count})input.SelectedIndexChanged+=(_,_)=>Arrange();
             page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
