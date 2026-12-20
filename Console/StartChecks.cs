@@ -652,6 +652,11 @@ internal static class StartChecks
                 ((StartWindow.AxisButton)Find("cyAngle1_ExtraExpandedYSlot")).AddSource("MAP (kPa)");
                 ((Button)Find("cyAngle1_ExtraView2")).PerformClick();Application.DoEvents();
                 if(!Find("cyAngle1_ExtraGraph").Visible)throw new InvalidOperationException("Cylinder angle surface");
+                ((StartWindow.AxisButton)Find("cyAngle1_ExtraXSlot")).AddLayer();Application.DoEvents();
+                var cyLayers=(ComboBox)Find("cyAngle1_ExtraLayer");
+                if(cyLayers.Items.Count<2)throw new InvalidOperationException("Cylinder layers");
+                cyLayers.SelectedIndex=1;Application.DoEvents();
+                if(ReadCell("cyAngle1_ExtraValue0")!=0||ReadCell("cyAngle2_Value")!=0)throw new InvalidOperationException("Cylinder angle layer");
                 SelectSetting("cyAngle",0);cylinderPicker.SelectedIndex=originalCount;
             }
             tree.SelectedNode=fuelNodes[9];Application.DoEvents();

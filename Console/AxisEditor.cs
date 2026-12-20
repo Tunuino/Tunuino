@@ -519,7 +519,7 @@ internal sealed partial class StartWindow
         }
         foreach(var menu in menus.OfType<ContextMenuStrip>().Distinct())Extend(menu);
         if(!matrix)Empty(host,slot,false);
-        if(scalar)Empty(host,new Rectangle(slot.Right,slot.Bottom,68,22),true);
+        if(scalar)Empty(host,new Rectangle(slot.Right,slot.Bottom,id.StartsWith("cyAngle")?58:68,id.StartsWith("cyAngle")?23:22),true);
         if(active!=null){
             host.Layout+=(_,_)=>{
                 bool available=active();

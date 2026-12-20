@@ -166,6 +166,7 @@ internal sealed partial class StartWindow
             Help(frame,8,16);Center(frame,"degrees +/-",40,15,170);
             var n=Cell(frame,key+"Value",0,1,-720,720,94,37,58);
             EditRow([n]);ShadeCells([n]);
+            frame.Controls.Add(new Panel{Left=36,Top=60,Width=58,Height=23,BackColor=Color.White});
             AttachAxes(frame,key,()=>Snapshot([n],[],"","degrees +/-"),new Rectangle(36,37,58,23),Arrange,[n.ContextMenuStrip],scalar:true);
         }
         for(int i=1;i<=count.Items.Count;i++)AngleTable(i);
