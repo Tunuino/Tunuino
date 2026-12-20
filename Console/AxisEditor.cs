@@ -204,9 +204,10 @@ internal sealed partial class StartWindow
             saved=m;Render();
         }
         AxisMap Clone()=>JsonSerializer.Deserialize<AxisMap>(JsonSerializer.Serialize(Current()))!;
+        decimal[] DefaultAxis(string key)=>id=="ecTable"&&key=="MAP (kPa)"?[0,400,800,1200,1600,2000]:Points(key);
         void Expand(bool horizontal,string channel,decimal[]? scale=null){
             var m=Clone();
-            var points=scale??Points(channel);
+            var points=scale??DefaultAxis(channel);
             m.Freeze=frozen;
             if(horizontal){
                 if(m.X!="")return;
@@ -350,7 +351,8 @@ internal sealed partial class StartWindow
                 };
             }
         }
-        if(accX!=null&&accY!=null){BindMatrixAxis(accX,true);BindMatrixAxis(accY,false);}
+        if(accX!=null)BindMatrixAxis(accX,true);
+        if(accY!=null)BindMatrixAxis(accY,false);
         void Empty(Panel owner,Rectangle bounds,bool horizontal){
             var button=new AxisButton{Name=prefix+(owner==host?"":"Expanded")+(horizontal?"XSlot":"YSlot"),Bounds=bounds,BackColor=Color.White,
                 AccessibleName=horizontal?"Add X axis":"Add Y axis",Cursor=Cursors.Hand};
@@ -358,7 +360,7 @@ internal sealed partial class StartWindow
             var menu=new ContextMenuStrip();
             void Choose(){
                 var m=Current();
-                if(PickChannel(horizontal?m.Y:m.X,m.Z) is string channel&&ScaleChannel(channel) is {} axis)Expand(horizontal,channel,axis);
+                if(PickChannel(horizontal?m.Y:m.X,m.Z) is string channel&&ScaleChannel(channel,existing:DefaultAxis(channel)) is {} axis)Expand(horizontal,channel,axis);
             }
             menu.Items.Add("Add axis",null,(_,_)=>Choose());
             var freeze=menu.Items.Add("Unfreeze axis position",null,(_,_)=>{
@@ -430,7 +432,7 @@ internal sealed partial class StartWindow
                     if(horizontal){next.X=source;next.Columns=scale;}else{next.Y=source;next.Rows=scale;}
                     Commit(next);
                 };
-                if(id=="acc"||(id.StartsWith("lc")||id=="faRate"))BindMatrixAxis(row,horizontal);
+                if(id=="ecTable"||id=="acc"||(id.StartsWith("lc")||id=="faRate"))BindMatrixAxis(row,horizontal);
                 var freeze=new ToolStripMenuItem();
                 void FreezeText()=>freeze.Text=m.Freeze?"Unfreeze axis position":"Freeze axis position";
                 FreezeText();

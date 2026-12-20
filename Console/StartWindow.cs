@@ -116,8 +116,10 @@ internal sealed partial class StartWindow : Form
         var lambdaNode=fuelGroup.Nodes.Add(lambdaPage.Text);
         var adaptation=AdaptationPage();
         var overrun=OverrunPage();
+        var ecPage=EgtCorrectionPage();
         var adaptNode=fuelGroup.Nodes.Add(adaptation.Text);
         var overrunNode=fuelGroup.Nodes.Add(overrun.Text);
+        var ecNode=fuelGroup.Nodes.Add(ecPage.Text);
         var stagedNode=new TreeNode(L("fi6"));
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -233,6 +235,7 @@ internal sealed partial class StartWindow : Form
             lambdaPage.Visible=tree.SelectedNode==lambdaNode;
             adaptation.Visible=tree.SelectedNode==adaptNode;
             overrun.Visible=tree.SelectedNode==overrunNode;
+            ecPage.Visible=tree.SelectedNode==ecNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -259,6 +262,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(lambdaPage);
         Controls.Add(adaptation);
         Controls.Add(overrun);
+        Controls.Add(ecPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);

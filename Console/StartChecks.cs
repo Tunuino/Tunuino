@@ -619,6 +619,30 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[9];Application.DoEvents();
+            if(ReadCell("ecRpm")!=3000||ReadCell("ecMap")!=200||ReadCell("ecListValue3")!=12||ReadCell("ecListX7")!=1200||Find("ecTableValue0").Visible)
+                throw new InvalidOperationException("EGT initial values");
+            SelectSetting("ecMode",0);
+            if(Find("ecMap").Visible||Find("ecType").Visible)throw new InvalidOperationException("EGT disabled");
+            SelectSetting("ecMode",1);
+            ((Button)Find("ecListSlice")).PerformClick();Application.DoEvents();
+            if(!Find("ecListSection").Visible)throw new InvalidOperationException("EGT list section");
+            if(code=="en")Capture(form,Path.Combine(directory,"egt-list.png"));
+            Find("ecListValue1").Focus();
+            SelectSetting("ecType",1);Application.DoEvents();
+            if(ReadCell("ecTableValue1")!=10||ReadCell("ecTableX0")!=900||Find("ecListValue0").Visible)throw new InvalidOperationException("EGT table");
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"egt-table.png"));
+                ((StartWindow.AxisButton)Find("ecTableExtraYSlot")).AddSource("MAP (kPa)");
+                Application.DoEvents();
+                if(ReadCell("ecTableExtraY5")!=2000||ReadCell("ecTableExtraValue41")!=20)throw new InvalidOperationException("EGT MAP");
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("ecTableExtraView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("ecTableExtraGraph").Visible!=(view!=0)||Find("ecTableExtraGrid").Visible!=(view!=1))throw new InvalidOperationException("EGT view");
+                    if(view==2)Capture(form,Path.Combine(directory,"egt-surface.png"));
+                }
+            }
+            SelectSetting("ecType",0);
             tree.SelectedNode=fuelNodes[8];Application.DoEvents();
             if(!Find("ocRpm0").Visible||ReadCell("ocRpm1")!=2571||ReadCell("ocX0")!=-30||Find("ocDynamic").Visible)
                 throw new InvalidOperationException("Overrun CLT");
@@ -907,9 +931,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=9)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=10)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=10)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=11)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -941,7 +965,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=9 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=10 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
