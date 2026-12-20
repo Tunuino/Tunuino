@@ -4,22 +4,23 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel CylinderAdjustmentsPage(ComboBox count)
+    private Panel CylinderAdjustmentsPage(ComboBox count,bool ignitionTrim=false)
     {
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Ajustes por cilindro","de"=>"Zylinderanpassungen","fr"=>"Réglages par cylindre",_=>"Cylinder Adjustments"};
-        var page=new Panel {Name="cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        if(ignitionTrim)heading=lang switch{"pt"=>"Ajuste de ignição por cilindro","de"=>"Zündwinkelkorrektur pro Zylinder","fr"=>"Correction d’allumage par cylindre",_=>"Cylinder Angle Trim"};
+        var page=new Panel {Name=ignitionTrim?"cylinderTrimPage":"cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
         title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
         title.Dock=DockStyle.Top;
-        string offline=L("fi44");
+        string offline=ignitionTrim?(lang switch{"pt"=>"Apenas definições locais. Sem controlo da ignição.","de"=>"Nur lokale Einstellungen. Keine Zündsteuerung.","fr"=>"Réglages locaux uniquement. Aucun contrôle de l’allumage.",_=>"Local settings only. No ignition control."}):L("fi44");
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"fuel-cylinderAdjustments.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,ignitionTrim?"ignition-cylinder-trim.json":"fuel-cylinderAdjustments.json");
         var data=new Dictionary<string,decimal>();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -60,7 +61,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
+            BindHelp(link,ignitionTrim?HelpTopic.CylinderTrim:HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -124,39 +125,49 @@ internal sealed partial class StartWindow
             }finally{arranging=false;}
         }
         int Cylinders()=>count.SelectedIndex+1;
-        Section("Individual cylinder fuel adjustments");
-        var fuel=Pick(Row("Cylinder fuel adjustments"),"cyFuel",0,"Disable","Enable, fixed values","Enable, tables");
+        Section(ignitionTrim?"Individual cylinder adjustments":"Individual cylinder fuel adjustments");
+        var adjustments=Pick(Row(ignitionTrim?"Cylinder adjustments":"Cylinder fuel adjustments"),ignitionTrim?"cyTrim":"cyFuel",0,"Disable","Enable, fixed values","Enable, tables");
         void Fixed(bool gain){
-            Section(gain?"Gain":"Offset",()=>fuel.SelectedIndex==1);
+            Section(gain?"Gain":"Offset",()=>adjustments.SelectedIndex==1);
             for(int i=1;i<=count.Items.Count;i++){
                 int cylinder=i;
                 var row=Row($"Output {i} "+(gain?"gain":"offset"),gain?"+/- %":"+/- ms",()=>cylinder<=Cylinders());
                 Cell(row,(gain?"cyGain":"cyOffset")+i,0,gain?1:2,-100,100);
             }
         }
-        Fixed(true);Fixed(false);
-        void FuelTable(int cylinder){
-            string key="cyFuel"+cylinder+"_";
-            Section($"Cylinder {cylinder} adjustment",()=>fuel.SelectedIndex==2&&cylinder<=Cylinders());
-            var frame=Table("Cylinder fuel adjustment",142);
+        if(ignitionTrim){
+            Section("Offset",()=>adjustments.SelectedIndex==1);
+            for(int i=1;i<=count.Items.Count;i++){
+                int cylinder=i;
+                Cell(Row($"Cylinder {i} offset","+/- degrees BTDC",()=>cylinder<=Cylinders()),"cyTrimOffset"+i,0,1,-180,180);
+            }
+        }else{Fixed(true);Fixed(false);}
+        void CylinderTable(int cylinder){
+            string key=(ignitionTrim?"cyTrim":"cyFuel")+cylinder+"_";
+            Section(ignitionTrim?$"Cylinder {cylinder} Offset":$"Cylinder {cylinder} adjustment",()=>adjustments.SelectedIndex==2&&cylinder<=Cylinders());
+            string unit=ignitionTrim?"+/- degrees BTDC":"% +/-";
+            var frame=Table(ignitionTrim?"Cylinder ignition angle adjustment":"Cylinder fuel adjustment",142);
             var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=435,Height=118};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
             Help(grid,3,0);
-            Center(grid,"% +/-",90,0,290);Center(grid,"RPM (rpm)",90,93,290);
+            Center(grid,unit,90,0,290);Center(grid,"RPM (rpm)",90,93,290);
             grid.Paint+=(_,e)=>{
                 var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,87);e.Graphics.RotateTransform(-90);
                 e.Graphics.DrawString("MAP (kPa)",Font,Brushes.White,0,0);e.Graphics.Restore(state);
             };
-            var rpm=Enumerable.Range(0,5).Select(i=>Cell(grid,key+"Rpm"+i,1000+1500*i,0,0,50000,90+58*i,69,58)).ToArray();
+            var rpm=Enumerable.Range(0,5).Select(i=>Cell(grid,key+"Rpm"+i,1000+(ignitionTrim?1750:1500)*i,0,0,50000,90+58*i,69,58)).ToArray();
             var map=Enumerable.Range(0,2).Select(i=>Cell(grid,key+"Map"+i,20+680*i,1,0,5000,24,46-23*i,66)).ToArray();
             foreach(var axis in new[]{rpm,map}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
-            var cells=Enumerable.Range(0,10).Select(i=>Cell(grid,key+"Value"+i,0,1,-100,100,90+58*(i%5),23+23*(i/5),58)).ToArray();
+            var cells=Enumerable.Range(0,10).Select(i=>Cell(grid,key+"Value"+i,0,1,ignitionTrim?-180:-100,ignitionTrim?180:100,90+58*(i%5),23+23*(i/5),58)).ToArray();
             foreach(var row in cells.Chunk(5))EditRow(row,false,rpm);
             ShadeCells(cells);
-            MatrixViews(key,frame,grid,graph,cells,rpm,map,()=>"% +/-",()=>"RPM",()=>"MAP (kPa)",Arrange);
+            MatrixViews(key,frame,grid,graph,cells,rpm,map,()=>unit,()=>"RPM",()=>"MAP (kPa)",Arrange);
         }
-        for(int i=1;i<=count.Items.Count;i++)FuelTable(i);
+        for(int i=1;i<=count.Items.Count;i++)CylinderTable(i);
+        adjustments.SelectedIndexChanged+=(_,_)=>Arrange();
+        count.SelectedIndexChanged+=(_,_)=>Arrange();
+        if(!ignitionTrim){
         Section("Individual cylinder injection angle adjustments");
         var angle=Pick(Row("Cylinder angle adjustments"),"cyAngle",0,"Disable","Enable, tables");
         void AngleTable(int cylinder){
@@ -170,7 +181,8 @@ internal sealed partial class StartWindow
             AttachAxes(frame,key,()=>Snapshot([n],[],"","degrees +/-"),new Rectangle(36,37,58,23),Arrange,[n.ContextMenuStrip],scalar:true);
         }
         for(int i=1;i<=count.Items.Count;i++)AngleTable(i);
-        foreach(var c in new[]{fuel,angle,count})c.SelectedIndexChanged+=(_,_)=>Arrange();
+        angle.SelectedIndexChanged+=(_,_)=>Arrange();
+        }
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
         scroll.Resize+=(_,_)=>Arrange();
         ready=true;Arrange();return page;

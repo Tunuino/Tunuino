@@ -311,7 +311,7 @@ internal sealed partial class StartWindow
                     Commit(m);
                 };
             }
-            if(saved==null&&(id.StartsWith("lc")||id=="faRate"||(id=="igAcc"||id=="igDwell"||id.StartsWith("cyFuel"))&&!horizontal)){
+            if(saved==null&&(id.StartsWith("lc")||id=="faRate"||(id=="igAcc"||id=="igDwell"||id.StartsWith("cyTrim")||id.StartsWith("cyFuel"))&&!horizontal)){
                 var unfreeze=new ToolStripMenuItem("Unfreeze axis position");
                 unfreeze.Click+=(_,_)=>{var next=Clone();next.Freeze=false;Commit(next);};
                 menu.Items.Insert(menu.Items.IndexOf(Item("Copy/Import axis")),unfreeze);

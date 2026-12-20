@@ -686,6 +686,29 @@ internal static class StartChecks
                 }
             }
             SelectSetting("igAccMode",0);
+            tree.SelectedNode=tree.Nodes[4].Nodes[4];Application.DoEvents();
+            if(!Find("cyTrim").Visible||Find("cyTrimOffset1").Visible||Find("cyTrim1_Grid").Visible)throw new InvalidOperationException("Trim disabled");
+            SelectSetting("cyTrim",1);Application.DoEvents();
+            if(!Find("cyTrimOffset1").Visible||ReadCell("cyTrimOffset1")!=0||Find("cyTrim1_Grid").Visible)throw new InvalidOperationException("Trim fixed");
+            if(code=="en")Capture(form,Path.Combine(directory,"trim-fixed.png"));
+            SelectSetting("cyTrim",2);Application.DoEvents();
+            if(Find("cyTrimOffset1").Visible||!Find("cyTrim1_Grid").Visible||ReadCell("cyTrim1_Map1")!=700||ReadCell("cyTrim1_Map0")!=20||
+               Enumerable.Range(0,5).Any(i=>ReadCell("cyTrim1_Rpm"+i)!=1000+1750*i)||
+               Enumerable.Range(0,10).Any(i=>ReadCell("cyTrim1_Value"+i)!=0)||
+               new[]{"Rpm0","Map0","Value0","Graph"}.Any(k=>Find("cyTrim1_"+k).ContextMenuStrip==null))
+                throw new InvalidOperationException("Trim table and menus");
+            if(code=="en"){
+                ((NumericUpDown)Find("cyTrim1_Value0")).Value=-1.5m;
+                if(ReadCell("cyTrim2_Value0")!=0||ReadCell("cyFuel1_Value0")!=0||ReadCell("cyTrimOffset1")!=0)throw new InvalidOperationException("Trim isolation");
+                ((NumericUpDown)Find("cyTrim1_Value0")).Value=0;
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("cyTrim1_View"+view)).PerformClick();Application.DoEvents();
+                    if(Find("cyTrim1_Graph").Visible!=(view!=0)||Find("cyTrim1_Grid").Visible!=(view!=1)||Find("cyTrim2_Graph").Visible)
+                        throw new InvalidOperationException("Trim views");
+                    Capture(form,Path.Combine(directory,"trim-"+view+".png"));
+                }
+            }
+            SelectSetting("cyTrim",0);
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");
