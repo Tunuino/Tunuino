@@ -164,8 +164,17 @@ internal sealed partial class StartWindow : Form
         angleMode.SelectedIndexChanged+=(_,_)=>UpdateIdleMenu();
         UpdateIdleMenu();
         var boostGroup=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Controlo de pressão","de"=>"Ladedruckregelung","fr"=>"Contrôle de suralimentation",_=>"Boost control"});
-        var openBoost=OpenBoostPage();
-        var openNode=new TreeNode(openBoost.Text);
+        var openBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var openNode=new TreeNode(OpenBoostTitle());
+        openBoost.VisibleChanged+=(_,_)=>{
+            if(openBoost.Visible){
+                if(openBoost.Controls.Count==0){
+                    var editorPage=OpenBoostPage();
+                    openBoost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(openBoost.Controls.Count>0)openBoost.Controls[0].Dispose();
+        };
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));

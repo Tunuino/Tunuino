@@ -9,9 +9,10 @@ internal sealed partial class StartWindow
         public Dictionary<string,decimal> Values {get;set;}=new();
         public Dictionary<string,string> Labels {get;set;}=new();
     }
+    private string OpenBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha aberta","de"=>"Ladedrucksteuerung (Open Loop)","fr"=>"Pression en boucle ouverte",_=>"Open loop Boost"};
     private Panel OpenBoostPage(){
         string lang=language.Attribute("id")!.Value;
-        string heading=lang switch{"pt"=>"Pressão em malha aberta","de"=>"Ladedrucksteuerung (Open Loop)","fr"=>"Pression en boucle ouverte",_=>"Open loop Boost"};
+        string heading=OpenBoostTitle();
         var page=new Panel{Name="openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
