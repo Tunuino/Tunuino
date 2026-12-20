@@ -668,6 +668,24 @@ internal static class StartChecks
                 throw new InvalidOperationException("Idle control");
             if(code=="en")Capture(form,Path.Combine(directory,"idle-control.png"));
             SelectSetting("igIdleMode",0);
+            tree.SelectedNode=tree.Nodes[4].Nodes[3];Application.DoEvents();
+            if(!Find("igAccMode").Visible||Find("igAccMin").Visible||Find("igAccGrid").Visible)throw new InvalidOperationException("Ignition acc disabled");
+            SelectSetting("igAccMode",1);Application.DoEvents();
+            if(ReadCell("igAccMin")!=25||ReadCell("igAccHold")!=4||ReadCell("igAccDecay")!=1||
+                ReadCell("igAccX3")!=7000||ReadCell("igAccY0")!=-1000||ReadCell("igAccY6")!=1000||
+                Find("igAccX0").ContextMenuStrip==null||Find("igAccY0").ContextMenuStrip==null||
+                Find("igAccValue0").ContextMenuStrip==null||Find("igAccGraph").ContextMenuStrip==null)
+                throw new InvalidOperationException("Ignition acc defaults and menus");
+            if(code=="en"){
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("igAccView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("igAccGraph").Visible!=(view!=0)||Find("igAccGrid").Visible!=(view!=1)||
+                        Enumerable.Range(0,28).Any(i=>ReadCell("igAccValue"+i)!=(i<8?-5:i<12?-2:0)))
+                        throw new InvalidOperationException("Ignition acc views");
+                    Capture(form,Path.Combine(directory,"ignition-acc-"+view+".png"));
+                }
+            }
+            SelectSetting("igAccMode",0);
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");

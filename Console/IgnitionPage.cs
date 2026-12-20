@@ -4,13 +4,14 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel IgnitionSettingsPage(ComboBox count,bool correction=false,bool idle=false)
+    private Panel IgnitionSettingsPage(ComboBox count,bool correction=false,bool idle=false,bool acceleration=false)
     {
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Definições de ignição","de"=>"Zündeinstellungen","fr"=>"Réglages d’allumage",_=>"Ignition settings"};
         if(correction)heading=lang switch{"pt"=>"Correção da ignição","de"=>"Zündkorrektur","fr"=>"Correction d’allumage",_=>"Ignition correction"};
         if(idle)heading=lang switch{"pt"=>"Bloqueio da ignição/controlo do ralenti","de"=>"Zündsperre/Leerlaufregelung","fr"=>"Verrouillage d’allumage/ralenti",_=>"Ignition lock/idle control"};
-        var page=new Panel {Name=idle?"ignitionIdlePage":correction?"ignitionCorrectionPage":"ignitionSettingsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        if(acceleration)heading=lang switch{"pt"=>"Correção da ignição na aceleração","de"=>"Zündkorrektur bei Beschleunigung","fr"=>"Correction d’allumage en accélération",_=>"Ignition acc correction"};
+        var page=new Panel {Name=acceleration?"ignitionAccPage":idle?"ignitionIdlePage":correction?"ignitionCorrectionPage":"ignitionSettingsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
@@ -21,7 +22,7 @@ internal sealed partial class StartWindow
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,idle?"ignition-idle.json":correction?"ignition-correction.json":"ignition-settings.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,acceleration?"ignition-acc.json":idle?"ignition-idle.json":correction?"ignition-correction.json":"ignition-settings.json");
         var data=new Dictionary<string,decimal>();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -62,7 +63,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,idle?HelpTopic.IgnitionIdle:correction?HelpTopic.IgnitionCorrection:HelpTopic.IgnitionSettings);owner.Controls.Add(link);
+            BindHelp(link,acceleration?HelpTopic.IgnitionAcc:idle?HelpTopic.IgnitionIdle:correction?HelpTopic.IgnitionCorrection:HelpTopic.IgnitionSettings);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -211,6 +212,36 @@ internal sealed partial class StartWindow
             }
             }
 
+        if(acceleration){
+            Section("Ignition acceleration correction");
+            var toggle=Pick(Row("Enable correction"),"igAccMode",0,"Disabled","Enabled");
+            bool enabled()=>toggle.SelectedIndex==1;
+            Cell(Row("Min TPS Rate","%/sec",enabled),"igAccMin",25,1,0,50000);
+            Cell(Row("Hold time","events",enabled),"igAccHold",4,0,0,65535);
+            Cell(Row("Decay rate","degrees/event",enabled),"igAccDecay",1,1,0,180);
+            const string key="igAcc";
+            var frame=Table("Acceleration correction",256,enabled);
+            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=435,Height=233};
+            var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
+            frame.Controls.AddRange([grid,graph]);
+            Help(grid,3,0);
+            Center(grid,"+/- degrees",90,0,232);Center(grid,"RPM (rpm)",90,208,232);
+            grid.Paint+=(_,e)=>{
+                var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,158);e.Graphics.RotateTransform(-90);
+                e.Graphics.DrawString("TPS Rate (%/sec)",Font,Brushes.White,0,0);e.Graphics.Restore(state);
+            };
+            var revs=Enumerable.Range(0,4).Select(i=>Cell(grid,key+"X"+i,1000+2000*i,0,0,50000,90+58*i,184,58)).ToArray();
+            var rates=new decimal[]{-1000,-500,-100,0,100,500,1000}.Select((v,i)=>Cell(grid,key+"Y"+i,v,1,-50000,50000,24,161-23*i,66)).ToArray();
+            foreach(var axis in new[]{revs,rates}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
+            var cells=Enumerable.Range(0,28).Select(i=>Cell(grid,key+"Value"+i,i<8?-5:i<12?-2:0,1,-180,180,90+58*(i%4),23+23*(i/4),58)).ToArray();
+            foreach(var row in cells.Chunk(4))EditRow(row,false,revs);
+            ShadeCells(cells);
+            MatrixViews(key,frame,grid,graph,cells,revs,rates,()=>"+/- degrees",()=>"RPM (rpm)",()=>"TPS Rate (%/sec)",Arrange);
+            toggle.SelectedIndexChanged+=(_,_)=>Arrange();
+            page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+            scroll.Resize+=(_,_)=>Arrange();
+            ready=true;Arrange();return page;
+        }
         if(idle){
             Section(heading);
             var idleMode=Pick(Row("Idle angle mode"),"igIdleMode",0,"Disabled","Idle ignition locked/by seperate table","Idle ignition controlled by the idle control system");
