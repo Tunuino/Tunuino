@@ -357,28 +357,49 @@ internal sealed partial class StartWindow : Form
             var edit=number.Controls.OfType<TextBoxBase>().Single();
             foreach(Control child in number.Controls)
                 if(child!=edit)child.Visible=false;
-            // UpDownBase recalculates the button area on layout and DPI changes.
-            // Reclaim it for the text editor, including controls added after startup.
-            bool sizing=false;
-            void FitEditor(){
-                if(sizing || number.IsDisposed || edit.IsDisposed)return;
-                int inset=number.BorderStyle==BorderStyle.None?0:1;
-                int width=number.ClientSize.Width-2*inset;
-                if(width<=0 || (edit.Left==inset && edit.Width==width))return;
-                sizing=true;
-                try{edit.SetBounds(inset,edit.Top,width,edit.Height);}
-                finally{sizing=false;}
-            }
-            edit.SizeChanged+=(_,_)=>FitEditor();
-            edit.LocationChanged+=(_,_)=>FitEditor();
-            number.Resize+=(_,_)=>FitEditor();
-            number.VisibleChanged+=(_,_)=>FitEditor();
-            number.HandleCreated+=(_,_)=>FitEditor();
-            FitEditor();
+            var bounds=new PlainNumberBounds(number,edit);
+            bounds.Attach();
             return;
         }
         foreach(Control child in parent.Controls)UsePlainNumbers(child);
         parent.ControlAdded+=(_,e)=>{if(e.Control!=null)UsePlainNumbers(e.Control);};
+    }
+
+    // WinForms positions the inner edit again after layout, even with its buttons hidden.
+    // Constrain the requested native bounds before they reach the edit control.
+    private sealed class PlainNumberBounds(NumericUpDown number,TextBoxBase edit):NativeWindow
+    {
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct WindowPos
+        {
+            public IntPtr Handle,After;
+            public int X,Y,Width,Height;
+            public uint Flags;
+        }
+        public void Attach()
+        {
+            edit.HandleCreated+=(_,_)=>Install();
+            edit.HandleDestroyed+=(_,_)=>{if(Handle!=IntPtr.Zero)ReleaseHandle();};
+            if(edit.IsHandleCreated)Install();
+        }
+        private void Install()
+        {
+            if(Handle==IntPtr.Zero)AssignHandle(edit.Handle);
+            int pad=number.BorderStyle==BorderStyle.None?0:1;
+            edit.SetBounds(pad,edit.Top,Math.Max(1,number.ClientSize.Width-2*pad),edit.Height);
+        }
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_WINDOWPOSCHANGING=0x46;
+            if(m.Msg==WM_WINDOWPOSCHANGING && m.LParam!=IntPtr.Zero && !number.IsDisposed){
+                var pos=System.Runtime.InteropServices.Marshal.PtrToStructure<WindowPos>(m.LParam);
+                int pad=number.BorderStyle==BorderStyle.None?0:1;
+                if((pos.Flags&2)==0)pos.X=pad;
+                if((pos.Flags&1)==0)pos.Width=Math.Max(1,number.ClientSize.Width-2*pad);
+                System.Runtime.InteropServices.Marshal.StructureToPtr(pos,m.LParam,false);
+            }
+            base.WndProc(ref m);
+        }
     }
 
     private string L(string key) => language.Attribute(key)!.Value;
