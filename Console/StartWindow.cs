@@ -175,6 +175,17 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(openBoost.Controls.Count>0)openBoost.Controls[0].Dispose();
         };
+        var pidBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var pidNode=new TreeNode(PidBoostTitle());
+        pidBoost.VisibleChanged+=(_,_)=>{
+            if(pidBoost.Visible){
+                if(pidBoost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(pid:true);
+                    pidBoost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(pidBoost.Controls.Count>0)pidBoost.Controls[0].Dispose();
+        };
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -185,8 +196,14 @@ internal sealed partial class StartWindow : Form
         },out var showProblem);
         bool stagedEnabled=false;
         void RefreshBoost(){
+            bool closed=outputAssignments.Values.Any(v=>v is "Boost solenoid (closed loop)" or "Boost solenoid (closed loop) inverted");
+            if(closed&&pidNode.Parent==null)boostGroup.Nodes.Add(pidNode);
+            if(!closed&&pidNode.Parent!=null){
+                if(tree.SelectedNode==pidNode)tree.SelectedNode=home;
+                pidNode.Remove();
+            }
             bool open=outputAssignments.Values.Any(v=>v is "Boost solenoid (simple/open loop)" or "Boost solenoid (simple/open loop) inverted");
-            if(open&&openNode.Parent==null)boostGroup.Nodes.Add(openNode);
+            if(open&&openNode.Parent==null)boostGroup.Nodes.Insert(0,openNode);
             if(!open&&openNode.Parent!=null){
                 if(tree.SelectedNode==openNode)tree.SelectedNode=home;
                 openNode.Remove();
@@ -322,6 +339,7 @@ internal sealed partial class StartWindow : Form
             idleSettingsPage.Visible=tree.SelectedNode==idleSettingsNode;
             outputPage.Visible=tree.SelectedNode==outputNode;
             openBoost.Visible=tree.SelectedNode==openNode;
+            pidBoost.Visible=tree.SelectedNode==pidNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
@@ -364,6 +382,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(idleSettingsPage);
         Controls.Add(outputPage);
         Controls.Add(openBoost);
+        Controls.Add(pidBoost);
         Controls.Add(modesPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);

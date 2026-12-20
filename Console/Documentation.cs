@@ -7,7 +7,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings, IgnitionCorrection, IgnitionIdle, IgnitionAcc, CylinderTrim, KnockSensors, KnockSensing, KnockControl, IdleTarget, IdleSettings, OutputConfig, OutputModes, OpenBoost }
+    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings, IgnitionCorrection, IgnitionIdle, IgnitionAcc, CylinderTrim, KnockSensors, KnockSensing, KnockControl, IdleTarget, IdleSettings, OutputConfig, OutputModes, OpenBoost, BoostPid }
 
     internal static string TopicFile(HelpTopic topic)=>topic switch {
         HelpTopic.Engine=>"settings-configuration-engine_settings.html",
@@ -22,6 +22,7 @@ internal sealed partial class StartWindow
         HelpTopic.Advanced=>"settings-limits-advanced_warning_outputs.html",
         HelpTopic.OilCut=>"settings-limits-oil_pressure_cut.html",
         HelpTopic.Injection=>"settings-fuel-fuel_inj_general.html",
+        HelpTopic.BoostPid=>"settings-boost_control-closed_loop_pid.html",
         HelpTopic.OpenBoost=>"settings-boost_control-open_loop.html",
         HelpTopic.OutputModes=>"settings-outputs_modes.html",
         HelpTopic.OutputConfig=>"settings-outputs-config.html",

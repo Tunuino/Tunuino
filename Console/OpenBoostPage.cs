@@ -10,10 +10,11 @@ internal sealed partial class StartWindow
         public Dictionary<string,string> Labels {get;set;}=new();
     }
     private string OpenBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha aberta","de"=>"Ladedrucksteuerung (Open Loop)","fr"=>"Pression en boucle ouverte",_=>"Open loop Boost"};
-    private Panel OpenBoostPage(){
+    private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
+    private Panel OpenBoostPage(bool pid=false){
         string lang=language.Attribute("id")!.Value;
-        string heading=OpenBoostTitle();
-        var page=new Panel{Name="openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        string heading=pid?PidBoostTitle():OpenBoostTitle();
+        var page=new Panel{Name=pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
@@ -22,7 +23,7 @@ internal sealed partial class StartWindow
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"boost-open.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,pid?"boost-pid.json":"boost-open.json");
         var model=new OpenBoostData();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -64,7 +65,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -133,7 +134,7 @@ internal sealed partial class StartWindow
             Center(frame,unit,98,15,cw*temps.Length);Center(frame,axisName,98,82,cw*temps.Length);
             var section=new Panel{Name=key+"Section",Visible=false,Left=8,Top=106,Width=520,Height=208};
             frame.Controls.AddRange([section,new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White}]);
-            var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,digits,0,2500,98+cw*i,59,cw)).ToArray();
+            var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,digits,pid?-2500:0,2500,98+cw*i,59,cw)).ToArray();
             axes.Add(xs);
             var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,1,0,1000,98+cw*i,36,cw)).ToArray();
             section.Paint+=(_,e)=>{
@@ -190,26 +191,26 @@ internal sealed partial class StartWindow
         }
 
         void Map(string key,bool extra,Func<bool> show){
-            int nx=extra?6:11,ny=extra?6:8;
+            int nx=pid?8:extra?6:11,ny=extra?6:8;
             int width=nx*48,baseline=23*(ny+1);
-            string xLabel="RPM (rpm)",yLabel=extra?"VSS Speed (km/h)":"MAP (kPa)",unit=extra?"adjustment (%)":"% duty";
-            var frame=Table(extra?"Extra adjustment table":"Boost duty",baseline+94,show);
+            string xLabel="RPM (rpm)",yLabel=pid?"Boost Target MAP (kPa)":extra?"VSS Speed (km/h)":"MAP (kPa)",unit=extra?"adjustment (%)":"% duty";
+            var frame=Table(pid?"Open loop duty":extra?"Extra adjustment table":"Boost duty",baseline+94,show);
             var grid=new Panel{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
-            if(!extra)Help(grid,0,0);
+            if(!extra&&!pid)Help(grid,0,0);
             Center(grid,unit,90,0,width);Center(grid,xLabel,90,baseline+24,width);
             grid.Paint+=(_,e)=>{
                 var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,baseline-3);e.Graphics.RotateTransform(-90);
                 e.Graphics.DrawString(yLabel,Font,Brushes.White,0,0);e.Graphics.Restore(state);
             };
-            decimal[] ys=extra ? [0,50.1m,99.9m,150,200,249.9m]:[100,120,140,160,180,200,220,240];
-            var x=Enumerable.Range(0,nx).Select(i=>Cell(grid,key+"X"+i,extra?1000+1400*i:3000+500*i,0,0,30000,90+48*i,baseline,48)).ToArray();
+            decimal[] ys=pid ? [99.9m,142.7m,185.4m,228.9m,271.6m,314.4m,357.1m,399.9m] : extra ? [0,50.1m,99.9m,150,200,249.9m]:[100,120,140,160,180,200,220,240];
+            var x=Enumerable.Range(0,nx).Select(i=>Cell(grid,key+"X"+i,pid?1000*(i+1):extra?1000+1400*i:3000+500*i,0,0,30000,90+48*i,baseline,48)).ToArray();
             var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,1,0,5000,24,baseline-23*(i+1),66)).ToArray();
             foreach(var axis in new[]{x,y}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
             var cells=Enumerable.Range(0,nx*ny).Select(i=>{
                 int row=i/nx;
-                decimal v=extra?(row<4?100:80):(row<5?35:90);
+                decimal v=pid?(row switch{7=>0m,6=>26.7m,5=>53.3m,_=>80m}):extra?(row<4?100:80):(row<5?35:90);
                 return Cell(grid,key+"Value"+i,v,1,extra?-100:0,extra?1000:100,90+48*(i%nx),23+23*row,48);
             }).ToArray();
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
@@ -218,6 +219,55 @@ internal sealed partial class StartWindow
             grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
             grid.Top=39;
         }
+        if(pid){
+            void Scalar(string key,string name,string unit,decimal initial,Func<bool> show){
+                var frame=Table(name,106,show);
+                Center(frame,unit,98,15,160);
+                var value=Cell(frame,key+"Value",initial,1,0,5000,98,36,58);
+                EditRow([value]);ShadeCells([value]);
+                frame.Controls.Add(new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White});
+                AttachAxes(frame,key,()=>Snapshot([value],[],"",unit),new Rectangle(40,36,58,23),Arrange,[value.ContextMenuStrip],scalar:true);
+                frame.Controls.Find(key+"ExtraXSlot",false).Single().SetBounds(value.Left,value.Bottom,value.Width,value.Height);
+            }
+            Section("Closed Loop Boost, PID Settings");
+            var loop=Pick(Row("Mode"),"bpMode",0,"Open loop (base table tuning)","Closed loop","Closed loop (wastegate back pressure control)");
+            loop.Width=336;
+            bool Closed()=>loop.SelectedIndex>0;
+            bool Normal()=>loop.SelectedIndex==1;
+            bool Spool()=>loop.SelectedIndex!=2;
+            Section("Activation",Normal);
+            Cell(Row("Active above MAP","kPa"),"bpMap",110,1,0,5000);
+            Pick(Row("Active above MAP mode"),"bpRef",0,"Absolute MAP","Baro corrected");
+            Section("PID",Closed);
+            var tables=Pick(Row("PID As Tables"),"bpTables",0,"Disabled","Enabled");
+            bool FixedGains()=>tables.SelectedIndex==0;
+            bool CanSplit()=>loop.SelectedIndex==2&&FixedGains();
+            var gains=new[]{("P",20),("I",30),("D",40)};
+            foreach(var (letter,initial) in gains){
+                Cell(Row(letter+" Gain","%",FixedGains),"bp"+letter,initial,1,0,5000);
+                Scalar("bp"+letter+"Table",letter+" Gain","%",initial,()=>!FixedGains());
+            }
+            var splitRow=Row("Separate PID for decrease solenoid","",CanSplit);
+            splitRow.Controls[0].Width=240;splitRow.Controls[1].Left=242;
+            var split=Pick(splitRow,"bpSplit",0,"Disabled","Enabled");split.Left=266;
+            foreach(var (letter,initial) in gains)
+                Cell(Row(letter+" Gain Decrease","%",()=>CanSplit()&&split.SelectedIndex==1),"bp"+letter+"Dec",initial,1,0,5000);
+            Section("I Limiter",Closed);
+            var limiter=Pick(Row("ILimiter"),"bpLimit",1,"Disabled","Enabled, default values","Enabled, table");
+            limiter.Width=210;
+            Curve("bpLim","I Limiter","Boost Pressure Error (kPa)","% duty",[-30,-20,-10,0,10,20,30],[10,10,30,50,30,10,10],2,()=>limiter.SelectedIndex==2);
+            Section("Control settings");
+            Cell(Row("Deadband","kPa",Closed),"bpDead",10,1,0,5000);
+            var threshold=Pick(Row("Spooled Threshold value","",Spool),"bpSpoolType",0,"Single value","Table");
+            Cell(Row("Spooled Threshold","kPa",()=>Spool()&&threshold.SelectedIndex==0),"bpSpool",50,1,0,5000);
+            Scalar("bpSpoolTable","Spooled Threshold","kPa",50,()=>Spool()&&threshold.SelectedIndex==1);
+            Cell(Row("Control Threshold","kPa",Normal),"bpControl",15,1,0,5000);
+            Cell(Row("Control Activation Delay","sec",Closed),"bpDelay",0,3,0,1000);
+            Cell(Row("PID Control Frequency","Hz",Closed),"bpHz",25,0,1,1000);
+            Section("Open loop duty");
+            Map("bpDuty",false,()=>true);
+            foreach(var c in new[]{loop,tables,split,limiter,threshold})c.SelectedIndexChanged+=(_,_)=>Arrange();
+        }else{
         Section("Boost control (simple/open loop)");
         var mode=Pick(Row("Boost control mode"),"obMode",1,"Disabled","Enable","Enable with digital input");
         bool Active()=>mode.SelectedIndex>0;
@@ -244,6 +294,7 @@ internal sealed partial class StartWindow
             Map(key+"Extra",true,()=>extra.SelectedIndex!=0);
         }
         foreach(var c in new[]{mode,targets,tps,gear,extra,valve})c.SelectedIndexChanged+=(_,_)=>Arrange();
+        }
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
         scroll.Resize+=(_,_)=>Arrange();
         ready=true;Arrange();return page;

@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -913,6 +913,32 @@ internal static class StartChecks
                 if(boostRoot.Nodes.Count!=1)throw new InvalidOperationException("Inverted boost");
                 form.AssignOutput("GP2","Disabled");
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("Boost still visible");
+                form.AssignOutput("Virtual1","Boost solenoid (closed loop)");
+                boostRoot.Expand();tree.SelectedNode=boostRoot.Nodes[0];Application.DoEvents();
+                var pidHelp=HelpIcons(Find("pidBoostPage")).ToArray();
+                if(pidHelp.Length==0||pidHelp.Any(c=>c.Name!="topicHelpBoostPid"))throw new InvalidOperationException("PID help");
+                if(!Find("bpDutyGrid").Visible||Find("bpMap").Visible||Find("bpP").Visible||!Find("bpSpool").Visible||
+                    ((NumericUpDown)Find("bpDutyValue63")).Value!=0||((NumericUpDown)Find("bpDutyValue40")).Value!=53.3m)
+                    throw new InvalidOperationException("Base duty");
+                Capture(form,Path.Combine(directory,"pid-base.png"));
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("bpDutyView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("bpDutyGrid").Visible!=(view!=1)||Find("bpDutyGraph").Visible!=(view!=0))throw new InvalidOperationException("PID views");
+                    if(view==2)Capture(form,Path.Combine(directory,"pid-surface.png"));
+                }
+                SelectSetting("bpSpoolType",1);SelectSetting("bpMode",1);Application.DoEvents();
+                if(!Find("bpMap").Visible||!Find("bpP").Visible||!Find("bpSpoolTableValue").Visible||Find("bpSplit").Visible)throw new InvalidOperationException("PID normal");
+                SelectSetting("bpTables",1);SelectSetting("bpLimit",2);Application.DoEvents();
+                if(!Find("bpPTableValue").Visible||Find("bpP").Visible||!Find("bpLimX0").Visible||((NumericUpDown)Find("bpLimX0")).Value!=-30)throw new InvalidOperationException("PID tables");
+                Capture(form,Path.Combine(directory,"pid-tables.png"));
+                SelectSetting("bpMode",2);SelectSetting("bpTables",0);SelectSetting("bpSplit",1);SelectSetting("bpLimit",1);Application.DoEvents();
+                if(!Find("bpDDec").Visible||Find("bpMap").Visible||Find("bpControl").Visible||Find("bpSpoolTableValue").Visible)throw new InvalidOperationException("PID wastegate");
+                Capture(form,Path.Combine(directory,"pid-wastegate.png"));
+                form.AssignOutput("Virtual1","Boost solenoid (closed loop) inverted");
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=boostRoot.Nodes[0];Application.DoEvents();
+                if(!Find("bpDDec").Visible)throw new InvalidOperationException("PID restore");
+                form.AssignOutput("Virtual1","Disabled");
+                if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("PID still visible");
             }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
