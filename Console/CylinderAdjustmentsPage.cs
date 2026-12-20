@@ -140,7 +140,7 @@ internal sealed partial class StartWindow
                 int cellWidth=Math.Max(54,TextRenderer.MeasureText(digits==3?"180.000":"50000",Font).Width+6);
                 int width=cellWidth*columns,bottom=23+23*rows;
                 var frame=Table(name,bottom+72);
-                var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=width+116,Height=bottom+49};
+                var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=width+90,Height=bottom+49};
                 frame.Controls.Add(grid);
                 if(!trim)Help(grid,3,0);
                 Center(grid,unit,90,0,width);Center(grid,"RPM (rpm)",90,bottom+24,width);
