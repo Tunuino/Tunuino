@@ -645,6 +645,15 @@ internal static class StartChecks
                     throw new InvalidOperationException("Ignition conditional fields");
                 SelectSetting("igEntry",0);SelectSetting("igBank",0);SelectSetting("igType",3);SelectSetting("igRange",0);SelectSetting("igMode",0);
             }
+            tree.SelectedNode=tree.Nodes[4].Nodes[1];Application.DoEvents();
+            foreach(var key in new[]{"igIat","igClt"}){
+                if(!Find(key+"Value11").Visible||Find(key+"X0").ContextMenuStrip==null||
+                    Find(key+"Value0").ContextMenuStrip==null||ReadCell(key+"X11")!=120||!Find(key+"ExtraYSlot").Visible)
+                    throw new InvalidOperationException("Ignition correction menus");
+            }
+            if(ReadCell("igIatValue1")!=9.3m||ReadCell("igCltValue11")!=-4||ReadCell("igIatX0")!=-40||ReadCell("igCltX0")!=-20)
+                throw new InvalidOperationException("Ignition correction defaults");
+            if(code=="en")Capture(form,Path.Combine(directory,"ignition-correction.png"));
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");

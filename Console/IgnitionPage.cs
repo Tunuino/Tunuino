@@ -4,11 +4,12 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel IgnitionSettingsPage(ComboBox count)
+    private Panel IgnitionSettingsPage(ComboBox count,bool correction=false)
     {
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Definições de ignição","de"=>"Zündeinstellungen","fr"=>"Réglages d’allumage",_=>"Ignition settings"};
-        var page=new Panel {Name="ignitionSettingsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        if(correction)heading=lang switch{"pt"=>"Correção da ignição","de"=>"Zündkorrektur","fr"=>"Correction d’allumage",_=>"Ignition correction"};
+        var page=new Panel {Name=correction?"ignitionCorrectionPage":"ignitionSettingsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
@@ -19,7 +20,7 @@ internal sealed partial class StartWindow
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"ignition-settings.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,correction?"ignition-correction.json":"ignition-settings.json");
         var data=new Dictionary<string,decimal>();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -60,7 +61,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,HelpTopic.IgnitionSettings);owner.Controls.Add(link);
+            BindHelp(link,correction?HelpTopic.IgnitionCorrection:HelpTopic.IgnitionSettings);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -124,17 +125,18 @@ internal sealed partial class StartWindow
             }finally{arranging=false;}
         }
         void Curve(string key,string name,string axisName,string unit,decimal[] temps,decimal[] limits,int digits,Func<bool> show){
-            bool legacy=key!="igCrank";
+            bool legacy=!correction&&key!="igCrank";
+            int cw=correction?46:58;
             var frame=Table(name,106,show);
-            Help(frame,8,16);Center(frame,unit,98,15,58*temps.Length);Center(frame,axisName,98,82,58*temps.Length);
+            Help(frame,8,16);Center(frame,unit,98,15,cw*temps.Length);Center(frame,axisName,98,82,cw*temps.Length);
             var selector=new Button{Name=key+"Slice",Left=40,Top=36,Width=58,Height=23,FlatStyle=FlatStyle.Flat,
                 BackColor=Color.White,AccessibleName="Section graph view",UseVisualStyleBackColor=false};
             selector.FlatAppearance.BorderColor=Color.LightGray;
             var section=new Panel{Name=key+"Section",Visible=false,Left=8,Top=106,Width=520,Height=208};
             frame.Controls.AddRange([selector,section,new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White}]);
-            var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,digits,legacy?0:-100,2500,98+58*i,59,58)).ToArray();
+            var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,digits,legacy?0:-100,2500,98+cw*i,59,cw)).ToArray();
             axes.Add(xs);
-            var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,1,legacy?0:-100,legacy?1000:180,98+58*i,36,58)).ToArray();
+            var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,1,legacy?0:-100,legacy?1000:180,98+cw*i,36,cw)).ToArray();
             section.Paint+=(_,e)=>{
                 var axis=xs;
                 var data=cells.Select(c=>c.Value).ToArray();
@@ -208,6 +210,19 @@ internal sealed partial class StartWindow
             }
             }
 
+        if(correction){
+            void Correction(string key,string name,string axis,decimal[] temps,decimal[] values){
+                Section(name);
+                Curve(key,name,axis,"ignition angle correction",temps,values,1,()=>true);
+            }
+            Correction("igIat","IAT correction","Intake air temp (°C)",
+                [-40,-20,0,20,40,60,70,80,90,100,110,120],[14,9.3m,4.7m,0,0,-1,-2,-3,-4,-5,-5,-6]);
+            Correction("igClt","CLT correction","Coolant temp (°C)",
+                [-20,0,20,40,50,60,70,80,90,100,110,120],[6,5,4,2,1,0,0,0,0,0,-2,-4]);
+            page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+            scroll.Resize+=(_,_)=>Arrange();
+            ready=true;Arrange();return page;
+        }
         Section(heading);
         var system=Pick(Row("Ignition system type"),"igType",3,"Distributor","Dual distributor",
             "[4-stroke] Wasted Spark (Coil-on-plug/Shared coil)","[4-stroke] Sequential (Coil-on-plug)",
