@@ -4,25 +4,26 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel CylinderAdjustmentsPage(ComboBox count,bool ignitionTrim=false,bool knock=false,bool sensing=false)
+    private Panel CylinderAdjustmentsPage(ComboBox count,bool ignitionTrim=false,bool knock=false,bool sensing=false,bool controlMode=false)
     {
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Ajustes por cilindro","de"=>"Zylinderanpassungen","fr"=>"Réglages par cylindre",_=>"Cylinder Adjustments"};
         if(ignitionTrim)heading=lang switch{"pt"=>"Ajuste de ignição por cilindro","de"=>"Zündwinkelkorrektur pro Zylinder","fr"=>"Correction d’allumage par cylindre",_=>"Cylinder Angle Trim"};
         if(knock)heading=lang switch{"pt"=>"Sensores de detonação","de"=>"Klopfsensoren","fr"=>"Capteurs de cliquetis",_=>"Knock Sensors"};
         if(sensing)heading=lang switch{"pt"=>"Deteção de detonação","de"=>"Klopferkennung","fr"=>"Détection du cliquetis",_=>"Knock Sensing"};
-        var page=new Panel {Name=sensing?"knockSensingPage":knock?"knockSensorsPage":ignitionTrim?"cylinderTrimPage":"cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        if(controlMode)heading=lang switch{"pt"=>"Controlo de detonação","de"=>"Klopfregelung","fr"=>"Contrôle du cliquetis",_=>"Knock Control"};
+        var page=new Panel {Name=controlMode?"knockControlPage":sensing?"knockSensingPage":knock?"knockSensorsPage":ignitionTrim?"cylinderTrimPage":"cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
         title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
         title.Dock=DockStyle.Top;
-        string offline=(ignitionTrim||knock||sensing)?(lang switch{"pt"=>"Apenas definições locais. Sem controlo da ignição.","de"=>"Nur lokale Einstellungen. Keine Zündsteuerung.","fr"=>"Réglages locaux uniquement. Aucun contrôle de l’allumage.",_=>"Local settings only. No ignition control."}):L("fi44");
+        string offline=(ignitionTrim||knock||sensing||controlMode)?(lang switch{"pt"=>"Apenas definições locais. Sem controlo da ignição.","de"=>"Nur lokale Einstellungen. Keine Zündsteuerung.","fr"=>"Réglages locaux uniquement. Aucun contrôle de l’allumage.",_=>"Local settings only. No ignition control."}):L("fi44");
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,sensing?"ignition-knock-sensing.json":knock?"ignition-knock-sensors.json":ignitionTrim?"ignition-cylinder-trim.json":"fuel-cylinderAdjustments.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,controlMode?"ignition-knock-control.json":sensing?"ignition-knock-sensing.json":knock?"ignition-knock-sensors.json":ignitionTrim?"ignition-cylinder-trim.json":"fuel-cylinderAdjustments.json");
         var data=new Dictionary<string,decimal>();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -63,7 +64,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,sensing?HelpTopic.KnockSensing:knock?HelpTopic.KnockSensors:ignitionTrim?HelpTopic.CylinderTrim:HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
+            BindHelp(link,controlMode?HelpTopic.KnockControl:sensing?HelpTopic.KnockSensing:knock?HelpTopic.KnockSensors:ignitionTrim?HelpTopic.CylinderTrim:HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -127,7 +128,56 @@ internal sealed partial class StartWindow
             }finally{arranging=false;}
         }
         int Cylinders()=>count.SelectedIndex+1;
-        if(sensing){
+        if(controlMode){
+            Section(heading);
+            var mode=Pick(Row("Enable"),"kcMode",0,"Disable","Enable, single accumulator (old system)","Enable, trim table");
+            mode.Width=270;
+            bool Active()=>mode.SelectedIndex>0;
+            Cell(Row("Max accumulated retard","degrees",()=>mode.SelectedIndex==1),"kcMax",10,1,0,180);
+            Cell(Row("Retard step size","degrees",Active),"kcStep",.5m,1,0,180);
+            Pick(Row("Retard step mode","",Active),"kcMethod",1,"Fixed size","Progressive");
+            NumericUpDown[] Matrix(string key,string name,string unit,int columns,int rows,int digits,Func<int,decimal> initial,bool trim=false){
+                int width=46*columns,bottom=23+23*rows;
+                var frame=Table(name,bottom+72);
+                var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=width+116,Height=bottom+49};
+                frame.Controls.Add(grid);
+                if(!trim)Help(grid,3,0);
+                Center(grid,unit,90,0,width);Center(grid,"RPM (rpm)",90,bottom+24,width);
+                grid.Paint+=(_,e)=>{
+                    var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,bottom/2+47);e.Graphics.RotateTransform(-90);
+                    e.Graphics.DrawString("MAP (kPa)",Font,Brushes.White,0,0);e.Graphics.Restore(state);
+                };
+                var rpm=Enumerable.Range(0,columns).Select(i=>Cell(grid,key+"Rpm"+i,1000+1000*i,0,0,50000,90+46*i,bottom,46)).ToArray();
+                var map=Enumerable.Range(0,rows).Select(i=>Cell(grid,key+"Map"+i,trim?40+24*i:20+40*i,1,0,5000,24,bottom-23*(i+1),66)).ToArray();
+                foreach(var axis in new[]{rpm,map}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
+                var cells=Enumerable.Range(0,rows*columns).Select(i=>Cell(grid,key+"Value"+i,initial(i),digits,0,180,90+46*(i%columns),23+23*(i/columns),46)).ToArray();
+                foreach(var row in cells.Chunk(columns))EditRow(row,false,rpm);
+                ShadeCells(cells);
+                if(!trim){
+                    var graph=new SurfacePanel{Name=key+"Graph",Visible=false,KnockPalette=true};
+                    frame.Controls.Add(graph);
+                    MatrixViews(key,frame,grid,graph,cells,rpm,map,()=>unit,()=>"RPM",()=>"MAP (kPa)",Arrange);
+                }
+                return cells;
+            }
+            Section("Retard Range Table",Active);
+            Matrix("cyKcRange","Max retard","(degrees retard)",8,8,1,i=>i<32?25:i<40?20:5);
+            Section("Advance Rate Table",Active);
+            var note=new Panel{Left=12,Height=38,Width=680};
+            note.Controls.Add(Caption("Timing is restored at this rate after knock retard.\r\nRetard is applied immediately when knock is detected.",0,0,660,37));
+            groups[^1].box.Controls.Add(note);groups[^1].fields.Add((note,Active));
+            int[] rates=[10,16,21,27,33,39,44,50,10,14,17,21,24,28,31,35,10,11,13,14,16,17,19,20];
+            Matrix("cyKcRate","Advance rate","(degrees/second)",8,6,3,i=>(i<rates.Length?rates[i]:10)/1000m);
+            Section("Trim table",()=>mode.SelectedIndex==2);
+            var trims=Matrix("cyKcTrim","Ignition Trim Table (UPDATED BY THE ECU)","(degrees retard)",6,6,3,_=>0,true);
+            var manual=new Panel{Left=10,Width=650,Height=28};
+            var reset=new Button{Name="kcReset",Text="Reset trim",Left=200,Width=110,Height=25,ForeColor=Color.White,BackColor=PanelColor,FlatStyle=FlatStyle.Flat};
+            reset.FlatAppearance.BorderColor=Color.Gray;
+            reset.Click+=(_,_)=>{foreach(var n in trims)n.Value=0;};
+            manual.Controls.AddRange([Caption("Manual reset",0,0,174,25),reset]);
+            groups[^1].box.Controls.Add(manual);groups[^1].fields.Add((manual,()=>true));
+            mode.SelectedIndexChanged+=(_,_)=>Arrange();
+        }else if(sensing){
             Section(heading);
             var tables=Pick(Row("Sensitivity tables"),"knMode",0,"Single table","Per cylinder tables");
             const string key="cyKnock",unit="(knock intensity)";

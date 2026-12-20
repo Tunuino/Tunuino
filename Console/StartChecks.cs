@@ -757,6 +757,29 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"sensing-cylinders.png"));
                 SelectSetting("knMode",0);SelectSetting("knHold",0);SelectSetting("knWindow",0);
             }
+            tree.SelectedNode=tree.Nodes[4].Nodes[7];Application.DoEvents();
+            if(!Find("kcMode").Visible||Find("kcStep").Visible||Find("cyKcRangeGrid").Visible)throw new InvalidOperationException("Control disabled");
+            if(code=="en"){
+                SelectSetting("kcMode",1);Application.DoEvents();
+                if(!Find("kcMax").Visible||Find("kcReset").Visible||ReadCell("kcMax")!=10||ReadCell("kcStep")!=.5m||
+                    ReadCell("cyKcRangeMap7")!=300||ReadCell("cyKcRangeValue39")!=20||ReadCell("cyKcRangeValue63")!=5||
+                    ReadCell("cyKcRateValue7")!=.05m||ReadCell("cyKcRateValue47")!=.01m)throw new InvalidOperationException("Control settings");
+                foreach(var prefix in new[]{"cyKcRate","cyKcRange"}){
+                    foreach(var suffix in new[]{"Map0","Rpm0","Value0","Graph"})
+                        if(Find(prefix+suffix).ContextMenuStrip==null)throw new InvalidOperationException(prefix+suffix);
+                    foreach(int view in new[]{1,2,0}){
+                        ((Button)Find(prefix+"View"+view)).PerformClick();Application.DoEvents();
+                        if(Find(prefix+"Graph").Visible!=(view!=0)||Find(prefix+"Grid").Visible!=(view!=1))throw new InvalidOperationException(prefix+" views");
+                    }
+                }
+                SelectSetting("kcMode",2);Application.DoEvents();
+                if(Find("kcMax").Visible||!Find("kcReset").Visible||ReadCell("cyKcTrimMap5")!=160||Find("cyKcTrimValue0").ContextMenuStrip==null)throw new InvalidOperationException("Control trim");
+                ((NumericUpDown)Find("cyKcTrimValue0")).Value=1;
+                ((Button)Find("kcReset")).PerformClick();
+                if(ReadCell("cyKcTrimValue0")!=0||ReadCell("cyKcRangeValue0")!=25)throw new InvalidOperationException("Control reset");
+                Capture(form,Path.Combine(directory,"knock-control.png"));
+                SelectSetting("kcMode",0);
+            }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");
