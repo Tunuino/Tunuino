@@ -76,8 +76,8 @@ internal sealed partial class StartWindow
             throw new InvalidDataException("Channel catalog");
     }
     internal Action<Form>? InspectAxisDialog;
-    private decimal[]? ScaleChannel(string key,int? fixedCount=null,decimal[]? existing=null,bool boundsOnly=false){
-        var points=existing??Points(key);
+    private decimal[]? ScaleChannel(string key,int? fixedCount=null,decimal[]? existing=null,bool boundsOnly=false,decimal[]? defaults=null){
+        var points=existing??defaults??Points(key);
         int count=fixedCount??points.Length;
         string unit=key.EndsWith(')')?key[(key.LastIndexOf('(')+1)..^1]:key=="RPM"?"rpm":"";
         using var d=new Form{Text="Rescale axis",ClientSize=new Size(292,300),BackColor=PanelColor,ForeColor=Color.White,
@@ -360,7 +360,7 @@ internal sealed partial class StartWindow
             var menu=new ContextMenuStrip();
             void Choose(){
                 var m=Current();
-                if(PickChannel(horizontal?m.Y:m.X,m.Z) is string channel&&ScaleChannel(channel,existing:DefaultAxis(channel)) is {} axis)Expand(horizontal,channel,axis);
+                if(PickChannel(horizontal?m.Y:m.X,m.Z) is string channel&&ScaleChannel(channel,defaults:DefaultAxis(channel)) is {} axis)Expand(horizontal,channel,axis);
             }
             menu.Items.Add("Add axis",null,(_,_)=>Choose());
             var freeze=menu.Items.Add("Unfreeze axis position",null,(_,_)=>{
