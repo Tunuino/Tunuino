@@ -177,6 +177,9 @@ internal sealed partial class StartWindow
             manual.Controls.AddRange([Caption("Manual reset",0,0,174,25),reset]);
             groups[^1].box.Controls.Add(manual);groups[^1].fields.Add((manual,()=>true));
             mode.SelectedIndexChanged+=(_,_)=>Arrange();
+            page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+            scroll.Resize+=(_,_)=>Arrange();
+            ready=true;Arrange();return page;
         }else if(sensing){
             Section(heading);
             var tables=Pick(Row("Sensitivity tables"),"knMode",0,"Single table","Per cylinder tables");
