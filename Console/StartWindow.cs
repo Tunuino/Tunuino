@@ -163,6 +163,9 @@ internal sealed partial class StartWindow : Form
         }
         angleMode.SelectedIndexChanged+=(_,_)=>UpdateIdleMenu();
         UpdateIdleMenu();
+        var boostGroup=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Controlo de pressão","de"=>"Ladedruckregelung","fr"=>"Contrôle de suralimentation",_=>"Boost control"});
+        var openBoost=OpenBoostPage();
+        var openNode=new TreeNode(openBoost.Text);
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -172,10 +175,20 @@ internal sealed partial class StartWindow : Form
             problemsNode.EnsureVisible();
         },out var showProblem);
         bool stagedEnabled=false;
+        void RefreshBoost(){
+            bool open=outputAssignments.Values.Any(v=>v is "Boost solenoid (simple/open loop)" or "Boost solenoid (simple/open loop) inverted");
+            if(open&&openNode.Parent==null)boostGroup.Nodes.Add(openNode);
+            if(!open&&openNode.Parent!=null){
+                if(tree.SelectedNode==openNode)tree.SelectedNode=home;
+                openNode.Remove();
+            }
+        }
         void RefreshAssignments(){
+            RefreshBoost();
             showProblem(stagedEnabled&&!outputAssignments.Any(p=>p.Key.StartsWith("INJ",StringComparison.Ordinal)&&p.Value.StartsWith("Secondary injector ",StringComparison.Ordinal)));
         }
         var outputPage=BuildOutputConfig(RefreshAssignments);
+        RefreshBoost();
         var outputNode=outputs.Nodes.Add(outputPage.Text);
         var modesPage=BuildOutputModes();
         var modesNode=outputs.Nodes.Add(modesPage.Text);
@@ -258,7 +271,7 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=outputs && e.Node!=diagnostics) return;
+            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -299,6 +312,7 @@ internal sealed partial class StartWindow : Form
             targetPage.Visible=tree.SelectedNode==targetNode;
             idleSettingsPage.Visible=tree.SelectedNode==idleSettingsNode;
             outputPage.Visible=tree.SelectedNode==outputNode;
+            openBoost.Visible=tree.SelectedNode==openNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
@@ -340,6 +354,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(targetPage);
         Controls.Add(idleSettingsPage);
         Controls.Add(outputPage);
+        Controls.Add(openBoost);
         Controls.Add(modesPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);

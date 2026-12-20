@@ -1,0 +1,248 @@
+using System.Text.Json;
+
+namespace Tunuino;
+
+internal sealed partial class StartWindow
+{
+    private sealed class OpenBoostData
+    {
+        public Dictionary<string,decimal> Values {get;set;}=new();
+        public Dictionary<string,string> Labels {get;set;}=new();
+    }
+    private Panel OpenBoostPage(){
+        string lang=language.Attribute("id")!.Value;
+        string heading=lang switch{"pt"=>"Pressão em malha aberta","de"=>"Ladedrucksteuerung (Open Loop)","fr"=>"Pression en boucle ouverte",_=>"Open loop Boost"};
+        var page=new Panel{Name="openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
+        var title=Caption(heading,0,0,500,26);
+        title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
+        string offline=lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        var status=Caption(offline,0,0,600,26);
+        status.Dock=DockStyle.Bottom;
+        status.Padding=new Padding(12,0,0,0);
+        page.Controls.AddRange([scroll,title,status]);
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"boost-open.json");
+        var model=new OpenBoostData();
+        var source=file;
+        if(source!=null && File.Exists(source)){
+            try{model=JsonSerializer.Deserialize<OpenBoostData>(File.ReadAllText(source))??throw new InvalidDataException();}
+            catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException){
+                status.Text=L("revError");scroll.Enabled=false;
+            }
+        }
+        var data=model.Values;
+        var axes=new List<NumericUpDown[]>();
+        void Save(){
+            if(axes.Any(row=>row.Zip(row.Skip(1)).Any(pair=>pair.First.Value>=pair.Second.Value))){
+                status.Text=L("fi45");return;
+            }
+            if(!scroll.Enabled)return;
+            status.Text=offline;
+            if(file==null)return;
+            var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try{
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+                File.WriteAllText(tmp,JsonSerializer.Serialize(model));
+                File.Move(tmp,file,true);
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");}
+            finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        }
+        Panel Group(string text){
+            var box=new Panel {BackColor=PanelColor,Width=710};
+            var label=Caption(text,10,0,500,18);
+            label.AutoSize=true;label.Padding=new Padding(5,0,5,0);
+            box.Controls.Add(label);
+            box.Paint+=(_,e)=>{
+                using var pen=new Pen(Accent,1.4f);
+                e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                e.Graphics.DrawRoundedRectangle(pen,new Rectangle(1,8,box.Width-3,box.Height-10),new Size(7,7));
+            };
+            box.Resize+=(_,_)=>box.Invalidate();
+            scroll.Controls.Add(box);
+                return box;
+        }
+        void Help(Panel owner,int x,int y){
+            var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
+            BindHelp(link,HelpTopic.OpenBoost);owner.Controls.Add(link);
+        }
+        Label Center(Panel owner,string text,int x,int y,int width){
+            var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
+            owner.Controls.Add(label);return label;
+        }
+        decimal Read(string key,decimal initial,decimal min,decimal max){
+            decimal n=data.GetValueOrDefault(key,initial);
+            if(n<min||n>max){scroll.Enabled=false;status.Text=L("revError");return initial;}
+            return data[key]=n;
+        }
+        ComboBox Pick(Panel row,string key,int initial,params string[] items){
+            var c=new ComboBox{Name=key,Left=200,Width=165,DropDownStyle=ComboBoxStyle.DropDownList};
+            c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
+            c.SelectedIndexChanged+=(_,_)=>{data[key]=c.SelectedIndex;Save();};
+            row.Controls.Add(c);return c;
+        }
+        NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
+            var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
+                Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
+                Left=x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
+            n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
+            owner.Controls.Add(n);return n;
+        }
+        
+        var groups=new List<(Panel box,List<(Panel field,Func<bool> show)> fields)>();
+        var conditions=new Dictionary<Panel,Func<bool>>();
+        void Section(string text,Func<bool>? condition=null){
+            var box=Group(text);
+            conditions[box]=condition??(()=>true);
+            groups.Add((box,new()));
+        }
+        Panel Row(string text,string unit="",Func<bool>? show=null){
+            var row=new Panel{Left=10,Width=680,Height=25};
+            row.Controls.Add(Caption(text,0,0,174,23));Help(row,176,0);
+            if(unit!="")row.Controls.Add(Caption(unit,306,0,315,23));
+            groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
+        }
+        TableFrame Table(string text,int height,Func<bool>? show=null){
+            var t=new TableFrame{Height=height};
+            t.Attach(groups[^1].box,Caption(text,12,0,270,18),22);
+            groups[^1].fields.Add((t,show??(()=>true)));
+            return t;
+        }
+        bool arranging=false,ready=false;
+        void Arrange(){
+            if(!ready||arranging)return;
+            arranging=true;
+            try{
+                int top=scroll.AutoScrollPosition.Y+4;
+                foreach(var (box,fields) in groups){
+                    bool visible=conditions[box]();
+                    box.Visible=visible;if(!visible)continue;
+                    int y=23;
+                    foreach(var (field,show) in fields){
+                        bool on=show();field.Visible=on;if(!on)continue;
+                        field.Top=y;y+=field.Height+(field is TableFrame?8:1);
+                    }
+                    box.SetBounds(10+scroll.AutoScrollPosition.X,top,Math.Max(710,scroll.ClientSize.Width-28),y+7);
+                    top=box.Bottom+5;
+                }
+            }finally{arranging=false;}
+        }
+        void Curve(string key,string name,string axisName,string unit,decimal[] temps,decimal[] limits,int digits,Func<bool> show){
+            int cw=52;
+            var frame=Table(name,106,show);
+            Center(frame,unit,98,15,cw*temps.Length);Center(frame,axisName,98,82,cw*temps.Length);
+            var section=new Panel{Name=key+"Section",Visible=false,Left=8,Top=106,Width=520,Height=208};
+            frame.Controls.AddRange([section,new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White}]);
+            var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,digits,0,2500,98+cw*i,59,cw)).ToArray();
+            axes.Add(xs);
+            var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,1,0,1000,98+cw*i,36,cw)).ToArray();
+            section.Paint+=(_,e)=>{
+                var axis=xs;
+                var data=cells.Select(c=>c.Value).ToArray();
+                decimal low=Math.Min(0,data.Min()-10),high=Math.Max(0,data.Max())+10;
+                if(data.Min()>=0)low=0;
+                var g=e.Graphics;
+                int w=section.Width-105;
+                if(w<30||axis.Zip(axis.Skip(1)).Any(p=>p.First.Value>=p.Second.Value))return;
+                void LabelAt(string text,float x,float y)=>g.DrawString(text,section.Font,Brushes.White,x,y);
+                LabelAt("Section graph view",66,0);
+                var state=g.Save();
+                g.TranslateTransform(0,145);g.RotateTransform(-90);
+                LabelAt(unit,0,0);
+                g.Restore(state);
+                LabelAt(axisName,65+(w-g.MeasureString(axisName,section.Font).Width)/2,184);
+                g.FillRectangle(Brushes.DarkGray,65,20,w,140);
+                for(int j=0;j<=6;j++){
+                    float y=160-j*140f/6;
+                    g.DrawLine(Pens.Gray,65,y,65+w,y);
+                    LabelAt((low+(high-low)*j/6).ToString("0.0"),16,y-7);
+                }
+                var line=new PointF[axis.Length];
+                float edge=-1;
+                for(int j=0;j<axis.Length;j++){
+                    float x=65+w*(float)((axis[j].Value-axis[0].Value)/(axis[^1].Value-axis[0].Value));
+                    line[j]=new PointF(x,160-140*(float)((data[j]-low)/(high-low)));
+                    g.DrawLine(Pens.Gray,x,20,x,160);
+                    string tick=axis[j].Value.ToString("0.##");
+                    float width=g.MeasureString(tick,section.Font).Width;
+                    if(x-width/2>edge){LabelAt(tick,x-width/2,162);edge=x+width/2;}
+                }
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var red=new Pen(Color.Red,2);
+                g.DrawLines(red,line);
+                foreach(var pt in line)g.DrawEllipse(red,pt.X-3,pt.Y-3,6,6);
+            };
+            void ShowSection(bool on){
+                section.Visible=on;
+                frame.Height=on?320:106;
+                Arrange();
+            }
+            foreach(var n in cells.Concat(xs)){
+                n.Enter+=(_,_)=>ShowSection(false);
+                n.ValueChanged+=(_,_)=>section.Invalidate();
+            }
+            ShadeCells(xs,true);ShadeCells(cells);
+            EditRow(xs,true);EditRow(cells,false,xs);
+            AttachAxes(frame,key,()=>Snapshot(cells,xs,axisName,unit),new Rectangle(40,36,58,23),Arrange,
+                    new[]{cells[0].ContextMenuStrip,xs[0].ContextMenuStrip},accX:xs);
+                var slot=frame.Controls.Find(key+"ExtraYSlot",false).Single();
+                slot.MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left){section.Visible=true;frame.Height=320;Arrange();}};
+        }
+
+        void Map(string key,bool extra,Func<bool> show){
+            int nx=extra?6:11,ny=extra?6:8;
+            int width=nx*48,baseline=23*(ny+1);
+            string xLabel="RPM (rpm)",yLabel=extra?"VSS Speed (km/h)":"MAP (kPa)",unit=extra?"adjustment (%)":"% duty";
+            var frame=Table(extra?"Extra adjustment table":"Boost duty",baseline+72,show);
+            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=90+width,Height=baseline+50};
+            var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
+            frame.Controls.AddRange([grid,graph]);
+            if(!extra)Help(grid,0,0);
+            Center(grid,unit,90,0,width);Center(grid,xLabel,90,baseline+24,width);
+            grid.Paint+=(_,e)=>{
+                var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,baseline-3);e.Graphics.RotateTransform(-90);
+                e.Graphics.DrawString(yLabel,Font,Brushes.White,0,0);e.Graphics.Restore(state);
+            };
+            decimal[] ys=extra ? [0,50.1m,99.9m,150,200,249.9m]:[100,120,140,160,180,200,220,240];
+            var x=Enumerable.Range(0,nx).Select(i=>Cell(grid,key+"X"+i,extra?1000+1400*i:3000+500*i,0,0,30000,90+48*i,baseline,48)).ToArray();
+            var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,1,0,5000,24,baseline-23*(i+1),66)).ToArray();
+            foreach(var axis in new[]{x,y}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
+            var cells=Enumerable.Range(0,nx*ny).Select(i=>{
+                int row=i/nx;
+                decimal v=extra?(row<4?100:80):(row<5?35:90);
+                return Cell(grid,key+"Value"+i,v,1,extra?-100:0,extra?1000:100,90+48*(i%nx),23+23*row,48);
+            }).ToArray();
+            foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
+            ShadeCells(cells);
+            MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
+        }
+        Section("Boost control (simple/open loop)");
+        var mode=Pick(Row("Boost control mode"),"obMode",1,"Disabled","Enable","Enable with digital input");
+        bool Active()=>mode.SelectedIndex>0;
+        Cell(Row("Active above MAP","kPa",Active),"obMap",110,1,0,5000);
+        var targets=Pick(Row("Target tables","",Active),"obTargets",0,"Single table","Dual (switch activated)","Triple (switch activated)","Triple (controlled from MDash)");
+        targets.Width=235;
+        var tps=Pick(Row("TPS adjustment","",Active),"obTps",0,"Disabled","Enabled");
+        var gear=Pick(Row("Gear adjustment","",Active),"obGear",0,"Disabled","Enabled");
+        var extra=Pick(Row("Extra adjustment table","",Active),"obExtra",0,"Disabled","Add % to main table","Multiply with main table");
+        extra.Width=210;
+        var valve=Pick(Row("Solenoid","",Active),"obValve",1,"User defined","MAC Boost Solenoid (Three-Port)","MAC Dual Boost solenoid (2140)(BV214A-CA1-00BCKA-CBA)","Pierburg Boost Solenoid");
+        valve.Width=420;
+        Cell(Row("Solenoid frequency","Hz",()=>Active()&&valve.SelectedIndex==0),"obHz",32,0,1,1000);
+        for(int i=1;i<=3;i++){
+            int index=i;
+            string key="ob"+index;
+            Section("Boost solenoid duty table "+index,()=>Active()&&targets.SelectedIndex>=index-1);
+            var label=new TextBox{Name=key+"Description",Text=model.Labels.GetValueOrDefault(key,"Mode "+index),Left=200,Width=120};
+            label.TextChanged+=(_,_)=>{model.Labels[key]=label.Text;Save();};
+            Row("Description").Controls.Add(label);
+            Map(key,false,()=>true);
+            Curve(key+"Tps","TPS adjustment","Throttle position (%)","% of normal duty",[0,20,40,60,80,100],[0,0,40,80,100,100],1,()=>tps.SelectedIndex==1);
+            Curve(key+"Gear","Gear adjustment","VSS Gear ()","% of normal duty",[1,2,3,4,5,6],[40,60,100,100,100,100],0,()=>gear.SelectedIndex==1);
+            Map(key+"Extra",true,()=>extra.SelectedIndex!=0);
+        }
+        foreach(var c in new[]{mode,targets,tps,gear,extra,valve})c.SelectedIndexChanged+=(_,_)=>Arrange();
+        page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+        scroll.Resize+=(_,_)=>Arrange();
+        ready=true;Arrange();return page;
+    }
+}

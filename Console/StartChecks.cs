@@ -848,7 +848,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"knock-control-trim.png"));
                 SelectSetting("kcMode",0);
             }
-            tree.Nodes[6].Expand();tree.SelectedNode=tree.Nodes[6].Nodes[0];Application.DoEvents();
+            tree.Nodes[7].Expand();tree.SelectedNode=tree.Nodes[7].Nodes[0];Application.DoEvents();
             if(StartWindow.OutputChoices("GP").Count()!=220||StartWindow.OutputChoices("Virtual").Count()!=220||
                StartWindow.OutputChoices("INJ").Count()!=221||StartWindow.OutputChoices("IGN").Count()!=221||
                Find("outValueINJ16").Text!="Injector output"||Find("outValueIGN12").Text!="Ignition output"||
@@ -866,7 +866,7 @@ internal static class StartChecks
                 ((Button)Find("outClearGP1")).PerformClick();
                 if(Find("outValueGP1").Text!="Disabled")throw new InvalidOperationException("Output clear");
             }
-            tree.SelectedNode=tree.Nodes[6].Nodes[1];Application.DoEvents();
+            tree.SelectedNode=tree.Nodes[7].Nodes[1];Application.DoEvents();
             foreach(string id in Enumerable.Range(1,12).Select(i=>"modeIGN"+i).Concat(new[]{"modeVoltage","modeBridge1","modeBridge2"})){
                 var mode=(ComboBox)Find(id);
                 if(!mode.Visible||mode.Enabled||mode.Items.Count!=2||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
@@ -874,15 +874,40 @@ internal static class StartChecks
             if(Find("modeINJ1").Visible)throw new InvalidOperationException("Injection flyback");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"output-modes.png"));
-                tree.SelectedNode=tree.Nodes[6].Nodes[0];
+                tree.SelectedNode=tree.Nodes[7].Nodes[0];
                 form.AssignOutput("INJ1","Boost solenoid (simple/open loop)");
-                tree.SelectedNode=tree.Nodes[6].Nodes[1];Application.DoEvents();
+                tree.SelectedNode=tree.Nodes[7].Nodes[1];Application.DoEvents();
                 if(!Find("modeINJ1").Visible||Find("modeINJ1").Enabled||Find("modeINJ2").Visible)throw new InvalidOperationException("Flyback assignment");
                 ((Panel)Find("modeScroll")).ScrollControlIntoView(Find("modeINJ1"));Application.DoEvents();
                 Capture(form,Path.Combine(directory,"output-flyback.png"));
                 form.AssignOutput("INJ1","Injector output");
             }
-            tree.Nodes[6].Collapse();
+            tree.Nodes[7].Collapse();
+            if(code=="en"){
+                var boostRoot=tree.Nodes[6];
+                if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("Unexpected boost menu");
+                form.AssignOutput("Virtual1","Boost solenoid (simple/open loop)");
+                boostRoot.Expand();tree.SelectedNode=boostRoot.Nodes[0];Application.DoEvents();
+                if(!Find("ob1Grid").Visible||Find("ob2Grid").Visible||((NumericUpDown)Find("ob1Value87")).Value!=90)throw new InvalidOperationException("Boost defaults");
+                Capture(form,Path.Combine(directory,"boost-open.png"));
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("ob1View"+view)).PerformClick();Application.DoEvents();
+                    if(Find("ob1Grid").Visible!=(view!=1)||Find("ob1Graph").Visible!=(view!=0))throw new InvalidOperationException("Boost view");
+                    if(view==2)Capture(form,Path.Combine(directory,"boost-open-surface.png"));
+                }
+                foreach(string id in new[]{"obTps","obGear","obExtra"})((ComboBox)Find(id)).SelectedIndex=1;
+                ((ComboBox)Find("obTargets")).SelectedIndex=2;
+                ((ComboBox)Find("obValve")).SelectedIndex=0;
+                Application.DoEvents();
+                if(!Find("obHz").Visible||!Find("ob3ExtraGrid").Visible||!Find("ob2TpsValue5").Visible||!Find("ob1GearValue5").Visible)throw new InvalidOperationException("Boost adjustments");
+                ((Panel)Find("openBoostPage")).Controls.OfType<Panel>().First(p=>p.AutoScroll).ScrollControlIntoView(Find("ob1ExtraGrid"));Application.DoEvents();
+                Capture(form,Path.Combine(directory,"boost-adjustments.png"));
+                form.AssignOutput("GP2","Boost solenoid (simple/open loop) inverted");
+                form.AssignOutput("Virtual1","Disabled");
+                if(boostRoot.Nodes.Count!=1)throw new InvalidOperationException("Inverted boost");
+                form.AssignOutput("GP2","Disabled");
+                if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("Boost still visible");
+            }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");
@@ -1281,7 +1306,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[7].Nodes[0] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[8].Nodes[0] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=fuelNodes[1];
