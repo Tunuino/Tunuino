@@ -224,6 +224,8 @@ internal sealed partial class StartWindow
             EditRow([offset]);ShadeCells([offset]);
             adjustFrame.Controls.Add(new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White});
             AttachAxes(adjustFrame,"idleAdjust",()=>Snapshot([offset],[],"","(RPM +/-)"),new Rectangle(40,36,58,23),Arrange,[offset.ContextMenuStrip],scalar:true);
+            var adjustmentAxis=adjustFrame.Controls.Find("idleAdjustExtraXSlot",false).Single();
+            adjustmentAxis.SetBounds(offset.Left,offset.Bottom,offset.Width,offset.Height);
             Cell(Row("AC idle up RPM","RPM"),"idleAcUp",100,0,0,30000);
             Cell(Row("Clutch idle up RPM","RPM"),"idleClutchUp",0,0,0,30000);
             adjustMode.SelectedIndexChanged+=(_,_)=>Arrange();

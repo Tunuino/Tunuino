@@ -685,6 +685,10 @@ internal static class StartChecks
             SelectSetting("idleAdjustMode",1);Application.DoEvents();
             if(!Find("idleAdjustValue").Visible||ReadCell("idleAdjustValue")!=0||Find("idleAdjustValue").ContextMenuStrip==null)
                 throw new InvalidOperationException("Idle target adjust");
+            var adjustAxis=Find("idleAdjustExtraXSlot");
+            var adjustCell=Find("idleAdjustValue");
+            if(adjustAxis.Left!=adjustCell.Left||adjustAxis.Width!=adjustCell.Width||adjustAxis.Top!=adjustCell.Bottom)
+                throw new InvalidOperationException("Adjustment axis alignment");
             if(code=="en")Capture(form,Path.Combine(directory,"idle-target-adjust.png"));
             SelectSetting("idleAdjustMode",0);
             SelectSetting("igIdleMode",0);Application.DoEvents();
