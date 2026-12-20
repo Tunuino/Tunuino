@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -889,6 +889,8 @@ internal static class StartChecks
                 form.AssignOutput("Virtual1","Boost solenoid (simple/open loop)");
                 boostRoot.Expand();tree.SelectedNode=boostRoot.Nodes[0];Application.DoEvents();
                 if(!Find("ob1Grid").Visible||Find("ob2Grid").Visible||((NumericUpDown)Find("ob1Value87")).Value!=90)throw new InvalidOperationException("Boost defaults");
+                var boostHelp=HelpIcons(Find("openBoostPage")).ToArray();
+                if(boostHelp.Length==0||boostHelp.Any(c=>c.Name!="topicHelpOpenBoost"))throw new InvalidOperationException("Boost help");
                 Capture(form,Path.Combine(directory,"boost-open.png"));
                 foreach(int view in new[]{1,2,0}){
                     ((Button)Find("ob1View"+view)).PerformClick();Application.DoEvents();
