@@ -656,7 +656,10 @@ internal static class StartChecks
             if(code=="en")Capture(form,Path.Combine(directory,"ignition-correction.png"));
             tree.SelectedNode=tree.Nodes[4].Nodes[2];Application.DoEvents();
             if(!Find("igIdleMode").Visible||Find("igIdleTps").Visible)throw new InvalidOperationException("Idle disabled");
-            SelectSetting("igIdleMode",1);Application.DoEvents();
+            var idleMenu=tree.Nodes[5];
+            if(idleMenu.Nodes.Count!=0)throw new InvalidOperationException("Idle target disabled");
+            SelectSetting("igIdleMode",1);
+            if(idleMenu.Nodes.Count!=1)throw new InvalidOperationException("Idle target separate");Application.DoEvents();
             if(!Find("igIdleValue8").Visible||ReadCell("igIdleX0")!=-400||ReadCell("igIdleValue8")!=24||
                Find("igIdleX0").ContextMenuStrip==null||Find("igIdleValue0").ContextMenuStrip==null||!Find("igIdleExtraYSlot").Visible)
                 throw new InvalidOperationException("Idle curve");
@@ -667,7 +670,25 @@ internal static class StartChecks
             if(Find("igIdleMap").Visible||Find("igIdleFrom").Visible||!Find("igIdleAdvance").Visible||ReadCell("igIdleRetard")!=-10||ReadCell("igIdleAdvance")!=35)
                 throw new InvalidOperationException("Idle control");
             if(code=="en")Capture(form,Path.Combine(directory,"idle-control.png"));
-            SelectSetting("igIdleMode",0);
+            if(idleMenu.Nodes.Count!=1)throw new InvalidOperationException("Idle target controlled");
+            idleMenu.Expand();tree.SelectedNode=idleMenu.Nodes[0];Application.DoEvents();
+            if(!Find("idleTargetValue0").Visible||Find("idleAdjustValue").Visible||
+               ReadCell("idleAcUp")!=100||ReadCell("idleClutchUp")!=0||
+               Find("idleTargetValue0").ContextMenuStrip==null||Find("idleTargetX0").ContextMenuStrip==null||
+               !Find("idleTargetExtraYSlot").Visible)throw new InvalidOperationException("Idle target controls");
+            decimal[] targetTemps=[-30,-10,0,15,30,50,70,90],targetValues=[1400,1300,1250,1175,1100,1000,1000,1000];
+            for(int i=0;i<8;i++){
+                if(ReadCell("idleTargetX"+i)!=targetTemps[i]||ReadCell("idleTargetValue"+i)!=targetValues[i])
+                    throw new InvalidOperationException("Idle target defaults");
+            }
+            if(code=="en")Capture(form,Path.Combine(directory,"idle-target.png"));
+            SelectSetting("idleAdjustMode",1);Application.DoEvents();
+            if(!Find("idleAdjustValue").Visible||ReadCell("idleAdjustValue")!=0||Find("idleAdjustValue").ContextMenuStrip==null)
+                throw new InvalidOperationException("Idle target adjust");
+            if(code=="en")Capture(form,Path.Combine(directory,"idle-target-adjust.png"));
+            SelectSetting("idleAdjustMode",0);
+            SelectSetting("igIdleMode",0);Application.DoEvents();
+            if(idleMenu.Nodes.Count!=0||Find("idleTargetValue0").Visible)throw new InvalidOperationException("Idle menu hidden");
             tree.SelectedNode=tree.Nodes[4].Nodes[3];Application.DoEvents();
             if(!Find("igAccMode").Visible||Find("igAccMin").Visible||Find("igAccGrid").Visible)throw new InvalidOperationException("Ignition acc disabled");
             SelectSetting("igAccMode",1);Application.DoEvents();
@@ -1190,7 +1211,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[5].Nodes[0] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[6].Nodes[0] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=fuelNodes[1];

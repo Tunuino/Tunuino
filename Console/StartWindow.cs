@@ -142,6 +142,20 @@ internal sealed partial class StartWindow : Form
         var sensingNode=ignition.Nodes.Add(sensingPage.Text);
         var kcPage=CylinderAdjustmentsPage((ComboBox)editor.Controls.Find("count",true).Single(),controlMode:true);
         var kcNode=ignition.Nodes.Add(kcPage.Text);
+        var idleGroup=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Controlo do ralenti","de"=>"Leerlaufregelung","fr"=>"Contrôle du ralenti",_=>"Idle control"});
+        var targetPage=IgnitionSettingsPage((ComboBox)editor.Controls.Find("count",true).Single(),targetRpm:true);
+        var targetNode=new TreeNode(targetPage.Text);
+        var angleMode=(ComboBox)idleIgnPage.Controls.Find("igIdleMode",true).Single();
+        void UpdateIdleMenu(){
+            if(angleMode.SelectedIndex>0){
+                if(targetNode.Parent==null)idleGroup.Nodes.Add(targetNode);
+            }else{
+                if(tree.SelectedNode==targetNode)tree.SelectedNode=idleIgnNode;
+                targetNode.Remove();
+            }
+        }
+        angleMode.SelectedIndexChanged+=(_,_)=>UpdateIdleMenu();
+        UpdateIdleMenu();
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
@@ -229,7 +243,7 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=diagnostics) return;
+            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -267,6 +281,7 @@ internal sealed partial class StartWindow : Form
             knockPage.Visible=tree.SelectedNode==knockNode;
             sensingPage.Visible=tree.SelectedNode==sensingNode;
             kcPage.Visible=tree.SelectedNode==kcNode;
+            targetPage.Visible=tree.SelectedNode==targetNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -304,6 +319,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(knockPage);
         Controls.Add(sensingPage);
         Controls.Add(kcPage);
+        Controls.Add(targetPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);
