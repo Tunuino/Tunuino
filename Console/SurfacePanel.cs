@@ -12,7 +12,7 @@ internal sealed class SurfacePanel : Panel
     }
     internal Action<int,bool> SelectVertex=null!;
     internal float Angle=.29f, Tilt=.85f;
-    internal Color? ZeroSurfaceColor {get;init;}
+    internal Color? ZeroSurfaceColor;
     internal bool Wire,Invert,DebugView;
     private int[] hits=[];
     private int stride;
