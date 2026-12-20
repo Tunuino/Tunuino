@@ -163,6 +163,7 @@ internal sealed partial class StartWindow : Form
         }
         angleMode.SelectedIndexChanged+=(_,_)=>UpdateIdleMenu();
         UpdateIdleMenu();
+        var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
@@ -170,9 +171,14 @@ internal sealed partial class StartWindow : Form
             tree.SelectedNode=problemsNode;
             problemsNode.EnsureVisible();
         },out var showProblem);
+        bool stagedEnabled=false;
+        void RefreshAssignments(){
+            showProblem(stagedEnabled&&!outputAssignments.Any(p=>p.Key.StartsWith("INJ",StringComparison.Ordinal)&&p.Value.StartsWith("Secondary injector ",StringComparison.Ordinal)));
+        }
+        var outputPage=BuildOutputConfig(RefreshAssignments);
+        var outputNode=outputs.Nodes.Add(outputPage.Text);
         void ShowStaged(bool enabled){
-            // Output assignment is not available in the desktop configuration yet.
-            showProblem(enabled);
+            stagedEnabled=enabled;RefreshAssignments();
             if(enabled && stagedNode.Parent==null)fuelGroup.Nodes.Insert(1,stagedNode);
             if(!enabled && stagedNode.Parent!=null)stagedNode.Remove();
         }
@@ -250,7 +256,7 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=diagnostics) return;
+            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -290,6 +296,7 @@ internal sealed partial class StartWindow : Form
             kcPage.Visible=tree.SelectedNode==kcNode;
             targetPage.Visible=tree.SelectedNode==targetNode;
             idleSettingsPage.Visible=tree.SelectedNode==idleSettingsNode;
+            outputPage.Visible=tree.SelectedNode==outputNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -329,6 +336,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(kcPage);
         Controls.Add(targetPage);
         Controls.Add(idleSettingsPage);
+        Controls.Add(outputPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);

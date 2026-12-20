@@ -848,6 +848,25 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"knock-control-trim.png"));
                 SelectSetting("kcMode",0);
             }
+            tree.Nodes[6].Expand();tree.SelectedNode=tree.Nodes[6].Nodes[0];Application.DoEvents();
+            if(StartWindow.OutputChoices("GP").Count()!=220||StartWindow.OutputChoices("Virtual").Count()!=220||
+               StartWindow.OutputChoices("INJ").Count()!=221||StartWindow.OutputChoices("IGN").Count()!=221||
+               Find("outValueINJ16").Text!="Injector output"||Find("outValueIGN12").Text!="Ignition output"||
+               Find("outValueVirtual12").Text!="Disabled"||Find("outTestGP1").Enabled)throw new InvalidOperationException("Output banks");
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"outputs.png"));
+                using var picker=new StartWindow.OutputPicker("GP","Disabled");
+                picker.Search.Text="boost solenoid";
+                var matches=picker.Choices.Nodes;
+                if(matches.Count!=1||matches[0].Nodes.Count!=5)throw new InvalidOperationException("Output search");
+                matches[0].Nodes[3].Checked=true;
+                if(picker.Choice!="Boost solenoid (simple/open loop)")throw new InvalidOperationException("Output choice");
+                form.AssignOutput("GP1",picker.Choice);
+                if(Find("outValueGP1").Text!=picker.Choice)throw new InvalidOperationException("Output assignment");
+                ((Button)Find("outClearGP1")).PerformClick();
+                if(Find("outValueGP1").Text!="Disabled")throw new InvalidOperationException("Output clear");
+            }
+            tree.Nodes[6].Collapse();
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");
@@ -1246,7 +1265,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[6].Nodes[0] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[7].Nodes[0] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=fuelNodes[1];
