@@ -193,8 +193,8 @@ internal sealed partial class StartWindow
             int nx=extra?6:11,ny=extra?6:8;
             int width=nx*48,baseline=23*(ny+1);
             string xLabel="RPM (rpm)",yLabel=extra?"VSS Speed (km/h)":"MAP (kPa)",unit=extra?"adjustment (%)":"% duty";
-            var frame=Table(extra?"Extra adjustment table":"Boost duty",baseline+72,show);
-            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=90+width,Height=baseline+50};
+            var frame=Table(extra?"Extra adjustment table":"Boost duty",baseline+94,show);
+            var grid=new Panel{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
             if(!extra)Help(grid,0,0);
@@ -215,7 +215,8 @@ internal sealed partial class StartWindow
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
             ShadeCells(cells);
             MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
-            for(int i=0;i<3;i++)frame.Controls.Find(key+"View"+i,true).Single().BringToFront();
+            grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
+            grid.Top=39;
         }
         Section("Boost control (simple/open loop)");
         var mode=Pick(Row("Boost control mode"),"obMode",1,"Disabled","Enable","Enable with digital input");

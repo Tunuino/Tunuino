@@ -891,6 +891,7 @@ internal static class StartChecks
                 if(!Find("ob1Grid").Visible||Find("ob2Grid").Visible||((NumericUpDown)Find("ob1Value87")).Value!=90)throw new InvalidOperationException("Boost defaults");
                 var boostHelp=HelpIcons(Find("openBoostPage")).ToArray();
                 if(boostHelp.Length==0||boostHelp.Any(c=>c.Name!="topicHelpOpenBoost"))throw new InvalidOperationException("Boost help");
+                if(Find("ob1Grid").Top<Find("ob1View0").Bottom)throw new InvalidOperationException("Boost header overlap");
                 Capture(form,Path.Combine(directory,"boost-open.png"));
                 foreach(int view in new[]{1,2,0}){
                     ((Button)Find("ob1View"+view)).PerformClick();Application.DoEvents();
