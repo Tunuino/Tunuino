@@ -4,12 +4,13 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel IgnitionSettingsPage(ComboBox count,bool correction=false)
+    private Panel IgnitionSettingsPage(ComboBox count,bool correction=false,bool idle=false)
     {
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Definições de ignição","de"=>"Zündeinstellungen","fr"=>"Réglages d’allumage",_=>"Ignition settings"};
         if(correction)heading=lang switch{"pt"=>"Correção da ignição","de"=>"Zündkorrektur","fr"=>"Correction d’allumage",_=>"Ignition correction"};
-        var page=new Panel {Name=correction?"ignitionCorrectionPage":"ignitionSettingsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        if(idle)heading=lang switch{"pt"=>"Bloqueio da ignição/controlo do ralenti","de"=>"Zündsperre/Leerlaufregelung","fr"=>"Verrouillage d’allumage/ralenti",_=>"Ignition lock/idle control"};
+        var page=new Panel {Name=idle?"ignitionIdlePage":correction?"ignitionCorrectionPage":"ignitionSettingsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
@@ -20,7 +21,7 @@ internal sealed partial class StartWindow
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,correction?"ignition-correction.json":"ignition-settings.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,idle?"ignition-idle.json":correction?"ignition-correction.json":"ignition-settings.json");
         var data=new Dictionary<string,decimal>();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -61,7 +62,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,correction?HelpTopic.IgnitionCorrection:HelpTopic.IgnitionSettings);owner.Controls.Add(link);
+            BindHelp(link,idle?HelpTopic.IgnitionIdle:correction?HelpTopic.IgnitionCorrection:HelpTopic.IgnitionSettings);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -73,7 +74,7 @@ internal sealed partial class StartWindow
             return data[key]=n;
         }
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
-            var c=new ComboBox{Name=key,Left=200,Width=165,DropDownStyle=ComboBoxStyle.DropDownList};
+            var c=new ComboBox{Name=key,Left=idle?247:200,Width=165,DropDownStyle=ComboBoxStyle.DropDownList};
             c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
             c.SelectedIndexChanged+=(_,_)=>{data[key]=c.SelectedIndex;Save();};
             row.Controls.Add(c);return c;
@@ -81,7 +82,7 @@ internal sealed partial class StartWindow
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
             var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
-                Left=x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
+                Left=idle&&x==200?247:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
             owner.Controls.Add(n);return n;
         }
@@ -95,8 +96,8 @@ internal sealed partial class StartWindow
         }
         Panel Row(string text,string unit="",Func<bool>? show=null){
             var row=new Panel{Left=10,Width=680,Height=25};
-            row.Controls.Add(Caption(text,0,0,174,23));Help(row,176,0);
-            if(unit!="")row.Controls.Add(Caption(unit,306,0,315,23));
+            row.Controls.Add(Caption(text,0,0,idle?221:174,23));Help(row,idle?223:176,0);
+            if(unit!="")row.Controls.Add(Caption(unit,idle?353:306,0,315,23));
             groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
         }
         TableFrame Table(string text,int height,Func<bool>? show=null){
@@ -125,8 +126,8 @@ internal sealed partial class StartWindow
             }finally{arranging=false;}
         }
         void Curve(string key,string name,string axisName,string unit,decimal[] temps,decimal[] limits,int digits,Func<bool> show){
-            bool legacy=!correction&&key!="igCrank";
-            int cw=correction?46:58;
+            bool legacy=!idle&&!correction&&key!="igCrank";
+            int cw=idle||correction?46:58;
             var frame=Table(name,106,show);
             Help(frame,8,16);Center(frame,unit,98,15,cw*temps.Length);Center(frame,axisName,98,82,cw*temps.Length);
             var selector=new Button{Name=key+"Slice",Left=40,Top=36,Width=58,Height=23,FlatStyle=FlatStyle.Flat,
@@ -134,7 +135,7 @@ internal sealed partial class StartWindow
             selector.FlatAppearance.BorderColor=Color.LightGray;
             var section=new Panel{Name=key+"Section",Visible=false,Left=8,Top=106,Width=520,Height=208};
             frame.Controls.AddRange([selector,section,new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White}]);
-            var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,digits,legacy?0:-100,2500,98+cw*i,59,cw)).ToArray();
+            var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,digits,idle?-30000:legacy?0:-100,idle?30000:2500,98+cw*i,59,cw)).ToArray();
             axes.Add(xs);
             var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,1,legacy?0:-100,legacy?1000:180,98+cw*i,36,cw)).ToArray();
             section.Paint+=(_,e)=>{
@@ -210,6 +211,30 @@ internal sealed partial class StartWindow
             }
             }
 
+        if(idle){
+            Section(heading);
+            var idleMode=Pick(Row("Idle angle mode"),"igIdleMode",0,"Disabled","Idle ignition locked/by seperate table","Idle ignition controlled by the idle control system");
+            idleMode.Width=310;
+            bool separate()=>idleMode.SelectedIndex==1;
+            bool controlled()=>idleMode.SelectedIndex==2;
+            bool active()=>idleMode.SelectedIndex!=0;
+            var fromAngle=Pick(Row("Ignition angle from","",separate),"igIdleFrom",1,"Fixed value","Table");
+            Cell(Row("Idle ign angle","Degrees BTDC",()=>separate()&&fromAngle.SelectedIndex==0),"igIdleFixed",10,1,-180,180);
+            Curve("igIdle","Idle ignition angle","Idle RPM error ()","Degrees BTDC",
+                [-400,-300,-200,-100,0,100,200,300,400],[0,5,8,10,15,18,22,24,24],0,()=>separate()&&fromAngle.SelectedIndex==1);
+            Cell(Row("Max TPS","%",active),"igIdleTps",1,1,0,100);
+            Cell(Row("Max RPM","",active),"igIdleRpm",2400,0,0,30000);
+            Cell(Row("Max MAP","kPa",separate),"igIdleMap",100,1,0,5000);
+            Cell(Row("Max Speed","km/h",separate),"igIdleSpeed",10,1,0,1000);
+            Cell(Row("Idle ctrl max retard angle","For 0% idle duty (lowest rpm)",controlled),"igIdleRetard",-10,1,-180,180);
+            Cell(Row("Idle ctrl max advance angle","For 100% idle duty (highest rpm)",controlled),"igIdleAdvance",35,1,-180,180);
+            Pick(Row("Apply adjustments when idle ign active","",active),"igIdleApply",0,"Disabled","Enable");
+            idleMode.SelectedIndexChanged+=(_,_)=>Arrange();
+            fromAngle.SelectedIndexChanged+=(_,_)=>Arrange();
+            page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+            scroll.Resize+=(_,_)=>Arrange();
+            ready=true;Arrange();return page;
+        }
         if(correction){
             void Correction(string key,string name,string axis,decimal[] temps,decimal[] values){
                 Section(name);

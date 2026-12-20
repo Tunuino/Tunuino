@@ -654,6 +654,20 @@ internal static class StartChecks
             if(ReadCell("igIatValue1")!=9.3m||ReadCell("igCltValue11")!=-4||ReadCell("igIatX0")!=-40||ReadCell("igCltX0")!=-20)
                 throw new InvalidOperationException("Ignition correction defaults");
             if(code=="en")Capture(form,Path.Combine(directory,"ignition-correction.png"));
+            tree.SelectedNode=tree.Nodes[4].Nodes[2];Application.DoEvents();
+            if(!Find("igIdleMode").Visible||Find("igIdleTps").Visible)throw new InvalidOperationException("Idle disabled");
+            SelectSetting("igIdleMode",1);Application.DoEvents();
+            if(!Find("igIdleValue8").Visible||ReadCell("igIdleX0")!=-400||ReadCell("igIdleValue8")!=24||
+               Find("igIdleX0").ContextMenuStrip==null||Find("igIdleValue0").ContextMenuStrip==null||!Find("igIdleExtraYSlot").Visible)
+                throw new InvalidOperationException("Idle curve");
+            if(code=="en")Capture(form,Path.Combine(directory,"idle-angle.png"));
+            SelectSetting("igIdleFrom",0);
+            if(!Find("igIdleFixed").Visible||Find("igIdleValue0").Visible||ReadCell("igIdleFixed")!=10)throw new InvalidOperationException("Idle fixed");
+            SelectSetting("igIdleFrom",1);SelectSetting("igIdleMode",2);Application.DoEvents();
+            if(Find("igIdleMap").Visible||Find("igIdleFrom").Visible||!Find("igIdleAdvance").Visible||ReadCell("igIdleRetard")!=-10||ReadCell("igIdleAdvance")!=35)
+                throw new InvalidOperationException("Idle control");
+            if(code=="en")Capture(form,Path.Combine(directory,"idle-control.png"));
+            SelectSetting("igIdleMode",0);
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");
