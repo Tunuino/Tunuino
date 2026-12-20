@@ -137,7 +137,8 @@ internal sealed partial class StartWindow
             Cell(Row("Retard step size","degrees",Active),"kcStep",.5m,1,0,180);
             Pick(Row("Retard step mode","",Active),"kcMethod",1,"Fixed size","Progressive");
             NumericUpDown[] Matrix(string key,string name,string unit,int columns,int rows,int digits,Func<int,decimal> initial,bool trim=false){
-                int width=46*columns,bottom=23+23*rows;
+                int cellWidth=Math.Max(54,TextRenderer.MeasureText(digits==3?"180.000":"50000",Font).Width+6);
+                int width=cellWidth*columns,bottom=23+23*rows;
                 var frame=Table(name,bottom+72);
                 var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=width+116,Height=bottom+49};
                 frame.Controls.Add(grid);
@@ -147,10 +148,10 @@ internal sealed partial class StartWindow
                     var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,bottom/2+47);e.Graphics.RotateTransform(-90);
                     e.Graphics.DrawString("MAP (kPa)",Font,Brushes.White,0,0);e.Graphics.Restore(state);
                 };
-                var rpm=Enumerable.Range(0,columns).Select(i=>Cell(grid,key+"Rpm"+i,1000+1000*i,0,0,50000,90+46*i,bottom,46)).ToArray();
+                var rpm=Enumerable.Range(0,columns).Select(i=>Cell(grid,key+"Rpm"+i,1000+1000*i,0,0,50000,90+cellWidth*i,bottom,cellWidth)).ToArray();
                 var map=Enumerable.Range(0,rows).Select(i=>Cell(grid,key+"Map"+i,trim?40+24*i:20+40*i,1,0,5000,24,bottom-23*(i+1),66)).ToArray();
                 foreach(var axis in new[]{rpm,map}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
-                var cells=Enumerable.Range(0,rows*columns).Select(i=>Cell(grid,key+"Value"+i,initial(i),digits,0,180,90+46*(i%columns),23+23*(i/columns),46)).ToArray();
+                var cells=Enumerable.Range(0,rows*columns).Select(i=>Cell(grid,key+"Value"+i,initial(i),digits,0,180,90+cellWidth*(i%columns),23+23*(i/columns),cellWidth)).ToArray();
                 foreach(var row in cells.Chunk(columns))EditRow(row,false,rpm);
                 ShadeCells(cells);
                 if(!trim){

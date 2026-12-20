@@ -777,7 +777,19 @@ internal static class StartChecks
                 ((NumericUpDown)Find("cyKcTrimValue0")).Value=1;
                 ((Button)Find("kcReset")).PerformClick();
                 if(ReadCell("cyKcTrimValue0")!=0||ReadCell("cyKcRangeValue0")!=25)throw new InvalidOperationException("Control reset");
+                foreach(var name in new[]{"cyKcRange","cyKcRate","cyKcTrim"}){
+                    var grid=Find(name+"Grid");
+                    foreach(var number in grid.Controls.OfType<NumericUpDown>()){
+                        var editor=number.Controls.OfType<TextBoxBase>().Single();
+                        int spare=number.ClientSize.Width-editor.Right;
+                        if(Math.Abs(editor.Left-spare)>1||editor.ClientSize.Width<TextRenderer.MeasureText(editor.Text,editor.Font).Width)
+                            throw new InvalidOperationException("Clipped or off-center: "+number.Name+" "+editor.Text+" width "+editor.ClientSize.Width);
+                    }
+                }
                 Capture(form,Path.Combine(directory,"knock-control.png"));
+                ((Panel)Find("knockControlPage")).Controls.OfType<Panel>().First(p=>p.AutoScroll).ScrollControlIntoView(Find("kcReset"));
+                Application.DoEvents();
+                Capture(form,Path.Combine(directory,"knock-control-trim.png"));
                 SelectSetting("kcMode",0);
             }
             var fuelNodes=tree.Nodes[3].Nodes;
@@ -1298,14 +1310,13 @@ internal static class StartChecks
         void CheckNumbers(Control parent){
             if(!parent.Visible)return;
             if(parent is NumericUpDown n){
-                if(n.Controls.Cast<Control>().Any(c=>c is not TextBoxBase && c is not Panel && c.Visible) ||
+                if(n.Controls.Cast<Control>().Any(c=>c is not TextBoxBase && c.Visible) ||
                     !n.Controls.OfType<TextBoxBase>().Single().Visible)
                     throw new InvalidOperationException("Unexpected spinner or hidden editor: "+n.Name);
-                if(n.BorderStyle!=BorderStyle.None){
-                    var fill=n.Controls.OfType<Panel>().Single();
-                    if(fill.Top<1||fill.Bottom>=n.ClientSize.Height||fill.Right>=n.ClientSize.Width)
-                        throw new InvalidOperationException("Numeric border covered: "+n.Name+" in "+path);
-                }
+                var editor=n.Controls.OfType<TextBoxBase>().Single();
+                int inset=n.BorderStyle==BorderStyle.None?0:1;
+                if(editor.Left!=inset || editor.Right!=n.ClientSize.Width-inset || n.Controls.OfType<Panel>().Any())
+                    throw new InvalidOperationException($"Reserved numeric space: {n.Name} {editor.Bounds} in {n.ClientSize} {path}");
                 return;
             }
             foreach(Control child in parent.Controls)CheckNumbers(child);

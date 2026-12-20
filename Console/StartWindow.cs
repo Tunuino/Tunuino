@@ -357,22 +357,24 @@ internal sealed partial class StartWindow : Form
             var edit=number.Controls.OfType<TextBoxBase>().Single();
             foreach(Control child in number.Controls)
                 if(child!=edit)child.Visible=false;
-            // UpDownBase reserves a native button gutter even when the buttons are hidden.
-            var gutter=new Panel {TabStop=false,BackColor=edit.BackColor,Cursor=Cursors.IBeam,ContextMenuStrip=number.ContextMenuStrip};
-            number.Controls.Add(gutter);
-            gutter.SendToBack();
-            void Fill(){
-                // Preserve the border on every numeric editor, including dynamically added axes.
+            // UpDownBase recalculates the button area on layout and DPI changes.
+            // Reclaim it for the text editor, including controls added after startup.
+            bool sizing=false;
+            void FitEditor(){
+                if(sizing || number.IsDisposed || edit.IsDisposed)return;
                 int inset=number.BorderStyle==BorderStyle.None?0:1;
-                gutter.SetBounds(edit.Right,inset,Math.Max(0,number.ClientSize.Width-edit.Right-inset),Math.Max(0,number.ClientSize.Height-2*inset));
+                int width=number.ClientSize.Width-2*inset;
+                if(width<=0 || (edit.Left==inset && edit.Width==width))return;
+                sizing=true;
+                try{edit.SetBounds(inset,edit.Top,width,edit.Height);}
+                finally{sizing=false;}
             }
-            gutter.MouseDown+=(_,_)=>edit.Focus();
-            edit.BackColorChanged+=(_,_)=>gutter.BackColor=edit.BackColor;
-            edit.SizeChanged+=(_,_)=>Fill();
-            edit.LocationChanged+=(_,_)=>Fill();
-            number.Resize+=(_,_)=>Fill();
-            number.VisibleChanged+=(_,_)=>Fill();
-            Fill();
+            edit.SizeChanged+=(_,_)=>FitEditor();
+            edit.LocationChanged+=(_,_)=>FitEditor();
+            number.Resize+=(_,_)=>FitEditor();
+            number.VisibleChanged+=(_,_)=>FitEditor();
+            number.HandleCreated+=(_,_)=>FitEditor();
+            FitEditor();
             return;
         }
         foreach(Control child in parent.Controls)UsePlainNumbers(child);
