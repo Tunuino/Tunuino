@@ -937,6 +937,28 @@ internal static class StartChecks
                 form.AssignOutput("Virtual1","Boost solenoid (closed loop) inverted");
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=boostRoot.Nodes[0];Application.DoEvents();
                 if(!Find("bpDDec").Visible)throw new InvalidOperationException("PID restore");
+                tree.SelectedNode=boostRoot.Nodes[1];Application.DoEvents();
+                if(!Find("boostSolenoidsPage").Visible||((ComboBox)Find("bsEnable")).Items.Count!=4||
+                    ((ComboBox)Find("bsValve")).Items.Count!=4||Find("bsLimits").Visible)throw new InvalidOperationException("Solenoid defaults");
+                foreach(int preset in new[]{2,3,1}){
+                    SelectSetting("bsValve",preset);
+                    if(Find("bsDead").Visible||Find("bsOff").Visible)throw new InvalidOperationException("Solenoid preset");
+                }
+                SelectSetting("bsValve",0);Application.DoEvents();
+                if(!Find("bsHz").Visible||((NumericUpDown)Find("bsHz")).Value!=20||Find("bsFrequencyValue").Visible)throw new InvalidOperationException("Fixed PWM");
+                Capture(form,Path.Combine(directory,"solenoid-fixed.png"));
+                SelectSetting("bsLimits",1);Application.DoEvents();
+                foreach(var (id,initial) in new[]{("bsFrequency",25),("bsMinDuty",0),("bsMaxDuty",100)}){
+                    var n=(NumericUpDown)Find(id+"Value");
+                    if(!n.Visible||n.Value!=initial||!Find(id+"ExtraXSlot").Visible||!Find(id+"ExtraYSlot").Visible)throw new InvalidOperationException(id);
+                }
+                if(Find("bsHz").Visible||!Find("bsDead").Visible||!Find("bsMax").Visible)throw new InvalidOperationException("PWM limits");
+                Capture(form,Path.Combine(directory,"solenoid-tables.png"));
+                ((NumericUpDown)Find("bsFrequencyValue")).Value=31;
+                SelectSetting("bsLimits",0);
+                if(((NumericUpDown)Find("bsHz")).Value!=20||Find("bsMinDutyValue").Visible)throw new InvalidOperationException("Fixed PWM restore");
+                SelectSetting("bsLimits",1);
+                if(((NumericUpDown)Find("bsFrequencyValue")).Value!=31)throw new InvalidOperationException("PWM table restore");
                 form.AssignOutput("Virtual1","Disabled");
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("PID still visible");
             }

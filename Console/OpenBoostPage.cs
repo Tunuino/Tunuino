@@ -11,10 +11,11 @@ internal sealed partial class StartWindow
     }
     private string OpenBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha aberta","de"=>"Ladedrucksteuerung (Open Loop)","fr"=>"Pression en boucle ouverte",_=>"Open loop Boost"};
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
-    private Panel OpenBoostPage(bool pid=false){
+    private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
+    private Panel OpenBoostPage(bool pid=false,bool solenoids=false){
         string lang=language.Attribute("id")!.Value;
-        string heading=pid?PidBoostTitle():OpenBoostTitle();
-        var page=new Panel{Name=pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        string heading=solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
+        var page=new Panel{Name=solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
@@ -23,7 +24,7 @@ internal sealed partial class StartWindow
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,pid?"boost-pid.json":"boost-open.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
         var model=new OpenBoostData();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -65,7 +66,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -219,16 +220,37 @@ internal sealed partial class StartWindow
             grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
             grid.Top=39;
         }
-        if(pid){
-            void Scalar(string key,string name,string unit,decimal initial,Func<bool> show){
+        void Scalar(string key,string name,string unit,decimal initial,Func<bool> show,int digits=1,decimal min=0,decimal max=5000,bool help=false){
                 var frame=Table(name,106,show);
+                if(help)Help(frame,8,16);
                 Center(frame,unit,98,15,160);
-                var value=Cell(frame,key+"Value",initial,1,0,5000,98,36,58);
+                var value=Cell(frame,key+"Value",initial,digits,min,max,98,36,58);
                 EditRow([value]);ShadeCells([value]);
                 frame.Controls.Add(new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White});
                 AttachAxes(frame,key,()=>Snapshot([value],[],"",unit),new Rectangle(40,36,58,23),Arrange,[value.ContextMenuStrip],scalar:true);
                 frame.Controls.Find(key+"ExtraXSlot",false).Single().SetBounds(value.Left,value.Bottom,value.Width,value.Height);
             }
+        if(solenoids){
+            Section("Solenoid settings");
+            Pick(Row("Control enable"),"bsEnable",0,"Always active","Active when engine is running","Target boost above 0","With digital input").Width=240;
+            var preset=Pick(Row("Solenoid"),"bsValve",1,"User defined","MAC Boost Solenoid (Three-Port)","MAC Dual Boost solenoid (2140)(BV214A-CA1-00BCKA-CBA)","Pierburg Boost Solenoid");
+            preset.Width=420;
+            bool Custom()=>preset.SelectedIndex==0;
+            var limits=Pick(Row("Frequency/Limits","",Custom),"bsLimits",0,"Fixed","Tables");
+            bool Tables()=>limits.SelectedIndex==1;
+            Section("Solenoid frequency",Custom);
+            Cell(Row("Solenoid PWM Frequency","Hz",()=>!Tables()),"bsHz",20,0,1,1000);
+            Cell(Row("Solenoid Deadtime","ms"),"bsDead",0,2,0,1000);
+            Scalar("bsFrequency","Solenoid PWM Frequency","Hz",25,Tables,0,1,1000);
+            Section("Solenoid duty",Custom);
+            Cell(Row("Off Below Duty","%"),"bsOff",0,1,0,100);
+            Cell(Row("Max Duty","%"),"bsMax",100,1,0,100);
+            Section("Duty limit tables",()=>Custom()&&Tables());
+            Scalar("bsMinDuty","Min duty","% duty",0,Tables,max:100,help:true);
+            Scalar("bsMaxDuty","Max duty","% duty",100,Tables,max:100);
+            preset.SelectedIndexChanged+=(_,_)=>Arrange();
+            limits.SelectedIndexChanged+=(_,_)=>Arrange();
+        }else if(pid){
             Section("Closed Loop Boost, PID Settings");
             var loop=Pick(Row("Mode"),"bpMode",0,"Open loop (base table tuning)","Closed loop","Closed loop (wastegate back pressure control)");
             loop.Width=336;

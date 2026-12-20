@@ -186,6 +186,8 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(pidBoost.Controls.Count>0)pidBoost.Controls[0].Dispose();
         };
+        var solenoidsPage=OpenBoostPage(solenoids:true);
+        var solenoidsNode=new TreeNode(solenoidsPage.Text);
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -201,6 +203,11 @@ internal sealed partial class StartWindow : Form
             if(!closed&&pidNode.Parent!=null){
                 if(tree.SelectedNode==pidNode)tree.SelectedNode=home;
                 pidNode.Remove();
+            }
+            if(closed&&solenoidsNode.Parent==null)boostGroup.Nodes.Add(solenoidsNode);
+            if(!closed&&solenoidsNode.Parent!=null){
+                if(tree.SelectedNode==solenoidsNode)tree.SelectedNode=home;
+                solenoidsNode.Remove();
             }
             bool open=outputAssignments.Values.Any(v=>v is "Boost solenoid (simple/open loop)" or "Boost solenoid (simple/open loop) inverted");
             if(open&&openNode.Parent==null)boostGroup.Nodes.Insert(0,openNode);
@@ -340,6 +347,7 @@ internal sealed partial class StartWindow : Form
             outputPage.Visible=tree.SelectedNode==outputNode;
             openBoost.Visible=tree.SelectedNode==openNode;
             pidBoost.Visible=tree.SelectedNode==pidNode;
+            solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
@@ -383,6 +391,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(outputPage);
         Controls.Add(openBoost);
         Controls.Add(pidBoost);
+        Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
