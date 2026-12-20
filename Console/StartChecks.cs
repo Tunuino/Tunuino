@@ -709,6 +709,31 @@ internal static class StartChecks
                 }
             }
             SelectSetting("cyTrim",0);
+            tree.SelectedNode=tree.Nodes[4].Nodes[5];Application.DoEvents();
+            if(!Find("ksMode").Visible||!Find("ksIndividual").Visible||Find("ksSensor1").Visible||Find("ksBore").Visible)
+                throw new InvalidOperationException("Knock disabled");
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"knock-off.png"));
+                int previous=((ComboBox)Find("count")).SelectedIndex;
+                SelectSetting("count",3);
+                SelectSetting("ksMode",1);Application.DoEvents();
+                if(ReadCell("ksBore")!=86||Find("ksAdjust1").Visible||Find("ksSensor5").Visible||
+                    Enumerable.Range(1,4).Any(i=>!Find("ksSensor"+i).Visible||((ComboBox)Find("ksSensor"+i)).SelectedIndex!=(i-1)/2))
+                    throw new InvalidOperationException("Knock assignments");
+                SelectSetting("ksIndividual",1);Application.DoEvents();
+                if(!Find("ksAdjust4").Visible||Find("ksAdjust5").Visible||ReadCell("ksAdjust4")!=100)throw new InvalidOperationException("Knock sensitivity");
+                Capture(form,Path.Combine(directory,"knock-on.png"));
+                SelectSetting("ksSensor1",2);SelectSetting("ksSensitivity",1);
+                ((NumericUpDown)Find("ksAdjust1")).Value=110;
+                SelectSetting("ksMode",0);
+                if(Find("ksAdjust1").Visible||!Find("ksIndividual").Visible)throw new InvalidOperationException("Knock visibility");
+                SelectSetting("ksMode",1);
+                if(ReadCell("ksAdjust1")!=110||ReadCell("ksAdjust2")!=100||((ComboBox)Find("ksSensor1")).SelectedIndex!=2)
+                    throw new InvalidOperationException("Knock isolation");
+                ((NumericUpDown)Find("ksAdjust1")).Value=100;
+                SelectSetting("ksSensor1",0);SelectSetting("ksSensitivity",0);SelectSetting("ksIndividual",0);SelectSetting("ksMode",0);
+                SelectSetting("count",previous);
+            }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");

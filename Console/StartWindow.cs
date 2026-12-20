@@ -136,6 +136,8 @@ internal sealed partial class StartWindow : Form
         var accIgnNode=ignition.Nodes.Add(accIgnPage.Text);
         var trimPage=CylinderAdjustmentsPage((ComboBox)editor.Controls.Find("count",true).Single(),ignitionTrim:true);
         var trimNode=ignition.Nodes.Add(trimPage.Text);
+        var knockPage=CylinderAdjustmentsPage((ComboBox)editor.Controls.Find("count",true).Single(),knock:true);
+        var knockNode=ignition.Nodes.Add(knockPage.Text);
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
@@ -258,6 +260,7 @@ internal sealed partial class StartWindow : Form
             idleIgnPage.Visible=tree.SelectedNode==idleIgnNode;
             accIgnPage.Visible=tree.SelectedNode==accIgnNode;
             trimPage.Visible=tree.SelectedNode==trimNode;
+            knockPage.Visible=tree.SelectedNode==knockNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -292,6 +295,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(idleIgnPage);
         Controls.Add(accIgnPage);
         Controls.Add(trimPage);
+        Controls.Add(knockPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);

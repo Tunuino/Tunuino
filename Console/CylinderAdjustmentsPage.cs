@@ -4,23 +4,24 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel CylinderAdjustmentsPage(ComboBox count,bool ignitionTrim=false)
+    private Panel CylinderAdjustmentsPage(ComboBox count,bool ignitionTrim=false,bool knock=false)
     {
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Ajustes por cilindro","de"=>"Zylinderanpassungen","fr"=>"Réglages par cylindre",_=>"Cylinder Adjustments"};
         if(ignitionTrim)heading=lang switch{"pt"=>"Ajuste de ignição por cilindro","de"=>"Zündwinkelkorrektur pro Zylinder","fr"=>"Correction d’allumage par cylindre",_=>"Cylinder Angle Trim"};
-        var page=new Panel {Name=ignitionTrim?"cylinderTrimPage":"cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        if(knock)heading=lang switch{"pt"=>"Sensores de detonação","de"=>"Klopfsensoren","fr"=>"Capteurs de cliquetis",_=>"Knock Sensors"};
+        var page=new Panel {Name=knock?"knockSensorsPage":ignitionTrim?"cylinderTrimPage":"cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
         title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
         title.Dock=DockStyle.Top;
-        string offline=ignitionTrim?(lang switch{"pt"=>"Apenas definições locais. Sem controlo da ignição.","de"=>"Nur lokale Einstellungen. Keine Zündsteuerung.","fr"=>"Réglages locaux uniquement. Aucun contrôle de l’allumage.",_=>"Local settings only. No ignition control."}):L("fi44");
+        string offline=(ignitionTrim||knock)?(lang switch{"pt"=>"Apenas definições locais. Sem controlo da ignição.","de"=>"Nur lokale Einstellungen. Keine Zündsteuerung.","fr"=>"Réglages locaux uniquement. Aucun contrôle de l’allumage.",_=>"Local settings only. No ignition control."}):L("fi44");
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,ignitionTrim?"ignition-cylinder-trim.json":"fuel-cylinderAdjustments.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,knock?"ignition-knock-sensors.json":ignitionTrim?"ignition-cylinder-trim.json":"fuel-cylinderAdjustments.json");
         var data=new Dictionary<string,decimal>();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -61,7 +62,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,ignitionTrim?HelpTopic.CylinderTrim:HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
+            BindHelp(link,knock?HelpTopic.KnockSensors:ignitionTrim?HelpTopic.CylinderTrim:HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -125,6 +126,31 @@ internal sealed partial class StartWindow
             }finally{arranging=false;}
         }
         int Cylinders()=>count.SelectedIndex+1;
+        if(knock){
+            Section(heading);
+            var sensors=Pick(Row("Knock Sensors"),"ksMode",0,"Disable","Enable");
+            bool active()=>sensors.SelectedIndex==1;
+            Cell(Row("Cylinder diameter","mm",active),"ksBore",86,0,1,1000);
+            Pick(Row("Input Sensitivity","",active),"ksSensitivity",0,
+                "GEN1 Equivalent Readings (lower knock values)","GEN2 Higher Sensitivity (higher knock values)").Width=325;
+            Section("Sensor assignment",active);
+            for(int i=1;i<=count.Items.Count;i++){
+                int cylinder=i;
+                Pick(Row($"Cylinder {i} knock sensor","",()=>cylinder<=Cylinders()),"ksSensor"+i,
+                    i<=2?0:i<=4?1:2,"Sensor 1","Sensor 2","Not used");
+            }
+            Section("Cylinder sensitivity adjustments");
+            var individual=Pick(Row("Individual sensitivity adjustments"),"ksIndividual",0,"Disable","Enable");
+            for(int i=1;i<=count.Items.Count;i++){
+                int cylinder=i;
+                Cell(Row($"Cylinder {i} adjustment","% of normal",()=>active()&&individual.SelectedIndex==1&&cylinder<=Cylinders()),
+                    "ksAdjust"+i,100,1,0,1000);
+            }
+            foreach(var input in new[]{sensors,individual,count})input.SelectedIndexChanged+=(_,_)=>Arrange();
+            page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+            scroll.Resize+=(_,_)=>Arrange();
+            ready=true;Arrange();return page;
+        }
         Section(ignitionTrim?"Individual cylinder adjustments":"Individual cylinder fuel adjustments");
         var adjustments=Pick(Row(ignitionTrim?"Cylinder adjustments":"Cylinder fuel adjustments"),ignitionTrim?"cyTrim":"cyFuel",0,"Disable","Enable, fixed values","Enable, tables");
         void Fixed(bool gain){
