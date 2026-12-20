@@ -125,6 +125,9 @@ internal sealed partial class StartWindow : Form
         var cyNode=fuelGroup.Nodes.Add(cyPage.Text);
         var usageNode=fuelGroup.Nodes.Add(usagePage.Text);
         var stagedNode=new TreeNode(L("fi6"));
+        var ignition=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Ignição","de"=>"Zündung","fr"=>"Allumage",_=>"Ignition"});
+        var igPage=IgnitionSettingsPage((ComboBox)editor.Controls.Find("count",true).Single());
+        var igNode=ignition.Nodes.Add(igPage.Text);
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
@@ -212,7 +215,7 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=diagnostics) return;
+            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -242,6 +245,7 @@ internal sealed partial class StartWindow : Form
             ecPage.Visible=tree.SelectedNode==ecNode;
             cyPage.Visible=tree.SelectedNode==cyNode;
             usagePage.Visible=tree.SelectedNode==usageNode;
+            igPage.Visible=tree.SelectedNode==igNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -271,6 +275,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(ecPage);
         Controls.Add(cyPage);
         Controls.Add(usagePage);
+        Controls.Add(igPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);

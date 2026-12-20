@@ -618,6 +618,33 @@ internal static class StartChecks
             var alert=(Button)Find("configurationAlert");
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
+            tree.SelectedNode=tree.Nodes[4].Nodes[0];Application.DoEvents();
+            if(!Find("igTime").Visible||Find("igDuty").Visible||Find("igBank1").Visible||Find("igEvent1").Visible||
+               ReadCell("igVoltageValue0")!=150||ReadCell("igMapX5")!=199.9m||ReadCell("igFixed")!=10)
+                throw new InvalidOperationException("Ignition defaults");
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"ignition.png"));
+                SelectSetting("igCrankMode",1);SelectSetting("igMode",1);Application.DoEvents();
+                if(Find("igFixed").Visible||ReadCell("igCrankValue5")!=10||!Find("igCrankValue0").Visible||
+                   Find("igTime").Visible||ReadCell("igDwellY4")!=150||ReadCell("igDwellX0")!=8||
+                   Find("igCrankX0").ContextMenuStrip==null||Find("igDwellValue0").ContextMenuStrip==null)
+                    throw new InvalidOperationException("Ignition tables");
+                Find("igDwellValue0").Focus();Application.DoEvents();
+                Capture(form,Path.Combine(directory,"ignition-tables.png"));
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("igDwellView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("igDwellGraph").Visible!=(view!=0)||Find("igDwellGrid").Visible!=(view!=1)||
+                       ReadCell("igDwellValue0")!=3.730m||ReadCell("igDwellValue24")!=2.310m)
+                        throw new InvalidOperationException("Ignition surface");
+                    if(view==2){Find("igRange").Focus();Application.DoEvents();Capture(form,Path.Combine(directory,"ignition-3d.png"));}
+                }
+                SelectSetting("igCrankMode",0);SelectSetting("igMode",2);SelectSetting("igRange",1);
+                SelectSetting("igType",6);SelectSetting("igBank",2);SelectSetting("igEntry",1);Application.DoEvents();
+                if(!Find("igEvent1").Visible||!Find("igBank1").Visible||!Find("igDuty").Visible||Find("igMin").Visible||
+                   !Find("igAfter").Visible||ReadCell("igBefore")!=80||ReadCell("igDuty")!=50)
+                    throw new InvalidOperationException("Ignition conditional fields");
+                SelectSetting("igEntry",0);SelectSetting("igBank",0);SelectSetting("igType",3);SelectSetting("igRange",0);SelectSetting("igMode",0);
+            }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");
@@ -1016,7 +1043,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[4].Nodes[0] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[5].Nodes[0] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=fuelNodes[1];

@@ -7,7 +7,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage }
+    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings }
 
     internal static string TopicFile(HelpTopic topic)=>topic switch {
         HelpTopic.Engine=>"settings-configuration-engine_settings.html",
@@ -22,6 +22,7 @@ internal sealed partial class StartWindow
         HelpTopic.Advanced=>"settings-limits-advanced_warning_outputs.html",
         HelpTopic.OilCut=>"settings-limits-oil_pressure_cut.html",
         HelpTopic.Injection=>"settings-fuel-fuel_inj_general.html",
+        HelpTopic.IgnitionSettings=>"settings-ignition-ignition_settings.html",
         HelpTopic.FuelUsage=>"settings-fuel-virtual_fuel_tank.html",
         HelpTopic.CylinderAdjustments=>"settings-fuel-cylinder_adjustment.html",
         HelpTopic.EgtCorrection=>"settings-fuel-egt_correction.html",
@@ -103,7 +104,7 @@ internal sealed partial class StartWindow
         foreach(var topic in Enum.GetValues<HelpTopic>()){
             string file=TopicFile(topic),other=Path.Combine(folder,file);
             if(!File.Exists(other))continue;
-            string group=file.StartsWith("settings-configuration")?"Configuration":file.StartsWith("settings-fuel")?"Fuel":"Limits";
+            string group=file.StartsWith("settings-configuration")?"Configuration":file.StartsWith("settings-fuel")?"Fuel":file.StartsWith("settings-ignition")?"Ignition":"Limits";
             if(previous!=group)page.Append("<strong>").Append(group).Append("</strong>");
             previous=group;
             bool selected=Path.GetFileName(path)==file;
