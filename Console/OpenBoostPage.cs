@@ -215,6 +215,7 @@ internal sealed partial class StartWindow
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
             ShadeCells(cells);
             MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
+            for(int i=0;i<3;i++)frame.Controls.Find(key+"View"+i,true).Single().BringToFront();
         }
         Section("Boost control (simple/open loop)");
         var mode=Pick(Row("Boost control mode"),"obMode",1,"Disabled","Enable","Enable with digital input");

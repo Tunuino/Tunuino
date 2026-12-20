@@ -895,7 +895,10 @@ internal static class StartChecks
                 foreach(int view in new[]{1,2,0}){
                     ((Button)Find("ob1View"+view)).PerformClick();Application.DoEvents();
                     if(Find("ob1Grid").Visible!=(view!=1)||Find("ob1Graph").Visible!=(view!=0))throw new InvalidOperationException("Boost view");
-                    if(view==2)Capture(form,Path.Combine(directory,"boost-open-surface.png"));
+                    if(view==2){
+                        ((Panel)Find("openBoostPage")).Controls.OfType<Panel>().First(p=>p.AutoScroll).ScrollControlIntoView(Find("ob1Graph"));
+                        Application.DoEvents();Capture(form,Path.Combine(directory,"boost-open-surface.png"));
+                    }
                 }
                 foreach(string id in new[]{"obTps","obGear","obExtra"})((ComboBox)Find(id)).SelectedIndex=1;
                 ((ComboBox)Find("obTargets")).SelectedIndex=2;
