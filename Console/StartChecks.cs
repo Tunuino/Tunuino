@@ -866,6 +866,22 @@ internal static class StartChecks
                 ((Button)Find("outClearGP1")).PerformClick();
                 if(Find("outValueGP1").Text!="Disabled")throw new InvalidOperationException("Output clear");
             }
+            tree.SelectedNode=tree.Nodes[6].Nodes[1];Application.DoEvents();
+            foreach(string id in Enumerable.Range(1,12).Select(i=>"modeIGN"+i).Concat(new[]{"modeVoltage","modeBridge1","modeBridge2"})){
+                var mode=(ComboBox)Find(id);
+                if(!mode.Visible||mode.Enabled||mode.Items.Count!=2||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
+            }
+            if(Find("modeINJ1").Visible)throw new InvalidOperationException("Injection flyback");
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"output-modes.png"));
+                tree.SelectedNode=tree.Nodes[6].Nodes[0];
+                form.AssignOutput("INJ1","Boost solenoid (simple/open loop)");
+                tree.SelectedNode=tree.Nodes[6].Nodes[1];Application.DoEvents();
+                if(!Find("modeINJ1").Visible||Find("modeINJ1").Enabled||Find("modeINJ2").Visible)throw new InvalidOperationException("Flyback assignment");
+                ((Panel)Find("modeScroll")).ScrollControlIntoView(Find("modeINJ1"));Application.DoEvents();
+                Capture(form,Path.Combine(directory,"output-flyback.png"));
+                form.AssignOutput("INJ1","Injector output");
+            }
             tree.Nodes[6].Collapse();
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();

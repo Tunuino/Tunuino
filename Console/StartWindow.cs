@@ -177,6 +177,8 @@ internal sealed partial class StartWindow : Form
         }
         var outputPage=BuildOutputConfig(RefreshAssignments);
         var outputNode=outputs.Nodes.Add(outputPage.Text);
+        var modesPage=BuildOutputModes();
+        var modesNode=outputs.Nodes.Add(modesPage.Text);
         void ShowStaged(bool enabled){
             stagedEnabled=enabled;RefreshAssignments();
             if(enabled && stagedNode.Parent==null)fuelGroup.Nodes.Insert(1,stagedNode);
@@ -297,6 +299,7 @@ internal sealed partial class StartWindow : Form
             targetPage.Visible=tree.SelectedNode==targetNode;
             idleSettingsPage.Visible=tree.SelectedNode==idleSettingsNode;
             outputPage.Visible=tree.SelectedNode==outputNode;
+            modesPage.Visible=tree.SelectedNode==modesNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -337,6 +340,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(targetPage);
         Controls.Add(idleSettingsPage);
         Controls.Add(outputPage);
+        Controls.Add(modesPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);
