@@ -619,6 +619,22 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[11];Application.DoEvents();
+            var usageSource=(ComboBox)Find("fuSource");
+            if(!usageSource.Visible||usageSource.SelectedIndex!=0||usageSource.Items.Count!=3||
+                ReadCell("fuFlow")!=0||ReadCell("fuLow")!=0||ReadCell("fuStep")!=0||ReadCell("fuVolume")!=60||
+                Find("fuResetUsed").Enabled||Find("fuResetAverage").Enabled)
+                throw new InvalidOperationException("Fuel usage defaults");
+            Capture(form,Path.Combine(directory,code+"-fuel-usage.png"));
+            foreach(int index in new[]{1,0,2}){
+                usageSource.SelectedIndex=index;
+                if(!Find("fuVolume").Visible||!Find("fuLow").Visible||ReadCell("fuVolume")!=60)
+                    throw new InvalidOperationException("Fuel source");
+            }
+            ((NumericUpDown)Find("fuFlow")).Value=-1.2m;
+            ((NumericUpDown)Find("fuLow")).Value=2.3m;
+            ((NumericUpDown)Find("fuVolume")).Value=45.25m;
+            ((NumericUpDown)Find("fuStep")).Value=1.75m;
             tree.SelectedNode=fuelNodes[10];Application.DoEvents();
             if(Find("cyGain1").Visible||Find("cyFuel1_Grid").Visible||Find("cyAngle1_Value").Visible)throw new InvalidOperationException("Cylinder disabled");
             if(code=="en"){
@@ -978,9 +994,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=11)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=12)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=12)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=13)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -1012,7 +1028,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=11 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=12 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
@@ -1036,6 +1052,12 @@ internal static class StartChecks
                 restored.Close();
             }
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
+            if(((ComboBox)reopened.Controls.Find("fuSource",true).Single()).SelectedIndex!=2||
+                ((NumericUpDown)reopened.Controls.Find("fuFlow",true).Single()).Value!=-1.2m||
+                ((NumericUpDown)reopened.Controls.Find("fuLow",true).Single()).Value!=2.3m||
+                ((NumericUpDown)reopened.Controls.Find("fuVolume",true).Single()).Value!=45.25m||
+                ((NumericUpDown)reopened.Controls.Find("fuStep",true).Single()).Value!=1.75m)
+                throw new InvalidOperationException("Fuel usage persistence");
             if(((NumericUpDown)reopened.Controls.Find("faRateValue0",true).Single()).Value!=.55m)throw new InvalidOperationException("Adaptation persistence");
             if(((NumericUpDown)reopened.Controls.Find("lcPosValue0",true).Single()).Value!=29)throw new InvalidOperationException("Lambda persistence");
             if(((NumericUpDown)reopened.Controls.Find("manualPump",true).Single()).Value!=1.2m)throw new InvalidOperationException("Prime persistence");
