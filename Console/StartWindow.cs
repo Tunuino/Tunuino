@@ -117,9 +117,11 @@ internal sealed partial class StartWindow : Form
         var adaptation=AdaptationPage();
         var overrun=OverrunPage();
         var ecPage=EgtCorrectionPage();
+        var cyPage=CylinderAdjustmentsPage((ComboBox)editor.Controls.Find("count",true).Single());
         var adaptNode=fuelGroup.Nodes.Add(adaptation.Text);
         var overrunNode=fuelGroup.Nodes.Add(overrun.Text);
         var ecNode=fuelGroup.Nodes.Add(ecPage.Text);
+        var cyNode=fuelGroup.Nodes.Add(cyPage.Text);
         var stagedNode=new TreeNode(L("fi6"));
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -236,6 +238,7 @@ internal sealed partial class StartWindow : Form
             adaptation.Visible=tree.SelectedNode==adaptNode;
             overrun.Visible=tree.SelectedNode==overrunNode;
             ecPage.Visible=tree.SelectedNode==ecNode;
+            cyPage.Visible=tree.SelectedNode==cyNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -263,6 +266,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(adaptation);
         Controls.Add(overrun);
         Controls.Add(ecPage);
+        Controls.Add(cyPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);

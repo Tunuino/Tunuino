@@ -619,6 +619,41 @@ internal static class StartChecks
             var problems=(DataGridView)Find("tuneProblemList");
             if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
             var fuelNodes=tree.Nodes[3].Nodes;
+            tree.SelectedNode=fuelNodes[10];Application.DoEvents();
+            if(Find("cyGain1").Visible||Find("cyFuel1_Grid").Visible||Find("cyAngle1_Value").Visible)throw new InvalidOperationException("Cylinder disabled");
+            if(code=="en"){
+                var cylinderPicker=(ComboBox)Find("count");
+                int originalCount=cylinderPicker.SelectedIndex;
+                cylinderPicker.SelectedIndex=3;
+                SelectSetting("cyFuel",1);SelectSetting("cyAngle",1);Application.DoEvents();
+                if(!Find("cyGain4").Visible||Find("cyOffset5").Visible||!Find("cyAngle4_Value").Visible||Find("cyAngle5_Value").Visible)
+                    throw new InvalidOperationException("Cylinder count");
+                Capture(form,Path.Combine(directory,"cylinder-fixed.png"));
+                ((NumericUpDown)Find("cyOffset2")).Value=-.15m;
+                SelectSetting("cyFuel",2);Application.DoEvents();
+                if(ReadCell("cyFuel1_Rpm4")!=7000||ReadCell("cyFuel1_Map1")!=700||ReadCell("cyFuel1_Map0")!=20||Find("cyGain4").Visible)
+                    throw new InvalidOperationException("Cylinder axes");
+                Capture(form,Path.Combine(directory,"cylinder-table.png"));
+                ((NumericUpDown)Find("cyFuel1_Value0")).Value=1.5m;
+                if(ReadCell("cyFuel2_Value0")!=0||ReadCell("cyAngle1_Value")!=0)throw new InvalidOperationException("Cylinder isolation");
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("cyFuel1_View"+view)).PerformClick();Application.DoEvents();
+                    if(Find("cyFuel1_Graph").Visible!=(view!=0)||Find("cyFuel1_Grid").Visible!=(view!=1))throw new InvalidOperationException("Cylinder surface");
+                    if(view==2)Capture(form,Path.Combine(directory,"cylinder-surface.png"));
+                }
+                ((NumericUpDown)Find("cyFuel1_Value0")).Value=0;
+                Find("cyFuel1_Map1").Focus();Application.DoEvents();
+                if(!Find("cyFuel1_Section").Visible)throw new InvalidOperationException("Cylinder section");
+                SelectSetting("cyFuel",1);
+                if(ReadCell("cyOffset2")!=-.15m)throw new InvalidOperationException("Cylinder fixed isolation");
+                ((NumericUpDown)Find("cyOffset2")).Value=0;
+                SelectSetting("cyFuel",0);
+                ((StartWindow.AxisButton)Find("cyAngle1_ExtraXSlot")).AddSource("RPM");
+                ((StartWindow.AxisButton)Find("cyAngle1_ExtraExpandedYSlot")).AddSource("MAP (kPa)");
+                ((Button)Find("cyAngle1_ExtraView2")).PerformClick();Application.DoEvents();
+                if(!Find("cyAngle1_ExtraGraph").Visible)throw new InvalidOperationException("Cylinder angle surface");
+                SelectSetting("cyAngle",0);cylinderPicker.SelectedIndex=originalCount;
+            }
             tree.SelectedNode=fuelNodes[9];Application.DoEvents();
             if(ReadCell("ecRpm")!=3000||ReadCell("ecMap")!=200||ReadCell("ecListValue3")!=12||ReadCell("ecListX7")!=1200||Find("ecTableValue0").Visible)
                 throw new InvalidOperationException("EGT initial values");
@@ -938,9 +973,9 @@ internal static class StartChecks
             Inj("wuTime5").Value=0.125m;
             Inj("wu4x1").Value=-30;Inj("wuTime5").Value=0.5m;
             tree.SelectedNode=fuelNodes[0];Application.DoEvents();
-            if(fuelNodes.Count!=10)throw new InvalidOperationException("Staging disabled");
+            if(fuelNodes.Count!=11)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
-            if(fuelNodes.Count!=11)throw new InvalidOperationException("Staging enabled");
+            if(fuelNodes.Count!=12)throw new InvalidOperationException("Staging enabled");
             tree.SelectedNode=fuelNodes[1];
             Application.DoEvents();
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
@@ -972,7 +1007,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=10 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=11 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();

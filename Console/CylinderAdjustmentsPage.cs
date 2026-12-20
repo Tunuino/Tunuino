@@ -1,0 +1,177 @@
+using System.Text.Json;
+
+namespace Tunuino;
+
+internal sealed partial class StartWindow
+{
+    private Panel CylinderAdjustmentsPage(ComboBox count)
+    {
+        string lang=language.Attribute("id")!.Value;
+        string heading=lang switch{"pt"=>"Ajustes por cilindro","de"=>"Zylinderanpassungen","fr"=>"Réglages par cylindre",_=>"Cylinder Adjustments"};
+        var page=new Panel {Name="cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
+        var title=Caption(heading,0,0,500,26);
+        title.Padding=new Padding(12,0,0,0);
+        title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
+        title.Dock=DockStyle.Top;
+        string offline=L("fi44");
+        var status=Caption(offline,0,0,600,26);
+        status.Dock=DockStyle.Bottom;
+        status.Padding=new Padding(12,0,0,0);
+        page.Controls.AddRange([scroll,title,status]);
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"fuel-cylinderAdjustments.json");
+        var data=new Dictionary<string,decimal>();
+        var source=file;
+        if(source!=null && File.Exists(source)){
+            try{data=JsonSerializer.Deserialize<Dictionary<string,decimal>>(File.ReadAllText(source))??throw new InvalidDataException();}
+            catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException){
+                status.Text=L("revError");scroll.Enabled=false;
+            }
+        }
+        var axes=new List<NumericUpDown[]>();
+        void Save(){
+            if(axes.Any(row=>row.Zip(row.Skip(1)).Any(pair=>pair.First.Value>=pair.Second.Value))){
+                status.Text=L("fi45");return;
+            }
+            if(!scroll.Enabled)return;
+            status.Text=offline;
+            if(file==null)return;
+            var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try{
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+                File.WriteAllText(tmp,JsonSerializer.Serialize(data));
+                File.Move(tmp,file,true);
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");}
+            finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        }
+        Panel Group(string text){
+            var box=new Panel {BackColor=PanelColor,Width=710};
+            var label=Caption(text,10,0,500,18);
+            label.AutoSize=true;label.Padding=new Padding(5,0,5,0);
+            box.Controls.Add(label);
+            box.Paint+=(_,e)=>{
+                using var pen=new Pen(Accent,1.4f);
+                e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                e.Graphics.DrawRoundedRectangle(pen,new Rectangle(1,8,box.Width-3,box.Height-10),new Size(7,7));
+            };
+            box.Resize+=(_,_)=>box.Invalidate();
+            scroll.Controls.Add(box);
+                return box;
+        }
+        void Help(Panel owner,int x,int y){
+            var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
+            BindHelp(link,HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
+        }
+        Label Center(Panel owner,string text,int x,int y,int width){
+            var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
+            owner.Controls.Add(label);return label;
+        }
+        decimal Read(string key,decimal initial,decimal min,decimal max){
+            decimal n=data.GetValueOrDefault(key,initial);
+            if(n<min||n>max){scroll.Enabled=false;status.Text=L("revError");return initial;}
+            return data[key]=n;
+        }
+        ComboBox Pick(Panel row,string key,int initial,params string[] items){
+            var c=new ComboBox{Name=key,Left=200,Width=165,DropDownStyle=ComboBoxStyle.DropDownList};
+            c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
+            c.SelectedIndexChanged+=(_,_)=>{data[key]=c.SelectedIndex;Save();};
+            row.Controls.Add(c);return c;
+        }
+        NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
+            var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
+                Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
+                Left=x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
+            n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
+            owner.Controls.Add(n);return n;
+        }
+        
+        var groups=new List<(Panel box,List<(Panel field,Func<bool> show)> fields)>();
+        var conditions=new Dictionary<Panel,Func<bool>>();
+        void Section(string text,Func<bool>? condition=null){
+            var box=Group(text);
+            conditions[box]=condition??(()=>true);
+            groups.Add((box,new()));
+        }
+        Panel Row(string text,string unit="",Func<bool>? show=null){
+            var row=new Panel{Left=10,Width=680,Height=25};
+            row.Controls.Add(Caption(text,0,0,174,23));Help(row,176,0);
+            if(unit!="")row.Controls.Add(Caption(unit,306,0,315,23));
+            groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
+        }
+        TableFrame Table(string text,int height,Func<bool>? show=null){
+            var t=new TableFrame{Height=height};
+            t.Attach(groups[^1].box,Caption(text,12,0,270,18),22);
+            groups[^1].fields.Add((t,show??(()=>true)));
+            return t;
+        }
+        bool arranging=false,ready=false;
+        void Arrange(){
+            if(!ready||arranging)return;
+            arranging=true;
+            try{
+                int top=scroll.AutoScrollPosition.Y+4;
+                foreach(var (box,fields) in groups){
+                    bool visible=conditions[box]();
+                    box.Visible=visible;if(!visible)continue;
+                    int y=23;
+                    foreach(var (field,show) in fields){
+                        bool on=show();field.Visible=on;if(!on)continue;
+                        field.Top=y;y+=field.Height+(field is TableFrame?8:1);
+                    }
+                    box.SetBounds(10+scroll.AutoScrollPosition.X,top,Math.Max(710,scroll.ClientSize.Width-28),y+7);
+                    top=box.Bottom+5;
+                }
+            }finally{arranging=false;}
+        }
+        int Cylinders()=>count.SelectedIndex+1;
+        Section("Individual cylinder fuel adjustments");
+        var fuel=Pick(Row("Cylinder fuel adjustments"),"cyFuel",0,"Disable","Enable, fixed values","Enable, tables");
+        void Fixed(bool gain){
+            Section(gain?"Gain":"Offset",()=>fuel.SelectedIndex==1);
+            for(int i=1;i<=count.Items.Count;i++){
+                int cylinder=i;
+                var row=Row($"Output {i} "+(gain?"gain":"offset"),gain?"+/- %":"+/- ms",()=>cylinder<=Cylinders());
+                Cell(row,(gain?"cyGain":"cyOffset")+i,0,gain?1:2,-100,100);
+            }
+        }
+        Fixed(true);Fixed(false);
+        void FuelTable(int cylinder){
+            string key="cyFuel"+cylinder+"_";
+            Section($"Cylinder {cylinder} adjustment",()=>fuel.SelectedIndex==2&&cylinder<=Cylinders());
+            var frame=Table("Cylinder fuel adjustment",142);
+            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=435,Height=118};
+            var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
+            frame.Controls.AddRange([grid,graph]);
+            Help(grid,3,0);
+            Center(grid,"% +/-",90,0,290);Center(grid,"RPM (rpm)",90,93,290);
+            grid.Paint+=(_,e)=>{
+                var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,87);e.Graphics.RotateTransform(-90);
+                e.Graphics.DrawString("MAP (kPa)",Font,Brushes.White,0,0);e.Graphics.Restore(state);
+            };
+            var rpm=Enumerable.Range(0,5).Select(i=>Cell(grid,key+"Rpm"+i,1000+1500*i,0,0,50000,90+58*i,69,58)).ToArray();
+            var map=Enumerable.Range(0,2).Select(i=>Cell(grid,key+"Map"+i,20+680*i,1,0,5000,24,46-23*i,66)).ToArray();
+            foreach(var axis in new[]{rpm,map}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
+            var cells=Enumerable.Range(0,10).Select(i=>Cell(grid,key+"Value"+i,0,1,-100,100,90+58*(i%5),23+23*(i/5),58)).ToArray();
+            foreach(var row in cells.Chunk(5))EditRow(row,false,rpm);
+            ShadeCells(cells);
+            MatrixViews(key,frame,grid,graph,cells,rpm,map,()=>"% +/-",()=>"RPM",()=>"MAP (kPa)",Arrange);
+        }
+        for(int i=1;i<=count.Items.Count;i++)FuelTable(i);
+        Section("Individual cylinder injection angle adjustments");
+        var angle=Pick(Row("Cylinder angle adjustments"),"cyAngle",0,"Disable","Enable, tables");
+        void AngleTable(int cylinder){
+            string key="cyAngle"+cylinder+"_";
+            Section($"Cylinder {cylinder} angle adjustment",()=>angle.SelectedIndex==1&&cylinder<=Cylinders());
+            var frame=Table("Cylinder angle adjustment",106);
+            Help(frame,8,16);Center(frame,"degrees +/-",40,15,170);
+            var n=Cell(frame,key+"Value",0,1,-720,720,94,37,58);
+            EditRow([n]);ShadeCells([n]);
+            AttachAxes(frame,key,()=>Snapshot([n],[],"","degrees +/-"),new Rectangle(36,37,58,23),Arrange,[n.ContextMenuStrip],scalar:true);
+        }
+        for(int i=1;i<=count.Items.Count;i++)AngleTable(i);
+        foreach(var c in new[]{fuel,angle,count})c.SelectedIndexChanged+=(_,_)=>Arrange();
+        page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+        scroll.Resize+=(_,_)=>Arrange();
+        ready=true;Arrange();return page;
+    }
+}
