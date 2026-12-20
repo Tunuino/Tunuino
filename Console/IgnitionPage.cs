@@ -4,7 +4,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel IgnitionSettingsPage(ComboBox count,bool correction=false,bool idle=false,bool acceleration=false,bool targetRpm=false)
+    private Panel IgnitionSettingsPage(ComboBox count,bool correction=false,bool idle=false,bool acceleration=false,bool targetRpm=false,bool idleSettings=false)
     {
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Definições de ignição","de"=>"Zündeinstellungen","fr"=>"Réglages d’allumage",_=>"Ignition settings"};
@@ -12,7 +12,8 @@ internal sealed partial class StartWindow
         if(idle)heading=lang switch{"pt"=>"Bloqueio da ignição/controlo do ralenti","de"=>"Zündsperre/Leerlaufregelung","fr"=>"Verrouillage d’allumage/ralenti",_=>"Ignition lock/idle control"};
         if(acceleration)heading=lang switch{"pt"=>"Correção da ignição na aceleração","de"=>"Zündkorrektur bei Beschleunigung","fr"=>"Correction d’allumage en accélération",_=>"Ignition acc correction"};
         if(targetRpm)heading=lang switch{"pt"=>"RPM alvo do ralenti","de"=>"Leerlauf-Solldrehzahl","fr"=>"Régime cible de ralenti",_=>"Idle control target RPM"};
-        var page=new Panel {Name=targetRpm?"idleTargetPage":acceleration?"ignitionAccPage":idle?"ignitionIdlePage":correction?"ignitionCorrectionPage":"ignitionSettingsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        if(idleSettings)heading=lang switch{"pt"=>"Definições do ralenti","de"=>"Leerlaufeinstellungen","fr"=>"Réglages du ralenti",_=>"Idle control settings"};
+        var page=new Panel {Name=idleSettings?"idleSettingsPage":targetRpm?"idleTargetPage":acceleration?"ignitionAccPage":idle?"ignitionIdlePage":correction?"ignitionCorrectionPage":"ignitionSettingsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
@@ -23,7 +24,7 @@ internal sealed partial class StartWindow
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,targetRpm?"idle-target-rpm.json":acceleration?"ignition-acc.json":idle?"ignition-idle.json":correction?"ignition-correction.json":"ignition-settings.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,idleSettings?"idle-settings.json":targetRpm?"idle-target-rpm.json":acceleration?"ignition-acc.json":idle?"ignition-idle.json":correction?"ignition-correction.json":"ignition-settings.json");
         var data=new Dictionary<string,decimal>();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -64,7 +65,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,targetRpm?HelpTopic.IdleTarget:acceleration?HelpTopic.IgnitionAcc:idle?HelpTopic.IgnitionIdle:correction?HelpTopic.IgnitionCorrection:HelpTopic.IgnitionSettings);owner.Controls.Add(link);
+            BindHelp(link,idleSettings?HelpTopic.IdleSettings:targetRpm?HelpTopic.IdleTarget:acceleration?HelpTopic.IgnitionAcc:idle?HelpTopic.IgnitionIdle:correction?HelpTopic.IgnitionCorrection:HelpTopic.IgnitionSettings);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -98,7 +99,7 @@ internal sealed partial class StartWindow
         }
         Panel Row(string text,string unit="",Func<bool>? show=null){
             var row=new Panel{Left=10,Width=680,Height=25};
-            row.Controls.Add(Caption(text,0,0,idle?221:174,23));if(!targetRpm||text!="RPM Adjust Table")Help(row,idle?223:176,0);
+            row.Controls.Add(Caption(text,0,0,idle?221:174,23));if(text!="RPM Adjust Table"&&text!="Duty Adjust Table")Help(row,idle?223:176,0);
             if(unit!="")row.Controls.Add(Caption(unit,idle?353:306,0,315,23));
             groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
         }
@@ -128,10 +129,10 @@ internal sealed partial class StartWindow
             }finally{arranging=false;}
         }
         void Curve(string key,string name,string axisName,string unit,decimal[] temps,decimal[] limits,int digits,Func<bool> show){
-            bool legacy=!targetRpm&&!idle&&!correction&&key!="igCrank";
+            bool legacy=!idleSettings&&!targetRpm&&!idle&&!correction&&key!="igCrank";
             int cw=idle||correction?46:58;
             var frame=Table(name,106,show);
-            Help(frame,8,16);Center(frame,unit,98,15,cw*temps.Length);Center(frame,axisName,98,82,cw*temps.Length);
+            if(!idleSettings)Help(frame,8,16);Center(frame,unit,98,15,cw*temps.Length);Center(frame,axisName,98,82,cw*temps.Length);
             var selector=new Button{Name=key+"Slice",Left=40,Top=36,Width=58,Height=23,FlatStyle=FlatStyle.Flat,
                 BackColor=Color.White,AccessibleName="Section graph view",UseVisualStyleBackColor=false};
             selector.FlatAppearance.BorderColor=Color.LightGray;
@@ -139,7 +140,7 @@ internal sealed partial class StartWindow
             frame.Controls.AddRange([selector,section,new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White}]);
             var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,digits,idle?-30000:legacy?0:-100,idle?30000:2500,98+cw*i,59,cw)).ToArray();
             axes.Add(xs);
-            var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,targetRpm?0:1,targetRpm||legacy?0:-100,targetRpm?30000:legacy?1000:180,98+cw*i,36,cw)).ToArray();
+            var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,targetRpm?0:1,targetRpm||legacy||idleSettings?0:-100,idleSettings?100:targetRpm?30000:legacy?1000:180,98+cw*i,36,cw)).ToArray();
             section.Paint+=(_,e)=>{
                 var axis=xs;
                 var data=cells.Select(c=>c.Value).ToArray();
@@ -213,6 +214,79 @@ internal sealed partial class StartWindow
             }
             }
 
+        if(idleSettings){
+            Section("Idle control");
+            var loop=Pick(Row("Control"),"iscMode",0,"Open loop","Closed loop, single mode (air or ignition)","Closed loop, dual mode (air AND ignition)","Test mode");
+            loop.Width=290;
+            bool Normal()=>loop.SelectedIndex!=3;
+            bool Closed()=>loop.SelectedIndex is 1 or 2;
+            var startDuty=Pick(Row("After start duty mode","",Normal),"iscStart",0,"Fixed values","Table");
+            bool FixedStart()=>Normal()&&startDuty.SelectedIndex==0;
+            Cell(Row("Idle Crank Duty","%",FixedStart),"iscCrank",90,1,0,100);
+            Cell(Row("Idle Afterstart Hold Time","s",FixedStart),"iscHold",.5m,1,0,600);
+            Cell(Row("Idle Stepper DutyTest","%",()=>!Normal()),"iscTest",100,1,0,100);
+
+            const string mapKey="iscAfter";
+            var mapFrame=Table("After start idle duty",210,()=>Normal()&&!FixedStart());
+            var dutyGrid=new Panel{Name=mapKey+"Grid",Left=7,Top=17,Width=438,Height=187};
+            var dutyGraph=new SurfacePanel{Name=mapKey+"Graph",Visible=false};
+            mapFrame.Controls.AddRange([dutyGrid,dutyGraph]);
+            Center(dutyGrid,"(idle duty %)",90,0,348);
+            Center(dutyGrid,"Engine runtime (sec)",90,162,348);
+            dutyGrid.Paint+=(_,e)=>{
+                var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,136);e.Graphics.RotateTransform(-90);
+                e.Graphics.DrawString("Coolant temp (°C)",Font,Brushes.White,0,0);e.Graphics.Restore(state);
+            };
+            var seconds=Enumerable.Range(0,6).Select(i=>Cell(dutyGrid,mapKey+"X"+i,i*4,1,0,30000,90+58*i,138,58)).ToArray();
+            var coolant=Enumerable.Range(0,5).Select(i=>Cell(dutyGrid,mapKey+"Y"+i,i*20,1,-100,300,24,115-23*i,66)).ToArray();
+            foreach(var axis in new[]{seconds,coolant}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
+            decimal[] duties=[70,20,0,0,0,0, 77.5m,33.8m,16.9m,0,0,0, 85,47.5m,23.8m,10,0,0, 92.5m,61.2m,30.6m,20,0,0, 100,75,50,25,20,0];
+            var dutyCells=duties.Select((v,i)=>Cell(dutyGrid,mapKey+"Value"+i,v,1,0,100,90+58*(i%6),23+23*(i/6),58)).ToArray();
+            foreach(var row in dutyCells.Chunk(6))EditRow(row,false,seconds);
+            ShadeCells(dutyCells);
+            MatrixViews(mapKey,mapFrame,dutyGrid,dutyGraph,dutyCells,seconds,coolant,()=>"(idle duty %)",()=>"Engine runtime (sec)",()=>"Coolant temp (°C)",Arrange);
+            Curve("iscOpen","Open loop idle duty","Coolant temp (°C)","(idle duty %)",[-30,-10,0,15,30,50,70,90],[40,36.7m,35,32.5m,30,26.7m,23.3m,20],1,Normal);
+            var dutyMode=Pick(Row("Duty Adjust Table","",Normal),"iscAdjustMode",0,"Disabled","Enabled");
+            var adjust=Table("Duty Adjust",106,()=>Normal()&&dutyMode.SelectedIndex==1);
+            Center(adjust,"(+/- %)",98,15,160);
+            var delta=Cell(adjust,"iscAdjustValue",0,1,-100,100,98,36,58);
+            EditRow([delta]);ShadeCells([delta]);
+            adjust.Controls.Add(new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White});
+            AttachAxes(adjust,"iscAdjust",()=>Snapshot([delta],[],"","(+/- %)"),new Rectangle(40,36,58,23),Arrange,[delta.ContextMenuStrip],scalar:true);
+            adjust.Controls.Find("iscAdjustExtraXSlot",false).Single().SetBounds(delta.Left,delta.Bottom,delta.Width,delta.Height);
+            Cell(Row("AC Idle up","%",Normal),"iscAc",6,1,0,100);
+            Cell(Row("Clutch Idle up","%",Normal),"iscClutch",0,1,0,100);
+            Cell(Row("Radiator Fan Idle up","%",Normal),"iscFan",0,1,0,100);
+            Cell(Row("Close Above MAP","kPa",Normal),"iscMap",500,1,0,5000);
+            Section("Closed loop",Closed);
+            Cell(Row("Control deadband","RPM"),"iscBand",25,0,0,30000);
+            Cell(Row("Disable over RPM","target + RPM"),"iscRpm",800,0,0,30000);
+            Cell(Row("Disable over TPS","%"),"iscTps",.5m,1,0,100);
+            Cell(Row("Disable over speed","km/h"),"iscSpeed",300,1,0,1000);
+            Cell(Row("Activation delay","sec"),"iscDelay",0,1,0,600);
+            Section("Closed loop conditions",Closed);
+            Cell(Row("Min CLT","°C"),"iscClt",0,1,-100,300);
+            Cell(Row("Min Runtime","sec"),"iscRuntime",0,1,0,30000);
+            Section("Closed loop ramp down",Closed);
+            Cell(Row("Ramp down time","sec"),"iscRamp",0,1,0,600);
+            Section("Closed loop PID",Closed);
+            Cell(Row("P Gain","%/100rpm"),"iscP",25,1,0,1000);
+            Cell(Row("I Gain","%/100rpm/sec"),"iscI",5,1,0,1000);
+            Cell(Row("D Gain","%/100rpm/sec"),"iscD",20,1,0,1000);
+            Section("Closed loop control range",Closed);
+            Pick(Row("Range mode"),"iscRange",0,"Absolute position","Relative to open loop position").Width=235;
+            Cell(Row("Min PID Range","%"),"iscMin",0,1,-100,100);
+            Cell(Row("Max PID Range","%"),"iscMax",100,1,-100,100);
+            Section("Closed loop PID, slow air follow",()=>loop.SelectedIndex==2);
+            var secondary=Pick(Row("Secondary Air PID control"),"iscSecondary",1,"Disabled (fixed air flow)","Enabled (corrects air flow)");
+            secondary.Width=225;
+            Cell(Row("P Gain","%/%",()=>secondary.SelectedIndex==1),"iscAirP",20,1,0,1000);
+            Cell(Row("I Gain","%/%/sec",()=>secondary.SelectedIndex==1),"iscAirI",20,1,0,1000);
+            foreach(var option in new[]{loop,startDuty,dutyMode,secondary})option.SelectedIndexChanged+=(_,_)=>Arrange();
+            page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+            scroll.Resize+=(_,_)=>Arrange();
+            ready=true;Arrange();return page;
+        }
         if(targetRpm){
             Section(heading);
             Curve("idleTarget","Idle RPM Target","Coolant temp (°C)","(rpm)",

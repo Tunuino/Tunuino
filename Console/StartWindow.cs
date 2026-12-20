@@ -145,10 +145,17 @@ internal sealed partial class StartWindow : Form
         var idleGroup=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Controlo do ralenti","de"=>"Leerlaufregelung","fr"=>"Contrôle du ralenti",_=>"Idle control"});
         var targetPage=IgnitionSettingsPage((ComboBox)editor.Controls.Find("count",true).Single(),targetRpm:true);
         var targetNode=new TreeNode(targetPage.Text);
+        var idleSettingsPage=IgnitionSettingsPage((ComboBox)editor.Controls.Find("count",true).Single(),idleSettings:true);
+        var idleSettingsNode=new TreeNode(idleSettingsPage.Text);
         var angleMode=(ComboBox)idleIgnPage.Controls.Find("igIdleMode",true).Single();
         void UpdateIdleMenu(){
+            if(angleMode.SelectedIndex!=2 && idleSettingsNode.Parent!=null){
+                if(tree.SelectedNode==idleSettingsNode)tree.SelectedNode=idleIgnNode;
+                idleSettingsNode.Remove();
+            }
             if(angleMode.SelectedIndex>0){
                 if(targetNode.Parent==null)idleGroup.Nodes.Add(targetNode);
+                if(angleMode.SelectedIndex==2 && idleSettingsNode.Parent==null)idleGroup.Nodes.Add(idleSettingsNode);
             }else{
                 if(tree.SelectedNode==targetNode)tree.SelectedNode=idleIgnNode;
                 targetNode.Remove();
@@ -282,6 +289,7 @@ internal sealed partial class StartWindow : Form
             sensingPage.Visible=tree.SelectedNode==sensingNode;
             kcPage.Visible=tree.SelectedNode==kcNode;
             targetPage.Visible=tree.SelectedNode==targetNode;
+            idleSettingsPage.Visible=tree.SelectedNode==idleSettingsNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -320,6 +328,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(sensingPage);
         Controls.Add(kcPage);
         Controls.Add(targetPage);
+        Controls.Add(idleSettingsPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);

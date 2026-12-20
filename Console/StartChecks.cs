@@ -670,7 +670,38 @@ internal static class StartChecks
             if(Find("igIdleMap").Visible||Find("igIdleFrom").Visible||!Find("igIdleAdvance").Visible||ReadCell("igIdleRetard")!=-10||ReadCell("igIdleAdvance")!=35)
                 throw new InvalidOperationException("Idle control");
             if(code=="en")Capture(form,Path.Combine(directory,"idle-control.png"));
-            if(idleMenu.Nodes.Count!=1)throw new InvalidOperationException("Idle target controlled");
+            if(idleMenu.Nodes.Count!=2)throw new InvalidOperationException("Idle target controlled");
+            idleMenu.Expand();tree.SelectedNode=idleMenu.Nodes[1];Application.DoEvents();
+            if(!Find("iscCrank").Visible||ReadCell("iscCrank")!=90||ReadCell("iscHold")!=.5m||Find("iscBand").Visible||
+               ReadCell("iscOpenValue1")!=36.7m||ReadCell("iscOpenX7")!=90||Find("iscAdjustValue").Visible||
+               Find("iscOpenValue0").ContextMenuStrip==null||Find("iscOpenX0").ContextMenuStrip==null)
+                throw new InvalidOperationException("Idle duty defaults");
+            if(code=="en"){
+                void SwitchIdle(string id,int value){SelectSetting("isc"+id,value);Application.DoEvents();}
+                Capture(form,Path.Combine(directory,"isc-open.png"));
+                SwitchIdle("Mode",1);
+                if(!Find("iscBand").Visible||Find("iscSecondary").Visible||ReadCell("iscP")!=25||ReadCell("iscI")!=5||ReadCell("iscD")!=20)
+                    throw new InvalidOperationException("Single loop");
+                SwitchIdle("Mode",2);SwitchIdle("Start",1);SwitchIdle("AdjustMode",1);
+                if(Find("iscCrank").Visible||!Find("iscAirP").Visible||!Find("iscAdjustValue").Visible||ReadCell("iscAfterValue13")!=47.5m||
+                    ReadCell("iscAfterX5")!=20||ReadCell("iscAfterY4")!=80||ReadCell("iscAfterValue29")!=0||
+                    new[]{"AfterX0","AfterY0","AfterValue0","AfterGraph","AdjustValue"}.Any(k=>Find("isc"+k).ContextMenuStrip==null))
+                    throw new InvalidOperationException("Dual loop");
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("iscAfterView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("iscAfterGrid").Visible!=(view!=1)||Find("iscAfterGraph").Visible!=(view!=0))throw new InvalidOperationException("Idle view");
+                    Capture(form,Path.Combine(directory,"isc-after-"+view+".png"));
+                }
+                SwitchIdle("Secondary",0);
+                if(Find("iscAirI").Visible)throw new InvalidOperationException("Air PID");
+                SwitchIdle("Secondary",1);SwitchIdle("Mode",3);
+                if(!Find("iscTest").Visible||Find("iscOpenValue0").Visible||Find("iscBand").Visible||Find("iscAdjustValue").Visible)
+                    throw new InvalidOperationException("Idle test mode");
+                SwitchIdle("Mode",0);SwitchIdle("AdjustMode",0);SwitchIdle("Start",0);
+            }
+            SelectSetting("igIdleMode",1);Application.DoEvents();
+            if(idleMenu.Nodes.Count!=1||Find("iscMode").Visible)throw new InvalidOperationException("Idle settings hidden");
+            SelectSetting("igIdleMode",2);
             idleMenu.Expand();tree.SelectedNode=idleMenu.Nodes[0];Application.DoEvents();
             if(!Find("idleTargetValue0").Visible||Find("idleAdjustValue").Visible||
                ReadCell("idleAcUp")!=100||ReadCell("idleClutchUp")!=0||
