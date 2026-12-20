@@ -641,6 +641,13 @@ internal static class StartChecks
                     if(Find("ecTableExtraGraph").Visible!=(view!=0)||Find("ecTableExtraGrid").Visible!=(view!=1))throw new InvalidOperationException("EGT view");
                     if(view==2)Capture(form,Path.Combine(directory,"egt-surface.png"));
                 }
+                if(Find("ecTableExtraRestore").Visible)throw new InvalidOperationException("EGT extra button");
+                ((StartWindow.AxisButton)Find("ecTableExtraYSlot")).AddLayer();
+                Application.DoEvents();
+                var ecLayers=(ComboBox)Find("ecTableExtraLayer");
+                if(ecLayers.Items.Count<2)throw new InvalidOperationException("EGT layers");
+                ecLayers.SelectedIndex=1;Application.DoEvents();
+                if(ReadCell("ecTableExtraValue41")!=20)throw new InvalidOperationException("EGT layer copy");
             }
             SelectSetting("ecType",0);
             tree.SelectedNode=fuelNodes[8];Application.DoEvents();

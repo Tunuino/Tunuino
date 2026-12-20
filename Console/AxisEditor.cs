@@ -473,7 +473,7 @@ internal sealed partial class StartWindow
                 catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return;}
                 saved=null;layer=0;Render();
             };
-            panel.Controls.Add(restore);restore.Visible=id!="acc"&&!(id.StartsWith("lc")||id=="faRate");
+            panel.Controls.Add(restore);restore.Visible=id!="ecTable"&&id!="acc"&&!(id.StartsWith("lc")||id=="faRate");
             if(m.Layers.Length>1){
                 var z=Selector();z.Name=prefix+"Layer";z.SetBounds(126,2,214,24);
                 foreach(decimal v in m.Layers)z.Items.Add(m.Z+" "+v);
