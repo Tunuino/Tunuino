@@ -734,6 +734,29 @@ internal static class StartChecks
                 SelectSetting("ksSensor1",0);SelectSetting("ksSensitivity",0);SelectSetting("ksIndividual",0);SelectSetting("ksMode",0);
                 SelectSetting("count",previous);
             }
+            tree.SelectedNode=tree.Nodes[4].Nodes[6];Application.DoEvents();
+            if(!Find("cyKnockGrid").Visible||Find("knDuration").Visible||Find("cyKnsWindowValue").Visible||Find("knInduce").Enabled||
+                ReadCell("cyKnockMap5")!=220||ReadCell("cyKnockRpm7")!=8000||ReadCell("cyKnockValue7")!=140||ReadCell("cyKnockValue47")!=60||
+                new[]{"Rpm0","Map0","Value0","Graph"}.Any(k=>Find("cyKnock"+k).ContextMenuStrip==null))
+                throw new InvalidOperationException("Knock sensing defaults");
+            if(code=="en"){
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("cyKnockView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("cyKnockGraph").Visible!=(view!=0)||Find("cyKnockGrid").Visible!=(view!=1))throw new InvalidOperationException("Knock views");
+                    Capture(form,Path.Combine(directory,"sensing-"+view+".png"));
+                }
+                SelectSetting("knHold",1);SelectSetting("knWindow",1);Application.DoEvents();
+                if(!Find("knDuration").Visible||ReadCell("knTps")!=500||ReadCell("knRpm")!=5000||!Find("cyKnsWindowValue").Visible||ReadCell("cyKnsWindowValue")!=60)
+                    throw new InvalidOperationException("Knock window");
+                Capture(form,Path.Combine(directory,"sensing-window.png"));
+                SelectSetting("knMode",1);Application.DoEvents();
+                if(Find("cyKnockGrid").Visible||!Find("cyKns1_Value").Visible||ReadCell("cyKns1_Value")!=140)throw new InvalidOperationException("Knock cylinders");
+                ((NumericUpDown)Find("cyKns1_Value")).Value=135;
+                if(ReadCell("cyKns2_Value")!=140||ReadCell("cyKnockValue0")!=90)throw new InvalidOperationException("Knock isolation");
+                ((NumericUpDown)Find("cyKns1_Value")).Value=140;
+                Capture(form,Path.Combine(directory,"sensing-cylinders.png"));
+                SelectSetting("knMode",0);SelectSetting("knHold",0);SelectSetting("knWindow",0);
+            }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
             var usageSource=(ComboBox)Find("fuSource");

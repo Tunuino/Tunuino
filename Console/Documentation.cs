@@ -7,7 +7,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings, IgnitionCorrection, IgnitionIdle, IgnitionAcc, CylinderTrim, KnockSensors }
+    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings, IgnitionCorrection, IgnitionIdle, IgnitionAcc, CylinderTrim, KnockSensors, KnockSensing }
 
     internal static string TopicFile(HelpTopic topic)=>topic switch {
         HelpTopic.Engine=>"settings-configuration-engine_settings.html",
@@ -22,6 +22,7 @@ internal sealed partial class StartWindow
         HelpTopic.Advanced=>"settings-limits-advanced_warning_outputs.html",
         HelpTopic.OilCut=>"settings-limits-oil_pressure_cut.html",
         HelpTopic.Injection=>"settings-fuel-fuel_inj_general.html",
+        HelpTopic.KnockSensing=>"settings-ignition-knock_sensing.html",
         HelpTopic.KnockSensors=>"settings-ignition-knock_sensors.html",
         HelpTopic.CylinderTrim=>"settings-ignition-cylinder_angle_trim.html",
         HelpTopic.IgnitionAcc=>"settings-ignition_acc_correction.html",

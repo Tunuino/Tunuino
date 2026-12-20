@@ -311,7 +311,7 @@ internal sealed partial class StartWindow
                     Commit(m);
                 };
             }
-            if(saved==null&&(id.StartsWith("lc")||id=="faRate"||(id=="igAcc"||id=="igDwell"||id.StartsWith("cyTrim")||id.StartsWith("cyFuel"))&&!horizontal)){
+            if(saved==null&&(id.StartsWith("lc")||id=="faRate"||(id=="cyKnock"||id=="igAcc"||id=="igDwell"||id.StartsWith("cyTrim")||id.StartsWith("cyFuel"))&&!horizontal)){
                 var unfreeze=new ToolStripMenuItem("Unfreeze axis position");
                 unfreeze.Click+=(_,_)=>{var next=Clone();next.Freeze=false;Commit(next);};
                 menu.Items.Insert(menu.Items.IndexOf(Item("Copy/Import axis")),unfreeze);
@@ -370,7 +370,7 @@ internal sealed partial class StartWindow
             menu.Items.Add(new ToolStripMenuItem("Copy/Import axis"));
             menu.Items.Add(new ToolStripMenuItem("4D Axis"));Extend(menu);
             menu.Opening+=(_,_)=>freeze.Text=frozen?"Unfreeze axis position":"Freeze axis position";
-            if(horizontal&&id.StartsWith("cyAngle"))freeze.Available=false;
+            if(horizontal&&(id.StartsWith("cyAngle")||id.StartsWith("cyKns")))freeze.Available=false;
             button.ContextMenuStrip=menu;button.Disposed+=(_,_)=>menu.Dispose();
             button.DoubleClick+=(_,_)=>Choose();
             button.MouseDown+=(_,_)=>button.BackColor=Color.Lavender;
@@ -433,7 +433,7 @@ internal sealed partial class StartWindow
                     if(horizontal){next.X=source;next.Columns=scale;}else{next.Y=source;next.Rows=scale;}
                     Commit(next);
                 };
-                if((id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))||id=="ecTable"||id=="acc"||(id.StartsWith("lc")||id=="faRate"))BindMatrixAxis(row,horizontal);
+                if((id=="cyKnock"||id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))||id=="ecTable"||id=="acc"||(id.StartsWith("lc")||id=="faRate"))BindMatrixAxis(row,horizontal);
                 var freeze=new ToolStripMenuItem();
                 void FreezeText()=>freeze.Text=m.Freeze?"Unfreeze axis position":"Freeze axis position";
                 FreezeText();
@@ -474,7 +474,7 @@ internal sealed partial class StartWindow
                 catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return;}
                 saved=null;layer=0;Render();
             };
-            panel.Controls.Add(restore);restore.Visible=!(id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))&&id!="ecTable"&&id!="acc"&&!(id.StartsWith("lc")||id=="faRate");
+            panel.Controls.Add(restore);restore.Visible=!(id=="cyKnock"||id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))&&id!="ecTable"&&id!="acc"&&!(id.StartsWith("lc")||id=="faRate");
             if(m.Layers.Length>1){
                 var z=Selector();z.Name=prefix+"Layer";z.SetBounds(126,2,214,24);
                 foreach(decimal v in m.Layers)z.Items.Add(m.Z+" "+v);
@@ -519,7 +519,7 @@ internal sealed partial class StartWindow
         }
         foreach(var menu in menus.OfType<ContextMenuStrip>().Distinct())Extend(menu);
         if(!matrix)Empty(host,slot,false);
-        if(scalar)Empty(host,new Rectangle(slot.Right,slot.Bottom,id.StartsWith("cyAngle")?58:68,id.StartsWith("cyAngle")?23:22),true);
+        if(scalar)Empty(host,new Rectangle(slot.Right,slot.Bottom,(id.StartsWith("cyAngle")||id.StartsWith("cyKns"))?58:68,(id.StartsWith("cyAngle")||id.StartsWith("cyKns"))?23:22),true);
         if(active!=null){
             host.Layout+=(_,_)=>{
                 bool available=active();

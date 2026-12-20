@@ -4,24 +4,25 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel CylinderAdjustmentsPage(ComboBox count,bool ignitionTrim=false,bool knock=false)
+    private Panel CylinderAdjustmentsPage(ComboBox count,bool ignitionTrim=false,bool knock=false,bool sensing=false)
     {
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Ajustes por cilindro","de"=>"Zylinderanpassungen","fr"=>"Réglages par cylindre",_=>"Cylinder Adjustments"};
         if(ignitionTrim)heading=lang switch{"pt"=>"Ajuste de ignição por cilindro","de"=>"Zündwinkelkorrektur pro Zylinder","fr"=>"Correction d’allumage par cylindre",_=>"Cylinder Angle Trim"};
         if(knock)heading=lang switch{"pt"=>"Sensores de detonação","de"=>"Klopfsensoren","fr"=>"Capteurs de cliquetis",_=>"Knock Sensors"};
-        var page=new Panel {Name=knock?"knockSensorsPage":ignitionTrim?"cylinderTrimPage":"cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        if(sensing)heading=lang switch{"pt"=>"Deteção de detonação","de"=>"Klopferkennung","fr"=>"Détection du cliquetis",_=>"Knock Sensing"};
+        var page=new Panel {Name=sensing?"knockSensingPage":knock?"knockSensorsPage":ignitionTrim?"cylinderTrimPage":"cylinderAdjustmentsPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);
         title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
         title.Dock=DockStyle.Top;
-        string offline=(ignitionTrim||knock)?(lang switch{"pt"=>"Apenas definições locais. Sem controlo da ignição.","de"=>"Nur lokale Einstellungen. Keine Zündsteuerung.","fr"=>"Réglages locaux uniquement. Aucun contrôle de l’allumage.",_=>"Local settings only. No ignition control."}):L("fi44");
+        string offline=(ignitionTrim||knock||sensing)?(lang switch{"pt"=>"Apenas definições locais. Sem controlo da ignição.","de"=>"Nur lokale Einstellungen. Keine Zündsteuerung.","fr"=>"Réglages locaux uniquement. Aucun contrôle de l’allumage.",_=>"Local settings only. No ignition control."}):L("fi44");
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,knock?"ignition-knock-sensors.json":ignitionTrim?"ignition-cylinder-trim.json":"fuel-cylinderAdjustments.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,sensing?"ignition-knock-sensing.json":knock?"ignition-knock-sensors.json":ignitionTrim?"ignition-cylinder-trim.json":"fuel-cylinderAdjustments.json");
         var data=new Dictionary<string,decimal>();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -62,7 +63,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,knock?HelpTopic.KnockSensors:ignitionTrim?HelpTopic.CylinderTrim:HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
+            BindHelp(link,sensing?HelpTopic.KnockSensing:knock?HelpTopic.KnockSensors:ignitionTrim?HelpTopic.CylinderTrim:HelpTopic.CylinderAdjustments);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -126,6 +127,60 @@ internal sealed partial class StartWindow
             }finally{arranging=false;}
         }
         int Cylinders()=>count.SelectedIndex+1;
+        if(sensing){
+            Section(heading);
+            var tables=Pick(Row("Sensitivity tables"),"knMode",0,"Single table","Per cylinder tables");
+            const string key="cyKnock",unit="(knock intensity)";
+            var frame=Table("Sensitivity",233,()=>tables.SelectedIndex==0);
+            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=490,Height=210};
+            var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
+            frame.Controls.AddRange([grid,graph]);
+            Help(grid,3,0);
+            Center(grid,unit,90,0,368);Center(grid,"RPM (rpm)",90,185,368);
+            grid.Paint+=(_,e)=>{
+                var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,127);e.Graphics.RotateTransform(-90);
+                e.Graphics.DrawString("MAP (kPa)",Font,Brushes.White,0,0);e.Graphics.Restore(state);
+            };
+            var rpm=Enumerable.Range(0,8).Select(i=>Cell(grid,key+"Rpm"+i,1000+1000*i,0,0,50000,90+46*i,161,46)).ToArray();
+            var map=Enumerable.Range(0,6).Select(i=>Cell(grid,key+"Map"+i,20+40*i,1,0,5000,24,138-23*i,66)).ToArray();
+            foreach(var axis in new[]{rpm,map}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
+            decimal[] upper=[90,90,100,120,140,140,140,140];
+            var cells=Enumerable.Range(0,48).Select(i=>Cell(grid,key+"Value"+i,i<24?upper[i%8]:i<32?80:60,0,0,65535,90+46*(i%8),23+23*(i/8),46)).ToArray();
+            foreach(var row in cells.Chunk(8))EditRow(row,false,rpm);
+            ShadeCells(cells);
+            MatrixViews(key,frame,grid,graph,cells,rpm,map,()=>unit,()=>"RPM",()=>"MAP (kPa)",Arrange);
+            void Scalar(string titleText,string id,string units,decimal initial,int precision,Func<bool> show){
+                var host=Table(titleText,106,show);
+                Center(host,units,94,15,190);
+                var value=Cell(host,id+"Value",initial,precision,0,65535,94,37,58);
+                EditRow([value]);ShadeCells([value]);
+                host.Controls.Add(new Panel{Left=36,Top=60,Width=58,Height=23,BackColor=Color.White});
+                AttachAxes(host,id,()=>Snapshot([value],[],"",units),new Rectangle(36,37,58,23),Arrange,[value.ContextMenuStrip],scalar:true);
+            }
+            for(int i=1;i<=count.Items.Count;i++){
+                int cylinder=i;
+                Scalar($"Cylinder {i} Sensitivity","cyKns"+i+"_",unit,140,0,()=>tables.SelectedIndex==1&&cylinder<=Cylinders());
+            }
+            Section("Transient Hold");
+            var hold=Pick(Row("Transient Hold"),"knHold",0,"Disabled","Enabled");
+            bool holding()=>hold.SelectedIndex==1;
+            Cell(Row("Transient Hold Time","sec",holding),"knDuration",0,3,0,1000);
+            Cell(Row("Transient TPS Rate","%/sec",holding),"knTps",500,1,0,100000);
+            Cell(Row("Transient RPM Rate","rpm/sec",holding),"knRpm",5000,0,0,1000000);
+            Section("Knock Window");
+            var window=Pick(Row("Knock Sensing Window"),"knWindow",0,"Default","User defined");
+            Scalar("Window Length","cyKnsWindow","(degrees after ignition event)",60,1,()=>window.SelectedIndex==1);
+            Section("Temporary Knock");
+            Cell(Row("Time","sec"),"knTime",1,1,0,1000);
+            Cell(Row("Ignition angle","degrees BTDC"),"knAngle",0,1,-180,180);
+            var action=new Panel{Left=15,Width=150,Height=28};
+            action.Controls.Add(new Button{Name="knInduce",Text="Induce Knock",Enabled=false,Width=125,Height=25,FlatStyle=FlatStyle.Flat});
+            groups[^1].box.Controls.Add(action);groups[^1].fields.Add((action,()=>true));
+            foreach(var input in new[]{tables,hold,window,count})input.SelectedIndexChanged+=(_,_)=>Arrange();
+            page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+            scroll.Resize+=(_,_)=>Arrange();
+            ready=true;Arrange();return page;
+        }
         if(knock){
             Section(heading);
             var sensors=Pick(Row("Knock Sensors"),"ksMode",0,"Disable","Enable");
