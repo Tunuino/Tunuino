@@ -12,6 +12,7 @@ internal sealed class SurfacePanel : Panel
     }
     internal Action<int,bool> SelectVertex=null!;
     internal float Angle=.29f, Tilt=.85f;
+    internal Color? ZeroSurfaceColor {get;init;}
     internal bool Wire,Invert,DebugView;
     private int[] hits=[];
     private int stride;
@@ -71,7 +72,7 @@ internal sealed class SurfacePanel : Panel
                 hits[k]=1+(r>=s&&r>=t?ia:s>=t?ib:ic);
                 float level=r*levels[ia]+s*levels[ib]+t*levels[ic];
                 int red=Math.Clamp((int)(510*level),0,255),green=Math.Clamp((int)(440*(1-level)),0,220);
-                pixels[k]=s<edgeB||t<edgeC?Color.WhiteSmoke.ToArgb():Wire?BackColor.ToArgb():Color.FromArgb(red,green,28).ToArgb();
+                pixels[k]=s<edgeB||t<edgeC?Color.WhiteSmoke.ToArgb():Wire?BackColor.ToArgb():low==0&&high==0&&ZeroSurfaceColor is Color flat?flat.ToArgb():Color.FromArgb(red,green,28).ToArgb();
             }
         }
         for(int j=0;j<ny-1;j++)for(int i=0;i<nx-1;i++){

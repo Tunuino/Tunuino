@@ -148,7 +148,7 @@ internal sealed partial class StartWindow
             string unit=ignitionTrim?"+/- degrees BTDC":"% +/-";
             var frame=Table(ignitionTrim?"Cylinder ignition angle adjustment":"Cylinder fuel adjustment",142);
             var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=435,Height=118};
-            var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
+            var graph=new SurfacePanel{Name=key+"Graph",Visible=false,ZeroSurfaceColor=ignitionTrim?Color.LightBlue:null};
             frame.Controls.AddRange([grid,graph]);
             Help(grid,3,0);
             Center(grid,unit,90,0,290);Center(grid,"RPM (rpm)",90,93,290);
