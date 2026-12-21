@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1017,6 +1017,40 @@ internal static class StartChecks
                 if(TargetValue("alFuelValue14")!=21||!Find("alAirGrid").Visible)throw new InvalidOperationException("Anti-lag restore");
                 SelectSetting("alEnable",0);
                 if(Find("alFuelGrid").Visible||Find("alTime").Visible)throw new InvalidOperationException("Anti-lag hide");
+                tree.SelectedNode=sport.Nodes[1];Application.DoEvents();
+                var launchPage=Find("launchPage");
+                var launchHelp=HelpIcons(launchPage).ToArray();
+                var launchScroll=launchPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
+                if(launchHelp.Length==0||launchHelp.Any(c=>c.Name!="topicHelpLaunch")||Find("launchStages").Visible)throw new InvalidOperationException("Launch disabled");
+                SelectSetting("launchEnable",1);Application.DoEvents();
+                if(Find("launch2Mode").Visible||Find("launchDelay").Visible||TargetValue("launch1Rpm")!=4000)throw new InvalidOperationException("Launch defaults");
+                Capture(form,Path.Combine(directory,"launch.png"));
+                for(int option=0;option<4;option++){
+                    SelectSetting("launchStages",option);SelectSetting("launchActivation",option);
+                    if(Find("launchSwitch").Visible!=(option==1)||Find("launchDelay").Visible!=(option!=3)||Find("launch2Mode").Visible!=(option>0)||Find("launch3Mode").Visible!=(option==3))throw new InvalidOperationException("Launch stages");
+                }
+                for(int stageIndex=1;stageIndex<=3;stageIndex++){
+                    string prefix="launch"+stageIndex;
+                    bool primary=stageIndex==1;
+                    if(TargetValue(prefix+"Retard")!=(primary?-36:stageIndex==2?-40:-70))throw new InvalidOperationException(prefix);
+                    SelectSetting(prefix+"Mode",1);
+                    SelectSetting(prefix+"Drop",primary?3:2);
+                    SelectSetting(prefix+"Ign",2);
+                    if(Find(prefix+"Rpm").Visible||!Find(prefix+"P").Visible||!Find(prefix+"StartValue4").Visible||TargetValue(prefix+"StartValue4")!=6000||TargetValue(prefix+"MapValue6")!=-35)throw new InvalidOperationException(prefix+" maps");
+                    if(primary){
+                        launchScroll.ScrollControlIntoView(Find(prefix+"MapValue6"));Application.DoEvents();
+                        Capture(form,Path.Combine(directory,"launch-map.png"));
+                    }
+                    SelectSetting(prefix+"Ign",3);
+                    if(Find(prefix+"MapValue0").Visible||!Find(prefix+"TpsValue7").Visible||TargetValue(prefix+"TpsValue7")!=-30)throw new InvalidOperationException(prefix+" TPS");
+                }
+                SelectSetting("launch1Mode",2);SelectSetting("launch1Drop",2);SelectSetting("launch1Ign",4);
+                if(Find("launch1StartValue0").Visible||Find("launch1P").Visible||!Find("launch1MainValue").Visible||!Find("launch1DropMapValue").Visible)throw new InvalidOperationException("Launch scalars");
+                ((NumericUpDown)Find("launch3TpsValue7")).Value=-29;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sport.Nodes[1];Application.DoEvents();
+                if(!Find("launch3TpsValue7").Visible||TargetValue("launch3TpsValue7")!=-29||TargetValue("launch2TpsValue7")!=-30)throw new InvalidOperationException("Launch restore");
+                SelectSetting("launchEnable",0);
+                if(Find("launch1Mode").Visible||Find("launch3Mode").Visible)throw new InvalidOperationException("Launch hide");
                 tree.SelectedNode=tree.Nodes[0];sport.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
