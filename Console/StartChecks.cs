@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -848,7 +848,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"knock-control-trim.png"));
                 SelectSetting("kcMode",0);
             }
-            tree.Nodes[7].Expand();tree.SelectedNode=tree.Nodes[7].Nodes[0];Application.DoEvents();
+            tree.Nodes[8].Expand();tree.SelectedNode=tree.Nodes[8].Nodes[0];Application.DoEvents();
             if(StartWindow.OutputChoices("GP").Count()!=220||StartWindow.OutputChoices("Virtual").Count()!=220||
                StartWindow.OutputChoices("INJ").Count()!=221||StartWindow.OutputChoices("IGN").Count()!=221||
                Find("outValueINJ16").Text!="Injector output"||Find("outValueIGN12").Text!="Ignition output"||
@@ -866,7 +866,7 @@ internal static class StartChecks
                 ((Button)Find("outClearGP1")).PerformClick();
                 if(Find("outValueGP1").Text!="Disabled")throw new InvalidOperationException("Output clear");
             }
-            tree.SelectedNode=tree.Nodes[7].Nodes[1];Application.DoEvents();
+            tree.SelectedNode=tree.Nodes[8].Nodes[1];Application.DoEvents();
             foreach(string id in Enumerable.Range(1,12).Select(i=>"modeIGN"+i).Concat(new[]{"modeVoltage","modeBridge1","modeBridge2"})){
                 var mode=(ComboBox)Find(id);
                 if(!mode.Visible||mode.Enabled||mode.Items.Count!=2||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
@@ -874,15 +874,15 @@ internal static class StartChecks
             if(Find("modeINJ1").Visible)throw new InvalidOperationException("Injection flyback");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"output-modes.png"));
-                tree.SelectedNode=tree.Nodes[7].Nodes[0];
+                tree.SelectedNode=tree.Nodes[8].Nodes[0];
                 form.AssignOutput("INJ1","Boost solenoid (simple/open loop)");
-                tree.SelectedNode=tree.Nodes[7].Nodes[1];Application.DoEvents();
+                tree.SelectedNode=tree.Nodes[8].Nodes[1];Application.DoEvents();
                 if(!Find("modeINJ1").Visible||Find("modeINJ1").Enabled||Find("modeINJ2").Visible)throw new InvalidOperationException("Flyback assignment");
                 ((Panel)Find("modeScroll")).ScrollControlIntoView(Find("modeINJ1"));Application.DoEvents();
                 Capture(form,Path.Combine(directory,"output-flyback.png"));
                 form.AssignOutput("INJ1","Injector output");
             }
-            tree.Nodes[7].Collapse();
+            tree.Nodes[8].Collapse();
             if(code=="en"){
                 var boostRoot=tree.Nodes[6];
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("Unexpected boost menu");
@@ -987,6 +987,37 @@ internal static class StartChecks
                 if(!Find("bt3ExtraValue").Visible)throw new InvalidOperationException("Target restore");
                 form.AssignOutput("Virtual1","Disabled");
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("PID still visible");
+                var sport=tree.Nodes[7];
+                sport.Expand();tree.SelectedNode=sport.Nodes[0];Application.DoEvents();
+                var alPage=Find("antiLagPage");
+                var alScroll=alPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
+                var alHelp=HelpIcons(alPage).ToArray();
+                if(!Find("alEnable").Visible||Find("alTimeout").Visible||alHelp.Length==0||alHelp.Any(c=>c.Name!="topicHelpAntiLag"))throw new InvalidOperationException("Anti-lag disabled");
+                SelectSetting("alEnable",1);Application.DoEvents();
+                if(Find("alAdded").Visible||Find("alTime").Visible||Find("alUseBelow").Visible||TargetValue("alAngleValue15")!=-50||TargetValue("alDropValue15")!=50||TargetValue("alFuelValue14")!=20||TargetValue("alFuelDropValue")!=0)throw new InvalidOperationException("Anti-lag defaults");
+                Capture(form,Path.Combine(directory,"antilag.png"));
+                SelectSetting("alSupply",1);SelectSetting("alAdded",0);
+                if(!Find("alFixed").Visible||Find("alAirGrid").Visible)throw new InvalidOperationException("Fixed air");
+                SelectSetting("alAdded",1);SelectSetting("alSupply",2);SelectSetting("alCooldown",1);SelectSetting("alIgnition",1);Application.DoEvents();
+                if(!Find("alTime").Visible||TargetValue("alTime")!=60||!Find("alUseBelow").Visible||TargetValue("alAirValue5")!=20||Find("alFixed").Visible)throw new InvalidOperationException("Anti-lag options");
+                foreach(var mapId in new[]{"alAir","alAngle","alDrop","alFuel"}){
+                    foreach(int view in new[]{1,2,0}){
+                        ((Button)Find(mapId+"View"+view)).PerformClick();Application.DoEvents();
+                        if(Find(mapId+"Grid").Visible!=(view!=1)||Find(mapId+"Graph").Visible!=(view!=0))throw new InvalidOperationException(mapId+" view");
+                        if(view==1&&mapId=="alAngle"){
+                            alScroll.ScrollControlIntoView(Find(mapId+"Graph"));Application.DoEvents();
+                            Capture(form,Path.Combine(directory,"antilag-3d.png"));
+                        }
+                    }
+                }
+                alScroll.ScrollControlIntoView(Find("alFuelDropValue"));Application.DoEvents();
+                Capture(form,Path.Combine(directory,"antilag-fuel.png"));
+                ((NumericUpDown)Find("alFuelValue14")).Value=21;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sport.Nodes[0];Application.DoEvents();
+                if(TargetValue("alFuelValue14")!=21||!Find("alAirGrid").Visible)throw new InvalidOperationException("Anti-lag restore");
+                SelectSetting("alEnable",0);
+                if(Find("alFuelGrid").Visible||Find("alTime").Visible)throw new InvalidOperationException("Anti-lag hide");
+                tree.SelectedNode=tree.Nodes[0];sport.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
@@ -1386,7 +1417,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[8].Nodes[0] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[9].Nodes[0] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=fuelNodes[1];
