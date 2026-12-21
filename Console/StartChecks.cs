@@ -1038,7 +1038,7 @@ internal static class StartChecks
                     SelectSetting(prefix+"Ign",2);
                     if(Find(prefix+"Rpm").Visible||!Find(prefix+"P").Visible||!Find(prefix+"StartValue4").Visible||TargetValue(prefix+"StartValue4")!=6000||TargetValue(prefix+"MapValue6")!=-35)throw new InvalidOperationException(prefix+" maps");
                     if(primary){
-                        launchScroll.ScrollControlIntoView(Find(prefix+"MapValue6"));Application.DoEvents();
+                        launchScroll.ScrollControlIntoView(Find(prefix+"MapValue6").Parent!);Application.DoEvents();
                         Capture(form,Path.Combine(directory,"launch-map.png"));
                     }
                     SelectSetting(prefix+"Ign",3);

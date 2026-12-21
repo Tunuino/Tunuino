@@ -102,7 +102,13 @@ internal sealed partial class StartWindow
         Panel Row(string text,string unit="",Func<bool>? show=null){
             var row=new Panel{Left=10,Width=680,Height=25};
             row.Controls.Add(Caption(text,0,0,antiLag?218:174,23));Help(row,antiLag?220:176,0);
-            if(unit!="")row.Controls.Add(Caption(unit,antiLag?350:306,0,launch?370:315,23));
+            if(launch&&unit.Length>50){
+                row.Height=41;
+                var note=Caption(unit,306,0,370,40);
+                note.AutoEllipsis=false;
+                note.TextAlign=ContentAlignment.TopLeft;
+                row.Controls.Add(note);
+            }else if(unit!="")row.Controls.Add(Caption(unit,antiLag?350:306,0,315,23));
             groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
         }
         TableFrame Table(string text,int height,Func<bool>? show=null){
@@ -302,7 +308,7 @@ internal sealed partial class StartWindow
                     ["Direct","Linear","Ign angle vs. boost","Ign angle vs. TPS"]);
                 angle.Width=first?219:155;
                 Cell(Row("Ignition retard","degrees",()=>angle.SelectedIndex<2),key+"Retard",first?-36:stage==2?-40:-70,1,-180,180);
-                Cell(Row("Launch boost duty",first?"% (only when launch is active AND boost control in open loop mode)":"% (only when launch is active)"),key+"Duty",0,1,0,100);
+                Cell(Row("Launch boost duty",first?"% (only when launch is active AND\r\nboost control in open loop mode)":"% (only when launch is active)"),key+"Duty",0,1,0,100);
                 Curve(key+"Map","Ignition angle vs. MAP","MAP (kPa)","Ignition retard",[99.9m,122.7m,145.5m,168.9m,191.6m,214.4m,237.2m,259.9m],[-10,-15,-20,-25,-30,-35,-35,-10],1,()=>angle.SelectedIndex==2);
                 Curve(key+"Tps","Ignition angle vs. TPS","Throttle position (%)","Ignition retard",[0,14.3m,28.6m,42.9m,57.1m,71.4m,85.7m,100],[0,0,0,-10,-15,-20,-25,-30],1,()=>angle.SelectedIndex==3);
                 if(first)Scalar(key+"Main","Main Ignition Angle on LaunchCtrl","Ignition angle",0,()=>angle.SelectedIndex==4,min:-180,max:180,help:true);
