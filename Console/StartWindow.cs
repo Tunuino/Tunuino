@@ -186,6 +186,17 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(pidBoost.Controls.Count>0)pidBoost.Controls[0].Dispose();
         };
+        var targetsBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var boostTargetsNode=new TreeNode(BoostTargetsTitle());
+        targetsBoost.VisibleChanged+=(_,_)=>{
+            if(targetsBoost.Visible){
+                if(targetsBoost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(targetMode:true);
+                    targetsBoost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(targetsBoost.Controls.Count>0)targetsBoost.Controls[0].Dispose();
+        };
         var solenoidsPage=OpenBoostPage(solenoids:true);
         var solenoidsNode=new TreeNode(solenoidsPage.Text);
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
@@ -208,6 +219,11 @@ internal sealed partial class StartWindow : Form
             if(!closed&&solenoidsNode.Parent!=null){
                 if(tree.SelectedNode==solenoidsNode)tree.SelectedNode=home;
                 solenoidsNode.Remove();
+            }
+            if(closed&&boostTargetsNode.Parent==null)boostGroup.Nodes.Add(boostTargetsNode);
+            if(!closed&&boostTargetsNode.Parent!=null){
+                if(tree.SelectedNode==boostTargetsNode)tree.SelectedNode=home;
+                boostTargetsNode.Remove();
             }
             bool open=outputAssignments.Values.Any(v=>v is "Boost solenoid (simple/open loop)" or "Boost solenoid (simple/open loop) inverted");
             if(open&&openNode.Parent==null)boostGroup.Nodes.Insert(0,openNode);
@@ -347,6 +363,7 @@ internal sealed partial class StartWindow : Form
             outputPage.Visible=tree.SelectedNode==outputNode;
             openBoost.Visible=tree.SelectedNode==openNode;
             pidBoost.Visible=tree.SelectedNode==pidNode;
+            targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
             solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
@@ -391,6 +408,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(outputPage);
         Controls.Add(openBoost);
         Controls.Add(pidBoost);
+        Controls.Add(targetsBoost);
         Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
         Controls.Add(iatPage);

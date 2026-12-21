@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -959,6 +959,32 @@ internal static class StartChecks
                 if(((NumericUpDown)Find("bsHz")).Value!=20||Find("bsMinDutyValue").Visible)throw new InvalidOperationException("Fixed PWM restore");
                 SelectSetting("bsLimits",1);
                 if(((NumericUpDown)Find("bsFrequencyValue")).Value!=31)throw new InvalidOperationException("PWM table restore");
+                tree.SelectedNode=boostRoot.Nodes[2];Application.DoEvents();
+                var btPage=Find("boostTargetsPage");
+                var btHelp=HelpIcons(btPage).ToArray();
+                if(btHelp.Length==0||btHelp.Any(c=>c.Name!="topicHelpBoostTargets"))throw new InvalidOperationException("Targets help");
+                decimal TargetValue(string name)=>((NumericUpDown)Find(name)).Value;
+                if(Find("bt2Grid").Visible||TargetValue("bt1Value19")!=100||TargetValue("bt1Value12")!=137.5m||TargetValue("bt1X2")!=6333)throw new InvalidOperationException("Target defaults");
+                Capture(form,Path.Combine(directory,"targets.png"));
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("bt1View"+view)).PerformClick();Application.DoEvents();
+                    if(Find("bt1Grid").Visible!=(view!=1)||Find("bt1Graph").Visible!=(view!=0))throw new InvalidOperationException("Targets views");
+                    if(view==1){
+                        btPage.Controls.OfType<Panel>().First(p=>p.AutoScroll).ScrollControlIntoView(Find("bt1Graph"));Application.DoEvents();
+                        Capture(form,Path.Combine(directory,"targets-surface.png"));
+                    }
+                }
+                for(int m=0;m<4;m++){
+                    SelectSetting("btCount",m);SelectSetting("btRamp",m);Application.DoEvents();
+                    if(Find("bt2Grid").Visible!=(m>0)||Find("bt3Grid").Visible!=(m>1)||Find("btDirection").Visible!=(m>0)||
+                       Find("btFixed").Visible!=(m==1)||Find("btGearValue5").Visible!=(m==2)||Find("btRateValue").Visible!=(m==3))
+                        throw new InvalidOperationException("Target mode "+m);
+                }
+                SelectSetting("bt1Enable",1);SelectSetting("bt1Second",1);SelectSetting("bt2Enable",1);SelectSetting("bt3Enable",1);
+                if(!Find("bt1ExtraValue0").Visible||TargetValue("bt1ExtraValue0")!=-100||!Find("bt1Extra2Value").Visible||
+                   !Find("bt2ExtraValue").Visible||!Find("bt3ExtraValue").Visible||TargetValue("bt2Value3")!=0)throw new InvalidOperationException("Target adjustments");
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=boostRoot.Nodes[2];Application.DoEvents();
+                if(!Find("bt3ExtraValue").Visible)throw new InvalidOperationException("Target restore");
                 form.AssignOutput("Virtual1","Disabled");
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("PID still visible");
             }
