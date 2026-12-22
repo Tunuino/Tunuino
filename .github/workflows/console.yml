@@ -7,15 +7,10 @@ permissions:
   contents: read
 jobs:
   windows:
-    permissions:
-      contents: write
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: b0be260ac7b4d09145144672f362f600ef20fed5
-          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -35,7 +30,7 @@ jobs:
           $icon.Save($stream)
           $stream.Dispose()
       - name: Publish standalone Windows x64
-        run: dotnet publish Console/Tunuino.Console.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=0.1.138 -o dist
+        run: dotnet publish Console/Tunuino.Console.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=0.1.$env:GITHUB_RUN_NUMBER -o dist
       - name: Check offline startup and Proteus F4 selection
         run: |
           $process = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
@@ -47,7 +42,7 @@ jobs:
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
       - name: Build and verify Windows installer
         run: |
-          $v = "0.1.138"
+          $v = "0.1.$env:GITHUB_RUN_NUMBER"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppSource=$pwd\dist" "/DAppVersion=$v" installer/TunuinoConsole.iss
           if ($LASTEXITCODE) {throw 'ISCC failed'}
           $exe = "installer/output/Tunuino-Setup-$v.exe"
@@ -57,36 +52,16 @@ jobs:
           if ((Get-FileHash "$env:RUNNER_TEMP\test\Firmware\Tunuino-Proteus-0.1.5.firmware").Hash -ne '50B5B9B00CB08585277B6F8C0C2BDDC228710E19A548E61D8864FF84D6413F22') {throw 'Firmware package mismatch'}
           @{Version=$v;Sha256=(Get-FileHash $exe).Hash} | ConvertTo-Json | Set-Content installer/output/latest.json
           Get-Content installer/output/latest.json
-      - name: Stage verified installer for private retrieval
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $path = "installer/output/Tunuino-Setup-0.1.138.exe"
-          $bytes = [IO.File]::ReadAllBytes($path)
-          Write-Host "PACKAGE138 $($bytes.Length) $((Get-FileHash $path).Hash)"
-          Write-Host ('ROLLING138 ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/rolling-launch.png')))
-          for ($i=0; $i -lt $bytes.Length; $i+=3000000) {
-            $content = [Convert]::ToBase64String($bytes,$i,[Math]::Min(3000000,$bytes.Length-$i))
-            $json = @{content=$content;encoding='utf-8'} | ConvertTo-Json -Compress
-            $res = Invoke-RestMethod -Uri "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/git/blobs" -Method Post -Headers @{Authorization="Bearer $env:GH_TOKEN"} -ContentType 'application/json' -Body $json
-            Write-Host "TRANSFER138 $i $($res.sha)"
-          }
-  cleanup:
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Remove only pre-137 temporary build artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          api="repos/Tunuino/Tunuino/actions/artifacts"
-          gh api --paginate "$api?per_page=100" --jq '.artifacts[] | select((.name=="Tunuino-Setup" or .name=="Start-preview") and .workflow_run.id!=null and .workflow_run.id<50895186994 and .created_at<"2026-12-21T20:45:46Z" and .workflow_run.head_branch=="master" and .workflow_run.repository_id==1499636906) | [.id,.size_in_bytes] | @tsv' > prior.tsv
-          awk '{sum+=$2} END{print "CANDIDATES138",NR,sum}' prior.tsv
-          while read -r id bytes; do
-            [[ "$id" =~ ^[0-9]+$ ]]
-            gh api --method DELETE "$api/$id"
-            echo "REMOVED138 $id $bytes"
-          done < prior.tsv
-          echo "CLEANUP138 complete"
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 1
+          name: Tunuino-Setup
+          path: installer/output/
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 1
+          name: Start-preview
+          path: |
+            screens/*.png
+            installer/assets/*.png
