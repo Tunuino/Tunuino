@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1105,6 +1105,45 @@ internal static class StartChecks
                 if(TargetValue("scTimeValue11")!=.345m||!Find("scIgnValue").Visible)throw new InvalidOperationException("Shiftcut restore");
                 SelectSetting("scEnable",0);
                 if(Find("scIgnValue").Visible||Find("scRpm").Visible)throw new InvalidOperationException("Shiftcut disabled");
+                tree.SelectedNode=tree.Nodes[0];
+                if(sport.Nodes.Count!=4)throw new InvalidOperationException("Blip visible without output");
+                form.AssignOutput("GP1","Throttle blip solenoid");
+                if(sport.Nodes.Count!=5||sport.Nodes[4].Text!="Throttle Blip")throw new InvalidOperationException("Blip output");
+                tree.SelectedNode=sport.Nodes[4];Application.DoEvents();
+                var tbPage=Find("blipPage");
+                var tbScroll=tbPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
+                if(Find("tbAir").Visible||!HelpIcons(tbPage).Any()||HelpIcons(tbPage).Any(c=>c.Name!="topicHelpThrottleBlip"))throw new InvalidOperationException("Blip default/help");
+                SelectSetting("tbEnable",1);
+                if(TargetValue("tbTps")!=15||Find("tbGears").Visible||!Find("tbTargetGrid").Visible)throw new InvalidOperationException("Blip defaults");
+                Capture(form,Path.Combine(directory,"blip.png"));
+                SelectSetting("tbEnable",2);SelectSetting("tbFeedback",1);SelectSetting("tbMatch",1);
+                if(TargetValue("tbRatio6")!=.8m||Find("tbRatio7").Visible)throw new InvalidOperationException("Blip gear defaults");
+                SelectSetting("tbLimiter",1);
+                for(int countTb=3;countTb<=8;countTb++){
+                    SelectSetting("tbGears",countTb-3);
+                    for(int gearTb=1;gearTb<=8;gearTb++)if(Find("tbRatio"+gearTb).Visible!=(gearTb<=countTb))throw new InvalidOperationException("Blip ratios");
+                }
+                SelectSetting("tbAir",0);
+                if(Find("tbTargetGrid").Visible||!Find("tbTimeGrid").Visible)throw new InvalidOperationException("Blip solenoid");
+                Capture(form,Path.Combine(directory,"blip-match.png"));
+                SelectSetting("tbAir",1);
+                foreach(var tbId in new[]{"tbTime","tbTarget"}){
+                    foreach(int tbView in new[]{1,2,0}){
+                        ((Button)Find(tbId+"View"+tbView)).PerformClick();Application.DoEvents();
+                        if(Find(tbId+"Grid").Visible!=(tbView!=1)||Find(tbId+"Graph").Visible!=(tbView!=0))throw new InvalidOperationException(tbId+" views");
+                        if(tbView==1&&tbId=="tbTarget"){
+                            tbScroll.ScrollControlIntoView(Find(tbId+"Graph"));Application.DoEvents();
+                            Capture(form,Path.Combine(directory,"blip-surface.png"));
+                        }
+                    }
+                }
+                ((NumericUpDown)Find("tbTimeValue0")).Value=.125m;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sport.Nodes[4];Application.DoEvents();
+                if(TargetValue("tbTimeValue0")!=.125m||!Find("tbRatio8").Visible)throw new InvalidOperationException("Blip persistence");
+                SelectSetting("tbEnable",0);
+                if(Find("tbTimeGrid").Visible||Find("tbRatio8").Visible)throw new InvalidOperationException("Blip disabled");
+                form.AssignOutput("GP1","Disabled");
+                if(sport.Nodes.Count!=4)throw new InvalidOperationException("Blip output removal");
                 tree.SelectedNode=tree.Nodes[0];sport.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

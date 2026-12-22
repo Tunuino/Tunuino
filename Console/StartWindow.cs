@@ -236,8 +236,19 @@ internal sealed partial class StartWindow : Form
             }else if(rollingHost.Controls.Count>0)rollingHost.Controls[0].Dispose();
         };
 
+        var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var blipNode=new TreeNode("Throttle Blip");
         var shiftcutNode=motorsport.Nodes.Add("Shiftcut");
+        blipHost.VisibleChanged+=(_,_)=>{
+            if(blipHost.Visible){
+                if(blipHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(blip:true);
+                    blipHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(blipHost.Controls.Count>0)blipHost.Controls[0].Dispose();
+        };
         shiftcutHost.VisibleChanged+=(_,_)=>{
             if(shiftcutHost.Visible){
                 if(shiftcutHost.Controls.Count==0){
@@ -256,7 +267,13 @@ internal sealed partial class StartWindow : Form
             problemsNode.EnsureVisible();
         },out var showProblem);
         bool stagedEnabled=false;
-        void RefreshBoost(){
+        void RefreshOutputMenus(){
+            bool showBlip=outputAssignments.Values.Contains("Throttle blip solenoid");
+            if(showBlip&&blipNode.Parent==null)motorsport.Nodes.Insert(shiftcutNode.Index+1,blipNode);
+            if(!showBlip&&blipNode.Parent!=null){
+                if(tree.SelectedNode==blipNode)tree.SelectedNode=home;
+                blipNode.Remove();
+            }
             bool closed=outputAssignments.Values.Any(v=>v is "Boost solenoid (closed loop)" or "Boost solenoid (closed loop) inverted");
             if(closed&&pidNode.Parent==null)boostGroup.Nodes.Add(pidNode);
             if(!closed&&pidNode.Parent!=null){
@@ -281,11 +298,11 @@ internal sealed partial class StartWindow : Form
             }
         }
         void RefreshAssignments(){
-            RefreshBoost();
+            RefreshOutputMenus();
             showProblem(stagedEnabled&&!outputAssignments.Any(p=>p.Key.StartsWith("INJ",StringComparison.Ordinal)&&p.Value.StartsWith("Secondary injector ",StringComparison.Ordinal)));
         }
         var outputPage=BuildOutputConfig(RefreshAssignments);
-        RefreshBoost();
+        RefreshOutputMenus();
         var outputNode=outputs.Nodes.Add(outputPage.Text);
         var modesPage=BuildOutputModes();
         var modesNode=outputs.Nodes.Add(modesPage.Text);
@@ -414,6 +431,7 @@ internal sealed partial class StartWindow : Form
             antiLagHost.Visible=tree.SelectedNode==antiLagNode;
             launchHost.Visible=tree.SelectedNode==launchNode;
             rollingHost.Visible=tree.SelectedNode==rollingNode;
+            blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
             solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
@@ -464,6 +482,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(antiLagHost);
         Controls.Add(launchHost);
         Controls.Add(rollingHost);
+        Controls.Add(blipHost);
         Controls.Add(shiftcutHost);
         Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
