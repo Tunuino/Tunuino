@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1106,9 +1106,9 @@ internal static class StartChecks
                 SelectSetting("scEnable",0);
                 if(Find("scIgnValue").Visible||Find("scRpm").Visible)throw new InvalidOperationException("Shiftcut disabled");
                 tree.SelectedNode=tree.Nodes[0];
-                if(sport.Nodes.Count!=4)throw new InvalidOperationException("Blip visible without output");
+                if(sport.Nodes.Count!=5)throw new InvalidOperationException("Blip visible without output");
                 form.AssignOutput("GP1","Throttle blip solenoid");
-                if(sport.Nodes.Count!=5||sport.Nodes[4].Text!="Throttle Blip")throw new InvalidOperationException("Blip output");
+                if(sport.Nodes.Count!=6||sport.Nodes[4].Text!="Throttle Blip")throw new InvalidOperationException("Blip output");
                 tree.SelectedNode=sport.Nodes[4];Application.DoEvents();
                 var tbPage=Find("blipPage");
                 var tbScroll=tbPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
@@ -1143,7 +1143,39 @@ internal static class StartChecks
                 SelectSetting("tbEnable",0);
                 if(Find("tbTimeGrid").Visible||Find("tbRatio8").Visible)throw new InvalidOperationException("Blip disabled");
                 form.AssignOutput("GP1","Disabled");
-                if(sport.Nodes.Count!=4)throw new InvalidOperationException("Blip output removal");
+                if(sport.Nodes.Count!=5)throw new InvalidOperationException("Blip output removal");
+                tree.SelectedNode=sport.Nodes[4];Application.DoEvents();
+                var pmPage=Find("powerPage");
+                var pmScroll=pmPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
+                if(!Find("pmTimer").Visible||Find("pmSpeed").Visible||HelpIcons(pmPage).Any(c=>c.Name!="topicHelpPowerManagement"))throw new InvalidOperationException("Power default");
+                SelectSetting("pmEnable",1);
+                if(!Find("pmTargetGrid").Visible||Find("pmRpmValue0").Visible||TargetValue("pmTargetValue63")!=35||TargetValue("pmTargetValue20")!=247.2m)throw new InvalidOperationException("Power speed");
+                Capture(form,Path.Combine(directory,"power.png"));
+                SelectSetting("pmTime",1);SelectSetting("pmCorrection",1);SelectSetting("pmAdder",1);
+                if(TargetValue("pmTimeRetardValue2")!=10||TargetValue("pmMinValue4")!=-50||!Find("pmCorrectGrid").Visible)throw new InvalidOperationException("Power maps");
+                foreach(var pmId in new[]{"pmTarget","pmCorrect","pmCut","pmRetard","pmUp","pmDown"}){
+                    foreach(int pmView in new[]{1,2,0}){
+                        ((Button)Find(pmId+"View"+pmView)).PerformClick();Application.DoEvents();
+                        if(Find(pmId+"Grid").Visible!=(pmView!=1)||Find(pmId+"Graph").Visible!=(pmView!=0))throw new InvalidOperationException(pmId);
+                        if(pmView==1&&pmId=="pmTarget"){
+                            pmScroll.ScrollControlIntoView(Find(pmId+"Graph"));Application.DoEvents();
+                            Capture(form,Path.Combine(directory,"power-3d.png"));
+                        }
+                    }
+                }
+                pmScroll.ScrollControlIntoView(Find("pmDownGrid"));Application.DoEvents();
+                Capture(form,Path.Combine(directory,"power-adder.png"));
+                SelectSetting("pmSource",1);
+                if(Find("pmCorrectGrid").Visible||!Find("pmRpmCorrectValue").Visible||TargetValue("pmRpmValue12")!=6184)throw new InvalidOperationException("Power RPM");
+                pmScroll.ScrollControlIntoView(Find("pmRpmValue0"));Application.DoEvents();
+                Capture(form,Path.Combine(directory,"power-rpm.png"));
+                SelectSetting("pmSpeed",0);
+                if(Find("pmCutGrid").Visible||!Find("pmTimeCutValue0").Visible)throw new InvalidOperationException("Power time only");
+                SelectSetting("pmEnable",2);
+                ((NumericUpDown)Find("pmHold")).Value=11.5m;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sport.Nodes[4];Application.DoEvents();
+                if(TargetValue("pmHold")!=11.5m||StartWindow.PowerSample(1,0,2,100,[0,2],[0,100])!=50)throw new InvalidOperationException("Power persistence/curve");
+                SelectSetting("pmEnable",0);
                 tree.SelectedNode=tree.Nodes[0];sport.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

@@ -236,10 +236,21 @@ internal sealed partial class StartWindow : Form
             }else if(rollingHost.Controls.Count>0)rollingHost.Controls[0].Dispose();
         };
 
+        var powerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipNode=new TreeNode("Throttle Blip");
         var shiftcutNode=motorsport.Nodes.Add("Shiftcut");
+        var powerNode=motorsport.Nodes.Add("Power management");
+        powerHost.VisibleChanged+=(_,_)=>{
+            if(powerHost.Visible){
+                if(powerHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(power:true);
+                    powerHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(powerHost.Controls.Count>0)powerHost.Controls[0].Dispose();
+        };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
                 if(blipHost.Controls.Count==0){
@@ -431,6 +442,7 @@ internal sealed partial class StartWindow : Form
             antiLagHost.Visible=tree.SelectedNode==antiLagNode;
             launchHost.Visible=tree.SelectedNode==launchNode;
             rollingHost.Visible=tree.SelectedNode==rollingNode;
+            powerHost.Visible=tree.SelectedNode==powerNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
@@ -482,6 +494,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(antiLagHost);
         Controls.Add(launchHost);
         Controls.Add(rollingHost);
+        Controls.Add(powerHost);
         Controls.Add(blipHost);
         Controls.Add(shiftcutHost);
         Controls.Add(solenoidsPage);
