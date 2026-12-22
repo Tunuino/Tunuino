@@ -13,19 +13,19 @@ internal sealed partial class StartWindow
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
     private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
     private string BoostTargetsTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, objetivos","de"=>"Ladedruckregelung, Sollwerte","fr"=>"Pression en boucle fermée, consignes",_=>"Closed Loop Boost, Targets"};
-    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false){
+    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false){
         string lang=language.Attribute("id")!.Value;
-        string heading=rolling?"Rolling Launch Ctrl":launch?"Launch control":antiLag?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
-        var page=new Panel{Name=rolling?"rollingPage":launch?"launchPage":antiLag?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        string heading=shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":antiLag?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
+        var page=new Panel{Name=shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":antiLag?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
-        string offline=(antiLag||launch||rolling)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        string offline=(antiLag||launch||rolling||shiftcut)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,rolling?"rolling-launch.json":launch?"launch.json":antiLag?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":antiLag?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
         var model=new OpenBoostData();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -67,7 +67,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:antiLag?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:antiLag?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -201,9 +201,17 @@ internal sealed partial class StartWindow
 
         void AntiMap(string key,string name,string unit,decimal[] values,decimal min,decimal max){
             bool air=key=="alAir";
-            int nx=4,ny=4,width=nx*56,baseline=23*(ny+1);
-            string xLabel=air?"Coolant temp (°C)":"RPM (rpm)",yLabel=air?"MAP (kPa)":"Throttle position (%)";
-            var frame=Table(name,baseline+94);
+
+            string yLabel=air?"MAP (kPa)":"Throttle position (%)";
+            decimal[] xs=air ? [80,90,105,110] : [1000,2000,3000,4000];
+            decimal[] ys=air ? [99.9m,133,166.8m,199.9m] : [0,3.3m,6.7m,10];
+            MotorsportMap(key,name,unit,xs,ys,values,1,min,max,yLabel,air:air);
+        }
+        void MotorsportMap(string key,string name,string unit,decimal[] xs,decimal[] ys,decimal[] values,int digits,decimal min,decimal max,string yLabel,Func<bool>? show=null,bool air=false){
+            int nx=xs.Length,ny=ys.Length,width=nx*56,baseline=23*(ny+1);
+            if(values.Length!=nx*ny)throw new ArgumentException(name);
+            string xLabel=air?"Coolant temp (°C)":"RPM (rpm)";
+            var frame=Table(name,baseline+94,show);
             var grid=new Panel{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
@@ -214,12 +222,10 @@ internal sealed partial class StartWindow
                 e.Graphics.DrawString(yLabel,grid.Font,Brushes.White,0,0);e.Graphics.Restore(state);
             };
 
-            decimal[] xs=air ? [80,90,105,110] : [1000,2000,3000,4000];
-            decimal[] ys=air ? [99.9m,133,166.8m,199.9m] : [0,3.3m,6.7m,10];
             var x=xs.Select((v,i)=>Cell(grid,key+"X"+i,v,air?1:0,air?-100:0,air?300:30000,90+56*i,baseline,56)).ToArray();
-            var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,1,0,air?5000:100,24,baseline-23*(i+1),66)).ToArray();
+            var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,1,key=="scTime"?-100:0,(air||shiftcut)?5000:100,24,baseline-23*(i+1),66)).ToArray();
             foreach(var axis in new[]{x,y}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
-            var cells=values.Select((v,i)=>Cell(grid,key+"Value"+i,v,1,min,max,90+56*(i%nx),23+23*(i/nx),56)).ToArray();
+            var cells=values.Select((v,i)=>Cell(grid,key+"Value"+i,v,digits,min,max,90+56*(i%nx),23+23*(i/nx),56)).ToArray();
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
             ShadeCells(cells);
             MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
@@ -266,7 +272,46 @@ internal sealed partial class StartWindow
                 AttachAxes(frame,key,()=>Snapshot([value],[],"",unit),new Rectangle(40,36,58,23),Arrange,[value.ContextMenuStrip],scalar:true);
                 frame.Controls.Find(key+"ExtraXSlot",false).Single().SetBounds(value.Left,value.Bottom,value.Width,value.Height);
             }
-        if(rolling){
+        if(shiftcut){
+            Section("Shiftcut");
+            var enableShift=Pick(Row("Enable shiftcut"),"scEnable",0,"Disabled","Enabled","Enabled by digital input \"Shiftcut Enable\"");
+            enableShift.Width=285;
+            bool On()=>enableShift.SelectedIndex!=0;
+            var shiftMode=Pick(Row("Shiftcut mode","",On),"scMode",1,
+                "Timed pulse (Shiftcut input)","Timed pulse with table (Shiftcut input)",
+                "Timed pulse from sequential transmission control","Timed pulse from automatic transmission control",
+                "Input controlled (Shiftcut input)","Input controlled (Clutch switch input)",
+                "Shift Force controlled (Strain gauge)","Gear position sensor controlled");
+            shiftMode.Width=335;
+            bool TimedTable()=>On()&&shiftMode.SelectedIndex is 1 or 2 or 3 or 6 or 7;
+            Cell(Row("Cut time","sec",()=>On()&&shiftMode.SelectedIndex==0),"scFixed",.250m,3,0,999);
+            var cutOutput=Pick(Row("Cut output","",On),"scOutput",0,"Cut Ignition","Cut Fuel","Cut Fuel+Ignition","Drop % with tables");
+            var analog=Pick(Row("Analog gear sensor feedback","",TimedTable),"scAnalog",0,"Disabled","Enabled");
+            var counter=Pick(Row("Gear Counter feedback","",TimedTable),"scCounter",0,"Disabled","Enabled");
+            Cell(Row("Min cut time before abort","sec",()=>TimedTable()&&(analog.SelectedIndex==1||counter.SelectedIndex==1)),"scAbort",0,3,0,999);
+            Section("Shiftcut conditions",On);
+            Cell(Row("Enable cut above TPS","%"),"scTps",5,1,0,100);
+            Cell(Row("Enable cut above RPM"),"scRpm",1500,0,0,30000);
+            Cell(Row("Activation delay time","sec"),"scDelay",0,3,0,999);
+            Cell(Row("Reactivation time","sec"),"scReact",0,3,0,999);
+            Cell(Row("Max cut time","",()=>!TimedTable()),"scMax",3,1,0,999);
+            Section("Shiftcut time",TimedTable);
+            MotorsportMap("scTime","Shiftcut time table","Cut time (sec)",[0,2000,5000,8000],[0,26.7m,53.3m,80],
+                [.500m,.400m,.250m,.100m,.667m,.558m,.396m,.233m,.833m,.716m,.541m,.366m,1,.875m,.688m,.500m],
+                3,0,999,"Coolant temp (°C)");
+            Section("Shiftcut ignition retard",()=>On()&&shiftMode.SelectedIndex!=0);
+            MotorsportMap("scAngle","Retard angle","Ignition retard (degrees)",[2000,3500,5000,6500,8000],[100,200],
+                [10,10,10,10,10,0,0,0,0,0],1,0,180,"MAP (kPa)");
+            decimal[] rpmAxis=[2000,3200,4400,5600,6800,8000];
+            MotorsportMap("scHold","Hold time","Hold time (sec)",rpmAxis,[100,200],
+                [0,.6m,.6m,.6m,.6m,.6m,0,0,0,0,0,0],3,0,999,"MAP (kPa)",TimedTable);
+            MotorsportMap("scRamp","Ramp back time","Ramp time (sec)",rpmAxis,[100,200],
+                [0,.12m,.12m,.12m,.12m,.12m,0,0,0,0,0,0],3,0,999,"MAP (kPa)");
+            Section("Shiftcut drop %",()=>On()&&cutOutput.SelectedIndex==3);
+            Scalar("scFuel","Fuel drop","% cut",0,On,max:100,help:true);
+            Scalar("scIgn","Ignition drop","% cut",0,On,max:100,help:true);
+            foreach(var selector in new[]{enableShift,shiftMode,cutOutput,analog,counter})selector.SelectedIndexChanged+=(_,_)=>Arrange();
+        }else if(rolling){
             Section("Rolling Launch Control");
             var lockMode=Pick(Row("Enable rolling launch ctrl"),"rollingMode",0,
                 "Disabled","Enabled, RPM lock (recommended)","Enabled, Speed lock");

@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1070,6 +1070,41 @@ internal static class StartChecks
                 if(((ComboBox)Find("rollingMode")).SelectedIndex!=2||TargetValue("rollingSpeed")!=23.5m)throw new InvalidOperationException("Rolling launch restore");
                 SelectSetting("rollingMode",0);
                 if(rollingValues.Any(pair=>Find(pair.id).Visible))throw new InvalidOperationException("Rolling launch disabled");
+                tree.SelectedNode=sport.Nodes[3];Application.DoEvents();
+                var scPage=Find("shiftcutPage");var scScroll=scPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
+                var scHelp=HelpIcons(scPage).ToArray();
+                if(scHelp.Length==0||scHelp.Any(c=>c.Name!="topicHelpShiftcut")||Find("scMode").Visible)throw new InvalidOperationException("Shiftcut help/default");
+                SelectSetting("scEnable",1);Application.DoEvents();
+                if(((ComboBox)Find("scMode")).SelectedIndex!=1||TargetValue("scTimeValue11")!=.366m||TargetValue("scRampValue1")!=.12m)throw new InvalidOperationException("Shiftcut defaults");
+                Capture(form,Path.Combine(directory,"shiftcut.png"));
+                for(int scIndex=0;scIndex<8;scIndex++){
+                    SelectSetting("scMode",scIndex);
+                    bool hasTime=scIndex is 1 or 2 or 3 or 6 or 7;
+                    if(Find("scFixed").Visible!=(scIndex==0)||Find("scMax").Visible==hasTime||Find("scTimeGrid").Visible!=hasTime||Find("scHoldGrid").Visible!=hasTime||Find("scAngleGrid").Visible!=(scIndex!=0)||Find("scRampGrid").Visible!=(scIndex!=0))throw new InvalidOperationException("Shiftcut mode "+scIndex);
+                    for(int scOutput=0;scOutput<4;scOutput++){
+                        SelectSetting("scOutput",scOutput);
+                        if(Find("scFuelValue").Visible!=(scOutput==3)||Find("scIgnValue").Visible!=(scOutput==3))throw new InvalidOperationException("Shiftcut output "+scOutput);
+                    }
+                }
+                SelectSetting("scMode",1);SelectSetting("scEnable",2);
+                foreach(var scFeedback in new[]{"scAnalog","scCounter"}){
+                    SelectSetting(scFeedback,1);
+                    if(!Find("scAbort").Visible)throw new InvalidOperationException(scFeedback);
+                    SelectSetting(scFeedback,0);
+                }
+                foreach(var scId in new[]{"scTime","scAngle","scHold","scRamp"}){
+                    foreach(int scView in new[]{1,2,0}){
+                        ((Button)Find(scId+"View"+scView)).PerformClick();Application.DoEvents();
+                        if(Find(scId+"Grid").Visible!=(scView!=1)||Find(scId+"Graph").Visible!=(scView!=0))throw new InvalidOperationException(scId+" view "+scView);
+                        if(scView==1&&scId=="scTime"){scScroll.ScrollControlIntoView(Find(scId+"Graph"));Application.DoEvents();Capture(form,Path.Combine(directory,"shiftcut-3d.png"));}
+                    }
+                }
+                scScroll.ScrollControlIntoView(Find("scRampGrid").Parent!);Application.DoEvents();Capture(form,Path.Combine(directory,"shiftcut-ramp.png"));
+                ((NumericUpDown)Find("scTimeValue11")).Value=.345m;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sport.Nodes[3];Application.DoEvents();
+                if(TargetValue("scTimeValue11")!=.345m||!Find("scIgnValue").Visible)throw new InvalidOperationException("Shiftcut restore");
+                SelectSetting("scEnable",0);
+                if(Find("scIgnValue").Visible||Find("scRpm").Visible)throw new InvalidOperationException("Shiftcut disabled");
                 tree.SelectedNode=tree.Nodes[0];sport.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
