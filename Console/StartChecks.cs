@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1051,6 +1051,25 @@ internal static class StartChecks
                 if(!Find("launch3TpsValue7").Visible||TargetValue("launch3TpsValue7")!=-29||TargetValue("launch2TpsValue7")!=-30)throw new InvalidOperationException("Launch restore");
                 SelectSetting("launchEnable",0);
                 if(Find("launch1Mode").Visible||Find("launch3Mode").Visible)throw new InvalidOperationException("Launch hide");
+                tree.SelectedNode=sport.Nodes[2];Application.DoEvents();
+                var rollingHelp=HelpIcons(Find("rollingPage")).ToArray();
+                var rollingMode=(ComboBox)Find("rollingMode");
+                if(rollingMode.SelectedIndex!=0||rollingMode.Items.Count!=3||rollingHelp.Length!=8||rollingHelp.Any(c=>c.Name!="topicHelpRollingLaunch"))
+                    throw new InvalidOperationException("Rolling launch options/help");
+                var rollingValues=new (string id,decimal value)[]{("rollingRpm",2000),("rollingSpeed",20),("rollingRetard",40),("rollingCut",100),("rollingFuel",0),("rollingP",50),("rollingI",50)};
+                foreach(int selection in new[]{0,1,2}){
+                    SelectSetting("rollingMode",selection);Application.DoEvents();
+                    foreach(var (id,initial) in rollingValues){
+                        var field=(NumericUpDown)Find(id);
+                        if(field.Visible!=(selection!=0)||field.Value!=initial||field.DecimalPlaces!=(id=="rollingRpm"?0:1))throw new InvalidOperationException(id);
+                    }
+                    if(selection==1)Capture(form,Path.Combine(directory,"rolling-launch.png"));
+                }
+                ((NumericUpDown)Find("rollingSpeed")).Value=23.5m;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sport.Nodes[2];Application.DoEvents();
+                if(((ComboBox)Find("rollingMode")).SelectedIndex!=2||TargetValue("rollingSpeed")!=23.5m)throw new InvalidOperationException("Rolling launch restore");
+                SelectSetting("rollingMode",0);
+                if(rollingValues.Any(pair=>Find(pair.id).Visible))throw new InvalidOperationException("Rolling launch disabled");
                 tree.SelectedNode=tree.Nodes[0];sport.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

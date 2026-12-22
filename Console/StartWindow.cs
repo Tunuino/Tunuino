@@ -223,6 +223,18 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(launchHost.Controls.Count>0)launchHost.Controls[0].Dispose();
         };
+
+        var rollingHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var rollingNode=motorsport.Nodes.Add("Rolling Launch Ctrl");
+        rollingHost.VisibleChanged+=(_,_)=>{
+            if(rollingHost.Visible){
+                if(rollingHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(rolling:true);
+                    rollingHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(rollingHost.Controls.Count>0)rollingHost.Controls[0].Dispose();
+        };
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -389,6 +401,7 @@ internal sealed partial class StartWindow : Form
             pidBoost.Visible=tree.SelectedNode==pidNode;
             antiLagHost.Visible=tree.SelectedNode==antiLagNode;
             launchHost.Visible=tree.SelectedNode==launchNode;
+            rollingHost.Visible=tree.SelectedNode==rollingNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
             solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
@@ -437,6 +450,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(targetsBoost);
         Controls.Add(antiLagHost);
         Controls.Add(launchHost);
+        Controls.Add(rollingHost);
         Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
         Controls.Add(iatPage);
