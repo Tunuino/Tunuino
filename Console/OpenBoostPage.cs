@@ -280,7 +280,16 @@ internal sealed partial class StartWindow
             }
         if(speedGear){
             void Calibration(Panel row,string text){
-                var button=new Button{Text=text,Left=478,Width=155,Height=24,Enabled=false};
+                var button=new Button{Text=text,Left=478,Width=155,Height=24,Enabled=false,FlatStyle=FlatStyle.Flat};
+                button.Paint+=(_,e)=>{
+                    var bounds=button.ClientRectangle;
+                    e.Graphics.Clear(Color.FromArgb(49,49,51));
+                    e.Graphics.DrawRectangle(Pens.Gray,0,0,bounds.Width-1,bounds.Height-1);
+                    TextRenderer.DrawText(e.Graphics,text,button.Font,bounds,Color.LightGray,
+                        TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+                };
+                foreach(Control item in row.Controls)
+                    if(item.Left==350)item.Width=122;
                 row.Controls.Add(button);
                 button.BringToFront();
             }
