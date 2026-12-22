@@ -236,6 +236,7 @@ internal sealed partial class StartWindow : Form
             }else if(rollingHost.Controls.Count>0)rollingHost.Controls[0].Dispose();
         };
 
+        var speedGearHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var powerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -280,7 +281,6 @@ internal sealed partial class StartWindow : Form
         };
         var speedGroup=tree.Nodes.Add("Speed/Gear");
         var speedGearNode=speedGroup.Nodes.Add("Speed/Gear");
-        var speedGearHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
