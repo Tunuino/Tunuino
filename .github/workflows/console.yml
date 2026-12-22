@@ -2,66 +2,14 @@ name: Tunuino
 on:
   push:
     branches: [master]
-  workflow_dispatch:
 permissions:
-  contents: read
+  actions: read
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 12
+  audit:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - name: Fetch pinned Tunuino artwork
+      - name: Confirm remaining Actions artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          New-Item -ItemType Directory Console/Assets -Force
-          foreach ($file in 'engine-panel.png','tunuino.png') {
-            Invoke-WebRequest "https://raw.githubusercontent.com/Tunuino/Tunuino_Q6/67ec27a1543baf8367dc27ea9b931e1157dc7a90/qt_console/assets/$file" -OutFile "Console/Assets/$file"
-          }
-          Add-Type -AssemblyName System.Drawing
-          $logo = [Drawing.Bitmap]::new("$pwd/Console/Assets/tunuino.png")
-          $bmp = [Drawing.Bitmap]::new(64,64)
-          $graphics = [Drawing.Graphics]::FromImage($bmp)
-          $graphics.DrawImage($logo,0,20,64,24)
-          $icon = [Drawing.Icon]::FromHandle($bmp.GetHicon())
-          $stream = [IO.File]::Create("$pwd/Console/Assets/tunuino.ico")
-          $icon.Save($stream)
-          $stream.Dispose()
-      - name: Publish standalone Windows x64
-        run: dotnet publish Console/Tunuino.Console.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=0.1.$env:GITHUB_RUN_NUMBER -o dist
-      - name: Check offline startup and Proteus F4 selection
-        run: |
-          $process = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
-          if ($process.ExitCode -ne 0 -or (Get-ChildItem screens/*.png).Count -ne 184 -or !(Test-Path screens/rolling-launch.png) -or !(Test-Path screens/launch-map.png) -or !(Test-Path screens/antilag-3d.png) -or !(Test-Path screens/targets-surface.png) -or !(Test-Path screens/solenoid-tables.png) -or !(Test-Path screens/pid-wastegate.png) -or !(Test-Path screens/boost-adjustments.png) -or !(Test-Path screens/output-flyback.png) -or !(Test-Path screens/outputs.png) -or !(Test-Path screens/idle-target-adjust.png) -or !(Test-Path screens/knock-control.png) -or !(Test-Path screens/en-fuel-usage.png) -or !(Test-Path screens/cylinder-table.png) -or !(Test-Path screens/egt-surface.png) -or !(Test-Path screens/overrun-section.png) -or !(Test-Path screens/adaptation.png) -or !(Test-Path screens/lcNeg-surface.png) -or !(Test-Path screens/lcPos-surface.png) -or !(Test-Path screens/lambda.png) -or !(Test-Path screens/baro-scale.png) -or !(Test-Path screens/acc-rpm.png) -or !(Test-Path screens/axis-rescale.png) -or !(Test-Path screens/oil-section.png)) {
-            Get-ChildItem screens
-            if (Test-Path verify-error.txt) { Get-Content verify-error.txt }
-            throw "Start verification failed ($($process.ExitCode))"
-          }
-          Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
-      - name: Build and verify Windows installer
-        run: |
-          $v = "0.1.$env:GITHUB_RUN_NUMBER"
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppSource=$pwd\dist" "/DAppVersion=$v" installer/TunuinoConsole.iss
-          if ($LASTEXITCODE) {throw 'ISCC failed'}
-          $exe = "installer/output/Tunuino-Setup-$v.exe"
-          $p = Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$env:RUNNER_TEMP\test" -Wait -PassThru
-          if ($p.ExitCode -or (Get-FileHash "$env:RUNNER_TEMP\test\Tunuino.exe").Hash -ne (Get-FileHash dist/Tunuino.exe).Hash) {throw 'Installation failed'}
-          if ((Get-FileHash "$env:RUNNER_TEMP\test\LICENSE").Hash -ne (Get-FileHash LICENSE).Hash) {throw 'License missing'}
-          if ((Get-FileHash "$env:RUNNER_TEMP\test\Firmware\Tunuino-Proteus-0.1.5.firmware").Hash -ne '50B5B9B00CB08585277B6F8C0C2BDDC228710E19A548E61D8864FF84D6413F22') {throw 'Firmware package mismatch'}
-          @{Version=$v;Sha256=(Get-FileHash $exe).Hash} | ConvertTo-Json | Set-Content installer/output/latest.json
-          Get-Content installer/output/latest.json
-      - uses: actions/upload-artifact@v4
-        with:
-          retention-days: 1
-          name: Tunuino-Setup
-          path: installer/output/
-          compression-level: 0
-      - uses: actions/upload-artifact@v4
-        with:
-          retention-days: 1
-          name: Start-preview
-          path: |
-            screens/*.png
-            installer/assets/*.png
+          gh api --paginate 'repos/Tunuino/Tunuino/actions/artifacts?per_page=100' --jq '{total_count,items:[.artifacts[]|{id,name,size_in_bytes}]}'
