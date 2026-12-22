@@ -232,7 +232,7 @@ internal sealed partial class StartWindow
             if(power&&nx>13){
                 grid.AutoScroll=true;
                 grid.Height+=SystemInformation.HorizontalScrollBarHeight+2;
-                frame.Resize+=(_,_)=>grid.Width=Math.Max(160,Math.Min(90+width,frame.Width-16));
+                frame.Resize+=(_,_)=>grid.Width=90+cw*Math.Clamp((frame.Width-106)/cw,1,nx);
             }
             MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
             grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
@@ -305,6 +305,7 @@ internal sealed partial class StartWindow
             bool Wheels()=>sourcePm.SelectedIndex==0;
             var curveRow=new Panel{Left=10,Width=300,Height=29};
             var generate=new Button{Name="pmGenerate",Text="Create base speed curve...",Width=205,Height=26,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
+            generate.FlatAppearance.BorderColor=Color.Gray;
             curveRow.Controls.Add(generate);groups[^1].box.Controls.Add(curveRow);groups[^1].fields.Add((curveRow,()=>true));
             decimal[] timeline=[0,.25m,.5m,.75m,1,1.5m,2,2.5m,3,3.5m,4,4.5m,5,5.5m,6,7,8,9,10,11,12];
             decimal[] speeds=[6.9m,31,34.8m,44.7m,55.2m,77.9m,99.2m,111.5m,126.7m,142.6m,156.5m,169.4m,179.2m,189.5m,199.2m,216.7m,230,242.2m,247.2m,247.2m,247.2m];

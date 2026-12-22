@@ -118,7 +118,15 @@ internal sealed class SurfacePanel : Panel
                 labels.Add(rect);
                 g.DrawString(tick,Font,Brushes.White,rect.Location);
             }
-            if(i/nx==ny-1)g.DrawString(xs[i%nx].Value.ToString("0.###"),Font,Brushes.White,p.X,p.Y+6,format);
+            if(i/nx==ny-1){
+                string tick=xs[i%nx].Value.ToString("0.###");
+                var size=g.MeasureString(tick,Font);
+                var rect=new RectangleF(p.X-size.Width/2,p.Y+6,size.Width,size.Height);
+                if(!labels.Any(r=>r.IntersectsWith(rect))){
+                    labels.Add(rect);
+                    g.DrawString(tick,Font,Brushes.White,p.X,p.Y+6,format);
+                }
+            }
         }
         g.DrawString(xlabel,Font,Brushes.White,w/2,h-23,format);
         var state=g.Save();

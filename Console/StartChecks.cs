@@ -1150,6 +1150,11 @@ internal static class StartChecks
                 if(!Find("pmTimer").Visible||Find("pmSpeed").Visible||HelpIcons(pmPage).Any(c=>c.Name!="topicHelpPowerManagement"))throw new InvalidOperationException("Power default");
                 SelectSetting("pmEnable",1);
                 if(!Find("pmTargetGrid").Visible||Find("pmRpmValue0").Visible||TargetValue("pmTargetValue63")!=35||TargetValue("pmTargetValue20")!=247.2m)throw new InvalidOperationException("Power speed");
+                var pmGrid=(Panel)Find("pmTargetGrid");
+                pmScroll.ScrollControlIntoView(pmGrid);Application.DoEvents();
+                pmGrid.ScrollControlIntoView(Find("pmTargetValue83"));Application.DoEvents();
+                if(Find("pmTargetValue83").Right>pmGrid.ClientSize.Width)throw new InvalidOperationException("Power target last column");
+                pmGrid.AutoScrollPosition=Point.Empty;Application.DoEvents();
                 Capture(form,Path.Combine(directory,"power.png"));
                 SelectSetting("pmTime",1);SelectSetting("pmCorrection",1);SelectSetting("pmAdder",1);
                 if(TargetValue("pmTimeRetardValue2")!=10||TargetValue("pmMinValue4")!=-50||!Find("pmCorrectGrid").Visible)throw new InvalidOperationException("Power maps");
