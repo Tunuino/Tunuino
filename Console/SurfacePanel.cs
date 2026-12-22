@@ -44,10 +44,14 @@ internal sealed class SurfacePanel : Panel
         float ca=MathF.Cos(Angle),sa=MathF.Sin(Angle),ct=MathF.Cos(Tilt),st=MathF.Sin(Tilt);
         var vertices=new Vector3[cells.Length];
         var levels=new float[cells.Length];
+        // Unconfigured axes have identical breakpoints. Space the vertices by index
+        // for display and picking while preserving the original labels and data.
+        bool flatX=nx>1&&xs.All(n=>n.Value==xs[0].Value);
+        bool flatY=ny>1&&ys.All(n=>n.Value==ys[0].Value);
         for(int i=0;i<cells.Length;i++){
             int r=ny-1-i/nx;
-            float x=Ratio(xs[i%nx].Value,xs[0].Value,xs[^1].Value)-.5f;
-            float y=(Ratio(ys[r].Value,ys[0].Value,ys[^1].Value)-.5f)*(Invert?-1:1);
+            float x=(flatX?(float)(i%nx)/(nx-1):Ratio(xs[i%nx].Value,xs[0].Value,xs[^1].Value))-.5f;
+            float y=((flatY?(float)r/(ny-1):Ratio(ys[r].Value,ys[0].Value,ys[^1].Value))-.5f)*(Invert?-1:1);
             float z=levels[i]=Ratio(cells[i].Value,low,high);
             float d=sa*x+ca*y;
             vertices[i]=new(ca*x-sa*y,-st*d-ct*z*.46f,-ct*d+st*z*.46f);
