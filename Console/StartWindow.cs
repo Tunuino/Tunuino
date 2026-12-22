@@ -251,6 +251,15 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(powerHost.Controls.Count>0)powerHost.Controls[0].Dispose();
         };
+        speedGearHost.VisibleChanged+=(_,_)=>{
+            if(speedGearHost.Visible){
+                if(speedGearHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(speedGear:true);
+                    speedGearHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(speedGearHost.Controls.Count>0)speedGearHost.Controls[0].Dispose();
+        };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
                 if(blipHost.Controls.Count==0){
@@ -269,6 +278,9 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(shiftcutHost.Controls.Count>0)shiftcutHost.Controls[0].Dispose();
         };
+        var speedGroup=tree.Nodes.Add("Speed/Gear");
+        var speedGearNode=speedGroup.Nodes.Add("Speed/Gear");
+        var speedGearHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -396,7 +408,7 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=outputs && e.Node!=diagnostics) return;
+            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -443,6 +455,7 @@ internal sealed partial class StartWindow : Form
             launchHost.Visible=tree.SelectedNode==launchNode;
             rollingHost.Visible=tree.SelectedNode==rollingNode;
             powerHost.Visible=tree.SelectedNode==powerNode;
+            speedGearHost.Visible=tree.SelectedNode==speedGearNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
@@ -495,6 +508,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(launchHost);
         Controls.Add(rollingHost);
         Controls.Add(powerHost);
+        Controls.Add(speedGearHost);
         Controls.Add(blipHost);
         Controls.Add(shiftcutHost);
         Controls.Add(solenoidsPage);

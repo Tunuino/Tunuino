@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -848,7 +848,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"knock-control-trim.png"));
                 SelectSetting("kcMode",0);
             }
-            tree.Nodes[8].Expand();tree.SelectedNode=tree.Nodes[8].Nodes[0];Application.DoEvents();
+            tree.Nodes[9].Expand();tree.SelectedNode=tree.Nodes[9].Nodes[0];Application.DoEvents();
             if(StartWindow.OutputChoices("GP").Count()!=220||StartWindow.OutputChoices("Virtual").Count()!=220||
                StartWindow.OutputChoices("INJ").Count()!=221||StartWindow.OutputChoices("IGN").Count()!=221||
                Find("outValueINJ16").Text!="Injector output"||Find("outValueIGN12").Text!="Ignition output"||
@@ -866,7 +866,7 @@ internal static class StartChecks
                 ((Button)Find("outClearGP1")).PerformClick();
                 if(Find("outValueGP1").Text!="Disabled")throw new InvalidOperationException("Output clear");
             }
-            tree.SelectedNode=tree.Nodes[8].Nodes[1];Application.DoEvents();
+            tree.SelectedNode=tree.Nodes[9].Nodes[1];Application.DoEvents();
             foreach(string id in Enumerable.Range(1,12).Select(i=>"modeIGN"+i).Concat(new[]{"modeVoltage","modeBridge1","modeBridge2"})){
                 var mode=(ComboBox)Find(id);
                 if(!mode.Visible||mode.Enabled||mode.Items.Count!=2||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
@@ -874,15 +874,15 @@ internal static class StartChecks
             if(Find("modeINJ1").Visible)throw new InvalidOperationException("Injection flyback");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"output-modes.png"));
-                tree.SelectedNode=tree.Nodes[8].Nodes[0];
+                tree.SelectedNode=tree.Nodes[9].Nodes[0];
                 form.AssignOutput("INJ1","Boost solenoid (simple/open loop)");
-                tree.SelectedNode=tree.Nodes[8].Nodes[1];Application.DoEvents();
+                tree.SelectedNode=tree.Nodes[9].Nodes[1];Application.DoEvents();
                 if(!Find("modeINJ1").Visible||Find("modeINJ1").Enabled||Find("modeINJ2").Visible)throw new InvalidOperationException("Flyback assignment");
                 ((Panel)Find("modeScroll")).ScrollControlIntoView(Find("modeINJ1"));Application.DoEvents();
                 Capture(form,Path.Combine(directory,"output-flyback.png"));
                 form.AssignOutput("INJ1","Injector output");
             }
-            tree.Nodes[8].Collapse();
+            tree.Nodes[9].Collapse();
             if(code=="en"){
                 var boostRoot=tree.Nodes[6];
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("Unexpected boost menu");
@@ -1182,6 +1182,28 @@ internal static class StartChecks
                 if(TargetValue("pmHold")!=11.5m||StartWindow.PowerSample(1,0,2,100,[0,2],[0,100])!=50)throw new InvalidOperationException("Power persistence/curve");
                 SelectSetting("pmEnable",0);
                 tree.SelectedNode=tree.Nodes[0];sport.Collapse();
+                var sgGroup=tree.Nodes[8];
+                sgGroup.Expand();tree.SelectedNode=sgGroup.Nodes[0];Application.DoEvents();
+                if(!Find("sgRatio6").Visible||Find("sgRatio7").Visible||TargetValue("sgRatio1")!=21.7m||Find("sgPulses").Visible)throw new InvalidOperationException("Speed default");
+                Capture(form,Path.Combine(directory,"speed-gear.png"));
+                SelectSetting("sgSource",6);SelectSetting("sgCount",4);
+                if(!Find("sgRatio7").Visible||!Find("sgPulses").Visible)throw new InvalidOperationException("VSS");
+                SelectSetting("sgSource",2);SelectSetting("sgCount",3);
+                foreach(int sgMode in new[]{0,2,7,3,4,5}){
+                    SelectSetting("sgMode",sgMode);
+                    if(Find("sgRatio1").Visible||Find("sgReset").Visible!=(sgMode is 3 or 5)||Find("sgCounterCount").Visible!=(sgMode is 3 or 4)||Find("sgDrop5").Visible!=(sgMode==5))throw new InvalidOperationException("Gear mode "+sgMode);
+                }
+                Capture(form,Path.Combine(directory,"speed-counter.png"));
+                SelectSetting("sgMode",6);
+                if(!Find("sgSensor9").Visible||TargetValue("sgSensor9")!=90)throw new InvalidOperationException("Analog gears");
+                SelectSetting("sgPositions",0);
+                if(Find("sgSensor4").Visible||!Find("sgSensor3").Visible)throw new InvalidOperationException("Analog count");
+                Capture(form,Path.Combine(directory,"speed-analog.png"));
+                SelectSetting("sgPositions",6);SelectSetting("sgMode",1);SelectSetting("sgDelayed",1);SelectSetting("sgProp",1);
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[0];Application.DoEvents();
+                if(!Find("sgUP5").Visible||!Find("sgDOWN5").Visible||!Find("sgPitch").Visible)throw new InvalidOperationException("Gear persistence");
+                SelectSetting("sgDelayed",0);SelectSetting("sgProp",0);
+                tree.SelectedNode=tree.Nodes[0];sgGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
@@ -1581,7 +1603,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[9].Nodes[0] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[10].Nodes[0] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=fuelNodes[1];
