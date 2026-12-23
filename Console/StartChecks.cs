@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1253,6 +1253,28 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"sensors-gears.png"));
                 SelectSetting("ssShaft",0);
                 if(Find("ssRatio1").Visible||Find("ssRatio8").Visible)throw new InvalidOperationException("Physical sensor");
+                tree.SelectedNode=sgGroup.Nodes[3];Application.DoEvents();
+                var slScroll=Find("speedLimitPage").Controls.OfType<Panel>().First(p=>p.AutoScroll);
+                if(TargetValue("slFixed")!=250||TargetValue("slMin")!=1100||Find("slCurveValue0").Visible||Find("slMapGrid").Visible)throw new InvalidOperationException("Speed limiter defaults");
+                Capture(form,Path.Combine(directory,"speed-limit.png"));
+                SelectSetting("slEnable",1);SelectSetting("slThrottle",1);
+                if(Find("slRate").Visible||!Find("slCurveValue5").Visible||TargetValue("slCurveValue5")!=40||TargetValue("slCurveX5")!=250||Find("slCurveValue0").ContextMenuStrip==null)throw new InvalidOperationException("Open loop throttle");
+                Capture(form,Path.Combine(directory,"speed-open.png"));
+                SelectSetting("slThrottle",2);SelectSetting("slMode",1);SelectSetting("slInput",1);
+                if(!Find("slRate").Visible||Find("slFixed").Visible||TargetValue("slMapY1")!=1000||TargetValue("slMapValue3")!=300||Find("slMapX0").ContextMenuStrip==null)throw new InvalidOperationException("Speed table");
+                slScroll.ScrollControlIntoView(Find("slMapGrid"));Application.DoEvents();
+                Capture(form,Path.Combine(directory,"speed-table.png"));
+                foreach(int viewSl in new[]{1,2,0}){
+                    ((Button)Find("slMapView"+viewSl)).PerformClick();Application.DoEvents();
+                    if(Find("slMapGrid").Visible!=(viewSl!=1)||Find("slMapGraph").Visible!=(viewSl!=0)||Find("slMapGraph").ContextMenuStrip==null)throw new InvalidOperationException("Speed views");
+                    if(viewSl==2){
+                        slScroll.ScrollControlIntoView(Find("slMapGraph"));Application.DoEvents();
+                        Capture(form,Path.Combine(directory,"speed-surface.png"));
+                    }
+                }
+                ((NumericUpDown)Find("slMapValue2")).Value=245.5m;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[3];Application.DoEvents();
+                if(TargetValue("slMapValue2")!=245.5m||!Find("slRate").Visible)throw new InvalidOperationException("Speed limiter persistence");
                 tree.SelectedNode=tree.Nodes[0];sgGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

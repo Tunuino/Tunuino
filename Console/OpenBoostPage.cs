@@ -13,19 +13,19 @@ internal sealed partial class StartWindow
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
     private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
     private string BoostTargetsTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, objetivos","de"=>"Ladedruckregelung, Sollwerte","fr"=>"Pression en boucle fermée, consignes",_=>"Closed Loop Boost, Targets"};
-    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false){
+    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false){
         string lang=language.Attribute("id")!.Value;
-        string heading=sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
-        var page=new Panel{Name=sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        string heading=speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
+        var page=new Panel{Name=speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
-        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
         var model=new OpenBoostData();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -67,7 +67,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -145,7 +145,7 @@ internal sealed partial class StartWindow
             frame.Controls.AddRange([section,new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White}]);
             var xs=temps.Select((v,i)=>Cell(frame,key+"X"+i,v,power?3:digits,(pid||targetMode)?-2500:0,2500,98+cw*i,59,cw)).ToArray();
             axes.Add(xs);
-            var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,(targetMode||launch||power)?digits:1,power?(key=="pmMin"?-5000:0):launch&&digits==1?-180:targetMode&&digits==1?-5000:0,power?(key=="pmRpm"?30000:key=="pmMax"?5000:key=="pmTimeCut"?100:1000):launch?(digits==0?30000:180):targetMode?5000:1000,98+cw*i,36,cw)).ToArray();
+            var cells=limits.Select((v,i)=>Cell(frame,key+"Value"+i,v,(targetMode||launch||power)?digits:1,power?(key=="pmMin"?-5000:0):launch&&digits==1?-180:targetMode&&digits==1?-5000:0,speedLimit?100:power?(key=="pmRpm"?30000:key=="pmMax"?5000:key=="pmTimeCut"?100:1000):launch?(digits==0?30000:180):targetMode?5000:1000,98+cw*i,36,cw)).ToArray();
             section.Paint+=(_,e)=>{
                 var axis=xs;
                 var data=cells.Select(c=>c.Value).ToArray();
@@ -224,7 +224,7 @@ internal sealed partial class StartWindow
             };
 
             var x=xs.Select((v,i)=>Cell(grid,key+"X"+i,v,air?1:xDigits,air?-100:0,air?300:30000,90+cw*i,baseline,cw)).ToArray();
-            var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,blip?0:yDigits,power?-5000:key=="scTime"?-100:0,power?5000:blip?30000:(air||shiftcut)?5000:100,24,baseline-23*(i+1),66)).ToArray();
+            var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,blip?0:yDigits,power?-5000:key=="scTime"?-100:0,power?5000:(blip||speedLimit)?30000:(air||shiftcut)?5000:100,24,baseline-23*(i+1),66)).ToArray();
             foreach(var axis in new[]{x,y}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
             var cells=values.Select((v,i)=>Cell(grid,key+"Value"+i,v,digits,min,max,90+cw*(i%nx),23+23*(i/nx),cw)).ToArray();
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
@@ -278,7 +278,31 @@ internal sealed partial class StartWindow
                 AttachAxes(frame,key,()=>Snapshot([value],[],"",unit),new Rectangle(40,36,58,23),Arrange,[value.ContextMenuStrip],scalar:true);
                 frame.Controls.Find(key+"ExtraXSlot",false).Single().SetBounds(value.Left,value.Bottom,value.Width,value.Height);
             }
-        if(sensorSetup){
+        if(speedLimit){
+            Section("Speed limiter");
+            Pick(Row("Enable speed limiter"),"slEnable",0,"Disable","Enable");
+            Pick(Row("Speed sensor source"),"slSensor",0,"Driven wheelspeed","Undriven wheelspeed","VSS (old system)");
+            Pick(Row("Power reduction method"),"slCut",1,"Ignition cut","Fuel cut");
+            Cell(Row("PI P Term","%"),"slP",100,1,0,10000);
+            Cell(Row("PI I Term","%"),"slI",100,1,0,10000);
+            Cell(Row("Min engine RPM","rpm"),"slMin",1100,0,0,30000);
+            Section("Speed limiter throttle control");
+            var throttleMode=Pick(Row("Throttle Control"),"slThrottle",0,"Disabled","Enabled, Open loop","Enabled, Closed loop");
+            // MTune 1.162.1 uses this caption for the closed-loop rate as well.
+            Cell(Row("Min engine RPM","%/100% cut/sec",()=>throttleMode.SelectedIndex==2),"slRate",100,1,0,10000);
+            Curve("slCurve","Throttle Limit","Speed Limiter Current (km/h)","%",[0,50,100,150,200,250],[20,20,25,30,35,40],1,()=>throttleMode.SelectedIndex!=0);
+            Section("Switched speed limiters");
+            Pick(Row("Speed limit value"),"slInput",0,"Active when input is active","Latched, reset with reset input").Width=235;
+            Cell(Row("Speed limit 1","km/h"),"slLimit1",30,1,0,1000);
+            Cell(Row("Speed limit 2","km/h"),"slLimit2",60,1,0,1000);
+            Cell(Row("Speed limit 3","km/h"),"slLimit3",100,1,0,1000);
+            Section("Top speed limiter");
+            var topMode=Pick(Row("Speed limit value"),"slMode",0,"Fixed value","Table");
+            Cell(Row("Top speed limit","km/h",()=>topMode.SelectedIndex==0),"slFixed",250,1,0,1000);
+            MotorsportMap("slMap","Speed limit","",[0,1000],[0,1000],[300,300,300,300],1,0,1000,"RPM (rpm)",()=>topMode.SelectedIndex==1,yDigits:0);
+            throttleMode.SelectedIndexChanged+=(_,_)=>Arrange();
+            topMode.SelectedIndexChanged+=(_,_)=>Arrange();
+        }else if(sensorSetup){
             Section("Drive layout");
             Pick(Row("Driven wheels"),"ssDrive",0,"Rear wheel drive (rear biased awd)","Front wheel drive (front biased awd)").Width=278;
             Section("Driven wheel sensor setup");
