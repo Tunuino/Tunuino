@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1328,6 +1328,17 @@ internal static class StartChecks
                 }
                 SelectSetting("tcEnable",0);
                 if(Find("tcPower").Visible||Find("tcUserExtraView0").Visible)throw new InvalidOperationException("Traction hidden");
+                tree.SelectedNode=sgGroup.Nodes[6];Application.DoEvents();
+                if(TargetValue("tsSlipX1")!=29.9m||TargetValue("tsSlipY6")!=100||Find("tsSlipX0").ContextMenuStrip==null||Find("tsSlipY0").ContextMenuStrip==null||Enumerable.Range(0,56).Any(i=>TargetValue("tsSlipValue"+i)!=10))throw new InvalidOperationException("Slip defaults");
+                Capture(form,Path.Combine(directory,"slip.png"));
+                foreach(int tsView in new[]{1,2,0}){
+                    ((Button)Find("tsSlipView"+tsView)).PerformClick();Application.DoEvents();
+                    if(Find("tsSlipGrid").Visible!=(tsView!=1)||Find("tsSlipGraph").Visible!=(tsView!=0)||Find("tsSlipGraph").ContextMenuStrip==null)throw new InvalidOperationException("Slip views");
+                    if(tsView!=0)Capture(form,Path.Combine(directory,tsView==1?"slip-3d.png":"slip-combined.png"));
+                }
+                ((NumericUpDown)Find("tsSlipValue0")).Value=11.2m;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[6];Application.DoEvents();
+                if(TargetValue("tsSlipValue0")!=11.2m)throw new InvalidOperationException("Slip persistence");
                 tree.SelectedNode=tree.Nodes[0];sgGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

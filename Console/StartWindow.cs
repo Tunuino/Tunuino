@@ -242,6 +242,7 @@ internal sealed partial class StartWindow : Form
         var speedLimitHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var distanceCountersHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var tractionSetupHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var targetSlipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var powerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -311,6 +312,15 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(tractionSetupHost.Controls.Count>0)tractionSetupHost.Controls[0].Dispose();
         };
+        targetSlipHost.VisibleChanged+=(_,_)=>{
+            if(targetSlipHost.Visible){
+                if(targetSlipHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(targetSlip:true);
+                    targetSlipHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(targetSlipHost.Controls.Count>0)targetSlipHost.Controls[0].Dispose();
+        };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
                 if(blipHost.Controls.Count==0){
@@ -336,6 +346,7 @@ internal sealed partial class StartWindow : Form
         var speedLimitNode=speedGroup.Nodes.Add("Speed limiter");
         var distanceCountersNode=speedGroup.Nodes.Add("Distance counters");
         var tractionSetupNode=speedGroup.Nodes.Add("Traction control setup");
+        var targetSlipNode=speedGroup.Nodes.Add("Traction control Target Slip");
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -516,6 +527,7 @@ internal sealed partial class StartWindow : Form
             speedLimitHost.Visible=tree.SelectedNode==speedLimitNode;
             distanceCountersHost.Visible=tree.SelectedNode==distanceCountersNode;
             tractionSetupHost.Visible=tree.SelectedNode==tractionSetupNode;
+            targetSlipHost.Visible=tree.SelectedNode==targetSlipNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
@@ -574,6 +586,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(speedLimitHost);
         Controls.Add(distanceCountersHost);
         Controls.Add(tractionSetupHost);
+        Controls.Add(targetSlipHost);
         Controls.Add(blipHost);
         Controls.Add(shiftcutHost);
         Controls.Add(solenoidsPage);
