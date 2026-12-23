@@ -6,7 +6,7 @@ namespace Tunuino;
 
 internal static class Updates
 {
-    const string Channel = "https://raw.githubusercontent.com/Tunuino/Tunuino_Q6/master/distribution/tunuino/";
+    const string Channel = "https://github.com/Tunuino/Tunuino/releases/latest/download/";
     internal record Release(string Version, string Sha256, int Parts = 0);
 
     private static bool busy;
@@ -38,13 +38,14 @@ internal static class Updates
             if (MessageBox.Show(owner, question + version + "?", "Tunuino", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) != DialogResult.Yes) return;
             owner.Report("downloading","");
+            var package = $"https://github.com/Tunuino/Tunuino/releases/download/v{version}/";
             var name = $"Tunuino-Setup-{version}.exe";
             if (release.Parts is < 0 or > 100) throw new InvalidDataException("Invalid package");
             using var buffer = new MemoryStream();
-            if (release.Parts == 0) await buffer.WriteAsync(await http.GetByteArrayAsync(Channel+name));
+            if (release.Parts == 0) await buffer.WriteAsync(await http.GetByteArrayAsync(package+name));
             for (int i=1; i<=release.Parts; i++)
             {
-                var chunk = await http.GetByteArrayAsync(Channel+name+"."+i.ToString("D3"));
+                var chunk = await http.GetByteArrayAsync(package+name+"."+i.ToString("D3"));
                 await buffer.WriteAsync(chunk);
                 if (owner.IsDisposed) return;
             }

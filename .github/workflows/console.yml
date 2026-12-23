@@ -14,12 +14,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Fetch pinned Tunuino artwork
+      - name: Prepare Tunuino artwork
         run: |
-          New-Item -ItemType Directory Console/Assets -Force
-          foreach ($file in 'engine-panel.png','tunuino.png') {
-            Invoke-WebRequest "https://raw.githubusercontent.com/Tunuino/Tunuino_Q6/67ec27a1543baf8367dc27ea9b931e1157dc7a90/qt_console/assets/$file" -OutFile "Console/Assets/$file"
-          }
           Add-Type -AssemblyName System.Drawing
           $logo = [Drawing.Bitmap]::new("$pwd/Console/Assets/tunuino.png")
           $bmp = [Drawing.Bitmap]::new(64,64)
@@ -67,3 +63,25 @@ jobs:
           path: |
             screens/*.png
             installer/assets/*.png
+
+  release:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publish]')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tunuino-Setup
+      - name: Publish verified Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          v="0.1.$GITHUB_RUN_NUMBER"
+          exe="Tunuino-Setup-$v.exe"
+          test "$(jq -r .Version latest.json)" = "$v"
+          echo "$(jq -r .Sha256 latest.json)  $exe" | sha256sum -c -
+          gh release create "v$v" "$exe" latest.json --target "$GITHUB_SHA" --title "Tunuino $v" --notes "Windows x64 · Tunuino Setup" --latest
