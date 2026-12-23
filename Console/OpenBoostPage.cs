@@ -367,7 +367,7 @@ internal sealed partial class StartWindow
                 pane.Controls.Add(new Panel{Left=0,Top=22,Width=w,Height=46,BackColor=Color.White});
                 var x=(ntc?temperatures:volts).Select((v,i)=>Cell(pane,prefix+"X"+i,v,ntc?1:3,ntc?-273:0,ntc?2000:5,w*(i+1),45,w)).ToArray();
                 var y=(ntc?ohms:temperatures).Select((v,i)=>Cell(pane,prefix+"Y"+i,v,ntc?0:1,ntc?0:-32768,ntc?9999999:32767,w*(i+1),22,w)).ToArray();
-                ShadeCells(x,true);ShadeCells(y);EditRow(x,true);EditRow(y,false,x);
+                ShadeCells(x,true);ShadeCells(y);EditRow(x,true,calibration:true);EditRow(y,false,x,calibration:true);
                 foreach(var field in new[]{x[0],y[0]}){
                     foreach(ToolStripItem item in field.ContextMenuStrip!.Items)
                         item.Available=field==x[0]?item.Text is "Edit..." or "Rescale axis...":item.Text is "Interpolate horizontal ('H')" or "Load from file...";

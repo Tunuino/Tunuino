@@ -1807,6 +1807,10 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"ain-ntc.png"));
                 FilterPick("aiUnit").SelectedIndex=0;
                 if(!Find("aiLinearX17").Visible||Find("aiNtcY0").Visible)throw new InvalidOperationException("AIN linear");
+                var linearMenu=(StartWindow.RowMenu)Find("aiLinearY0").ContextMenuStrip!;
+                linearMenu.SelectCells(0,false);linearMenu.SelectCells(2,true);
+                linearMenu.Items.Cast<ToolStripItem>().Single(item=>item.Text=="Interpolate horizontal ('H')").PerformClick();
+                if(((NumericUpDown)Find("aiLinearY1")).Value!=-32.5m)throw new InvalidOperationException("AIN descending interpolation");
                 FilterPick("aiMode").SelectedIndex=1;
                 FilterPick("aiLatch").SelectedIndex=3;
                 if(!Find("aiDigital2").Visible||Find("aiFunction").Visible)throw new InvalidOperationException("AIN latch");

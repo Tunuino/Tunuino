@@ -9,7 +9,7 @@ internal sealed partial class StartWindow
         internal Action<int,bool> SetLocked=null!;
     }
     // Fixed-size curves share the existing field validation, units and persistence.
-    private static void EditRow(IEnumerable<NumericUpDown> fields,bool axis=false,NumericUpDown[]? positions=null,Action<ToolStripMenuItem>? sourceMenu=null)
+    private static void EditRow(IEnumerable<NumericUpDown> fields,bool axis=false,NumericUpDown[]? positions=null,Action<ToolStripMenuItem>? sourceMenu=null,bool calibration=false)
     {
         var row=fields.ToArray();
         if(row.Length==0)return;
@@ -38,8 +38,9 @@ internal sealed partial class StartWindow
             var next=row.Select((n,i)=>locked.Contains(i)||fixedCells[i]||(!all&&(i<left||i>right))?
                 n.Value:Math.Round(edit(i),n.DecimalPlaces)).ToArray();
             if(row.Where((n,i)=>next[i]<n.Minimum||next[i]>n.Maximum).Any()||
-               axis&&next.Zip(next.Skip(1)).Any(p=>p.First>=p.Second)){
-                MessageBox.Show(row[active],"Check limits and ascending axis values.");return;
+               axis&&next.Zip(next.Skip(1)).Any(p=>p.First>=p.Second)&&
+               !(calibration&&next.Zip(next.Skip(1)).All(p=>p.First>p.Second))){
+                MessageBox.Show(row[active],calibration?"Check limits and axis order.":"Check limits and ascending axis values.");return;
             }
             // Move decreasing points first to avoid crossing neighbouring breakpoints.
             foreach(int i in Enumerable.Range(0,row.Length).Where(i=>next[i]<row[i].Value))row[i].Value=next[i];
@@ -76,7 +77,7 @@ internal sealed partial class StartWindow
             if(right-left<2)return;
             decimal X(int i)=>positions!=null&&positions.Length==row.Length?positions[i].Value:i;
             decimal span=X(right)-X(left);
-            if(span==0)return;
+            if(span==0||span<0&&!calibration)return;
             Apply(i=>row[left].Value+(row[right].Value-row[left].Value)*(X(i)-X(left))/span);
         }
         void Smooth()=>Apply(i=>i==0||i==row.Length-1?row[i].Value:
@@ -140,7 +141,7 @@ internal sealed partial class StartWindow
                 if(i<left||i>right)SelectRange(i,e.Shift);
                 if(locked.Contains(i)&&e.KeyCode is Keys.Up or Keys.Down)e.SuppressKeyPress=true;
                 if(axis||e.Modifiers!=Keys.None)return;
-                if(e.KeyCode==Keys.H)Interpolate();else if(e.KeyCode==Keys.S)Smooth();else return;
+                if(e.KeyCode==Keys.H)Interpolate();else if(!calibration&&e.KeyCode==Keys.S)Smooth();else return;
                 e.SuppressKeyPress=true;
             };
             n.MouseWheel+=(_,e)=>{if(locked.Contains(i)&&e is HandledMouseEventArgs h)h.Handled=true;};
