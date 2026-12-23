@@ -246,6 +246,7 @@ internal sealed partial class StartWindow : Form
         var canSettingsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var obdInputHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var sensorCalibrationHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var engineCountersHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var powerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -351,6 +352,15 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(sensorCalibrationHost.Controls.Count>0)sensorCalibrationHost.Controls[0].Dispose();
         };
+        engineCountersHost.VisibleChanged+=(_,_)=>{
+            if(engineCountersHost.Visible){
+                if(engineCountersHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(engineCounters:true);
+                    engineCountersHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(engineCountersHost.Controls.Count>0)engineCountersHost.Controls[0].Dispose();
+        };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
                 if(blipHost.Controls.Count==0){
@@ -430,6 +440,7 @@ internal sealed partial class StartWindow : Form
         var modulesPage=OpenBoostPage(moduleTree:RefreshModules);
         var advancedGroup=tree.Nodes.Add("Advanced");
         var sensorCalibrationNode=advancedGroup.Nodes.Add("Calibration");
+        var engineCountersNode=advancedGroup.Nodes.Add("Engine counters");
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -619,6 +630,7 @@ internal sealed partial class StartWindow : Form
             SelectCanTool();
             obdInputHost.Visible=tree.SelectedNode==obdInputNode;
             sensorCalibrationHost.Visible=tree.SelectedNode==sensorCalibrationNode;
+            engineCountersHost.Visible=tree.SelectedNode==engineCountersNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
@@ -681,6 +693,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(canSettingsHost);
         Controls.Add(obdInputHost);
         Controls.Add(sensorCalibrationHost);
+        Controls.Add(engineCountersHost);
         Controls.Add(toolsHost);
         Controls.Add(modulesPage);
         Controls.Add(protocolsPage);

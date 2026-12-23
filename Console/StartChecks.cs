@@ -1474,6 +1474,14 @@ internal static class StartChecks
                 EditCal("calMap","-1,2");EditCal("calBaro","+2.3");EditCal("calVbat","-0,45");EditCal("calMap","invalid");
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=advanced.Nodes[0];Application.DoEvents();
                 if(CalText("calMap")!="-1.2"||CalText("calBaro")!="2.3"||CalText("calVbat")!="-0.45")throw new InvalidOperationException("Calibration persistence");
+                tree.SelectedNode=advanced.Nodes[1];Application.DoEvents();
+                if(advanced.Nodes[1].Text!="Engine counters"||!Find("engineCountersPage").Visible)
+                    throw new InvalidOperationException("Engine counters navigation");
+                foreach(var (id,caption) in new[]{("ecResetMax","Reset Engine max values"),("ecResetRuntime","Reset Engine run time counter")}){
+                    if(Find(id) is not Button b||!b.Visible||b.Enabled||b.Text!=caption)
+                        throw new InvalidOperationException("Engine counter action "+id);
+                }
+                Capture(form,Path.Combine(directory,"engine-counters.png"));
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
