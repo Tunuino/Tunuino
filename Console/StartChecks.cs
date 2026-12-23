@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1535,6 +1535,56 @@ internal static class StartChecks
                 VisitOutput(1);
                 if(FilterPick("ioLogic").SelectedIndex!=20||Find("ioExpression").Text!="A & (B | C) & !D & E"||!Find("ioAHyst").Visible)
                     throw new InvalidOperationException("Internal output persistence");
+                ioGroup.Collapse();
+                var mathNodes=advanced.Nodes[4];
+                if(mathNodes.Text!="Math channels"||mathNodes.Nodes.Count!=21)throw new InvalidOperationException("Math navigation");
+                mathNodes.Expand();
+                void VisitMath(int index){
+                    tree.SelectedNode=mathNodes.Nodes[index-1];Application.DoEvents();
+                }
+                VisitMath(1);
+                if(FilterPick("mcResolution").SelectedIndex!=1||FilterPick("mcFunction").Items.Count!=20||Find("mcCType").Visible||!Find("mcBType").Visible)
+                    throw new InvalidOperationException("Math defaults");
+                Find("mcName").Text="Example";
+                for(int choice=2;choice<20;choice++){
+                    var functionBox=FilterPick("mcFunction");
+                    functionBox.SelectedIndex=choice;
+                    StartWindow.MathScript.Check(functionBox.Text);
+                    foreach(char term in "ABCDE")
+                        if(Find("mc"+term+"Type").Visible!=functionBox.Text.Contains(term))throw new InvalidOperationException("Math terms "+choice);
+                }
+                FilterPick("mcAType").SelectedIndex=1;
+                if(!Find("mcASource").Visible||Find("mcAConstant").Visible)throw new InvalidOperationException("Math variable");
+                Capture(form,Path.Combine(directory,"math-channel.png"));
+                FilterPick("mcFunction").SelectedIndex=1;
+                ((Button)Find("mcLogic")).PerformClick();
+                ((Button)Find("mcCompile")).PerformClick();
+                if(!Find("mcResult").Text.StartsWith("Syntax checked"))throw new InvalidOperationException("Mini script example");
+                Find("mcScript").Text="A +";
+                ((Button)Find("mcCompile")).PerformClick();
+                if(!Find("mcResult").Text.StartsWith("Line"))throw new InvalidOperationException("Malformed script");
+                Find("mcScript").Text="local x = GET(0)\nif RTDATA.RPM > 10 then SET(0, A) end\nreturn CLAMP(x,0,10)";
+                ((Button)Find("mcCompile")).PerformClick();
+                if(!Find("mcResult").Text.StartsWith("Syntax checked"))throw new InvalidOperationException("Mini script syntax");
+                Capture(form,Path.Combine(directory,"mini-script.png"));
+                VisitMath(10);
+                if(Find("mcName").Text!=""||Find("mcScript").Visible)throw new InvalidOperationException("Math isolation");
+                VisitMath(11);
+                if(Find("bb0State").Visible)throw new InvalidOperationException("Disabled bits");
+                FilterPick("bbEnable").SelectedIndex=1;
+                FilterPick("bb7State").SelectedIndex=2;
+                if(!Find("bb7Source").Visible||Find("bb0Source").Visible||FilterPick("bb7Operator").Items.Count!=9)
+                    throw new InvalidOperationException("Bit conditions");
+                Capture(form,Path.Combine(directory,"bit-builder.png"));
+                VisitMath(21);
+                if(Find("rcVariable").Visible)throw new InvalidOperationException("Disabled rate");
+                FilterPick("rcEnable").SelectedIndex=1;
+                if(!Find("rcVariable").Visible||Find("rcVariable").Text!="Battery voltage"||FilterPick("rcScale").Items.Count!=3||((NumericUpDown)Find("rcAlpha")).Value!=88)
+                    throw new InvalidOperationException("Rate settings");
+                Capture(form,Path.Combine(directory,"rate-change.png"));
+                VisitMath(1);
+                if(Find("mcName").Text!="Example"||!Find("mcScript").Text.Contains("RTDATA.RPM")||!Find("mcASource").Visible)
+                    throw new InvalidOperationException("Math persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
