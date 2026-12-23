@@ -578,10 +578,26 @@ internal sealed partial class StartWindow : Form
             check.Enabled = key != "checking" && key != "downloading";
             status.Text = L(key) + value;
         };
+        var internalGroup=advancedGroup.Nodes.Add("Internal outputs");
+        for(int index=1;index<=24;index++)internalGroup.Nodes.Add($"Internal output {index}");
+        internalGroup.Nodes.Add("Virtual digital inputs");
+        var internalHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        int currentInternal=0;
+        void SelectInternal(){
+            int next=tree.SelectedNode?.Parent==internalGroup?tree.SelectedNode.Index+1:0;
+            if(next==currentInternal)return;
+            if(internalHost.Controls.Count>0)internalHost.Controls[0].Dispose();
+            currentInternal=next;
+            internalHost.Visible=next!=0;
+            if(next==0)return;
+            var content=OpenBoostPage(internalIndex:next);
+            internalHost.Controls.Add(content);
+            content.Visible=true;
+        }
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
-            if(e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
+            if(e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -639,6 +655,7 @@ internal sealed partial class StartWindow : Form
             modulesPage.Visible=tree.SelectedNode==modulesNode;
             canSettingsHost.Visible=tree.SelectedNode==canSettingsNode;
             SelectCanTool();
+            SelectInternal();
             obdInputHost.Visible=tree.SelectedNode==obdInputNode;
             sensorCalibrationHost.Visible=tree.SelectedNode==sensorCalibrationNode;
             engineCountersHost.Visible=tree.SelectedNode==engineCountersNode;
@@ -708,6 +725,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(engineCountersHost);
         Controls.Add(filterCodesHost);
         Controls.Add(toolsHost);
+        Controls.Add(internalHost);
         Controls.Add(modulesPage);
         Controls.Add(protocolsPage);
         Controls.Add(blipHost);

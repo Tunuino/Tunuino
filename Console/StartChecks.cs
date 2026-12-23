@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1503,6 +1503,38 @@ internal static class StartChecks
                 tree.SelectedNode=advanced.Nodes[0];tree.SelectedNode=advanced.Nodes[2];Application.DoEvents();
                 if(!Find("fcAvgValue3").Visible||((NumericUpDown)Find("fcAvgValue3")).Value!=23||!Find("fcCamRpm").Visible)
                     throw new InvalidOperationException("Filter persistence");
+                var ioGroup=advanced.Nodes[3];
+                if(ioGroup.Text!="Internal outputs"||ioGroup.Nodes.Count!=25)throw new InvalidOperationException("Internal output navigation");
+                ioGroup.Expand();
+                void VisitOutput(int index){
+                    tree.SelectedNode=ioGroup.Nodes[index-1];Application.DoEvents();
+                }
+                VisitOutput(1);
+                if(FilterPick("ioLogic").Items.Count!=21||FilterPick("ioAOperator").Items.Count!=19||
+                    Find("ioASource").Text!="RPM"||((NumericUpDown)Find("ioAValue")).Value!=2000||Find("ioBSource").Visible||
+                    FilterPick("ioInput").Items.Count<20||FilterPick("ioAdditional").Text!="No direct function")
+                    throw new InvalidOperationException("Internal output defaults");
+                FilterPick("ioLogic").SelectedIndex=20;
+                FilterPick("ioAOperator").SelectedIndex=15;
+                Find("ioExpression").Text="A & (B | C) & !D & E";
+                Application.DoEvents();
+                if(!Find("ioESource").Visible||!Find("ioExpression").Visible||!Find("ioAHyst").Visible||
+                    !Find("ioAOther").Visible||Find("ioAValue").Visible)throw new InvalidOperationException("Output conditions");
+                Capture(form,Path.Combine(directory,"internal-output.png"));
+                VisitOutput(5);
+                if(FilterPick("ioLogic").Items.Count!=21||Find("ioExpression").Visible)throw new InvalidOperationException("Output 5");
+                VisitOutput(6);
+                if(FilterPick("ioLogic").Items.Count!=17)throw new InvalidOperationException("Output 6");
+                VisitOutput(24);
+                if(Find("ioASource").Text!="TPS input voltage"||FilterPick("ioLogic").SelectedIndex!=0)throw new InvalidOperationException("Output isolation");
+                VisitOutput(25);
+                if(Find("viAction6").Visible||FilterPick("viSource6").Items.Count!=11)throw new InvalidOperationException("Virtual defaults");
+                FilterPick("viSource6").SelectedIndex=10;Application.DoEvents();
+                if(!Find("viAction6").Visible||Find("viAction1").Visible)throw new InvalidOperationException("Virtual inputs");
+                Capture(form,Path.Combine(directory,"virtual-inputs.png"));
+                VisitOutput(1);
+                if(FilterPick("ioLogic").SelectedIndex!=20||Find("ioExpression").Text!="A & (B | C) & !D & E"||!Find("ioAHyst").Visible)
+                    throw new InvalidOperationException("Internal output persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
