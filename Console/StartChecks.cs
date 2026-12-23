@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1293,6 +1293,41 @@ internal static class StartChecks
                    Find("dcReset").Text!="Clutch input"||Find("dcTrip").Text!="Reset both Tripmeters")
                     throw new InvalidOperationException("Distance counter persistence");
                 Capture(form,Path.Combine(directory,"distance-options.png"));
+                tree.SelectedNode=sgGroup.Nodes[5];Application.DoEvents();
+                if(!Find("tcEnable").Visible||Find("tcSpeed").Visible||Find("tcP").Visible||Find("tcPower").Visible)
+                    throw new InvalidOperationException("Traction disabled");
+                SelectSetting("tcEnable",1);
+                if(TargetValue("tcP")!=50||TargetValue("tcHz")!=50||TargetValue("tcDecay")!=1000||
+                    Find("tcHighP").Visible||Find("tcRampValue0").Visible||Find("tcUserValue").Visible)
+                    throw new InvalidOperationException("Traction defaults");
+                Capture(form,Path.Combine(directory,"traction.png"));
+                SelectSetting("tcCut",1);SelectSetting("tcDual",1);
+                for(int point=0;point<6;point++){
+                    if(TargetValue("tcRampX"+point)!=0||TargetValue("tcRampValue"+point)!=0||
+                        Find("tcRampValue"+point).ContextMenuStrip==null)throw new InvalidOperationException("Traction ramp");
+                }
+                foreach(int tcType in new[]{0,1,4,3,2}){
+                    SelectSetting("tcPower",tcType);
+                    if(Find("tcRetard").Visible!=(tcType>=2)||Find("tcRange").Visible!=(tcType is 2 or 3))
+                        throw new InvalidOperationException("Traction retard visibility");
+                }
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[5];Application.DoEvents();
+                if(!Find("tcHighSpeed").Visible||!Find("tcRampValue5").Visible||!Find("tcRange").Visible)
+                    throw new InvalidOperationException("Traction persistence");
+                Capture(form,Path.Combine(directory,"traction-ramp.png"));
+                SelectSetting("tcCut",2);SelectSetting("tcDual",0);SelectSetting("tcPower",4);
+                if(!Find("tcUserValue").Visible||Find("tcRampValue0").Visible||TargetValue("tcUserValue")!=0||Find("tcHighD").Visible)
+                    throw new InvalidOperationException("Traction user table");
+                Capture(form,Path.Combine(directory,"traction-user.png"));
+                ((StartWindow.AxisButton)Find("tcUserExtraXSlot")).AddSource("RPM");
+                ((StartWindow.AxisButton)Find("tcUserExtraExpandedYSlot")).AddSource("Throttle position (%)");
+                foreach(int tcView in new[]{1,2,0}){
+                    ((Button)Find("tcUserExtraView"+tcView)).PerformClick();Application.DoEvents();
+                    if(Find("tcUserExtraGraph").Visible!=(tcView!=0))throw new InvalidOperationException("Traction surface");
+                    if(tcView==2)Capture(form,Path.Combine(directory,"traction-surface.png"));
+                }
+                SelectSetting("tcEnable",0);
+                if(Find("tcPower").Visible||Find("tcUserExtraView0").Visible)throw new InvalidOperationException("Traction hidden");
                 tree.SelectedNode=tree.Nodes[0];sgGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
