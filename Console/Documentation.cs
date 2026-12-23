@@ -7,7 +7,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings, IgnitionCorrection, IgnitionIdle, IgnitionAcc, CylinderTrim, KnockSensors, KnockSensing, KnockControl, IdleTarget, IdleSettings, OutputConfig, OutputModes, OpenBoost, BoostPid, BoostSolenoids, BoostTargets, AntiLag, Launch, RollingLaunch, Shiftcut, ThrottleBlip, PowerManagement, SpeedGear, WheelSetup, SensorSetup, SpeedLimit, DistanceCounters, TractionSetup, TargetSlip, CanSettings, CanModules, CanProtocols, ObdInput, CanAnalyzer, CanTest, CanInput, CanOutput, SensorCalibration, FilterCodes, InternalOutputs, MathChannels, BitBuilder, RateChange, ScriptCode, ScriptInputs, ScriptOutputs, ScriptValues }
+    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings, IgnitionCorrection, IgnitionIdle, IgnitionAcc, CylinderTrim, KnockSensors, KnockSensing, KnockControl, IdleTarget, IdleSettings, OutputConfig, OutputModes, OpenBoost, BoostPid, BoostSolenoids, BoostTargets, AntiLag, Launch, RollingLaunch, Shiftcut, ThrottleBlip, PowerManagement, SpeedGear, WheelSetup, SensorSetup, SpeedLimit, DistanceCounters, TractionSetup, TargetSlip, CanSettings, CanModules, CanProtocols, ObdInput, CanAnalyzer, CanTest, CanInput, CanOutput, SensorCalibration, FilterCodes, InternalOutputs, MathChannels, BitBuilder, RateChange, ScriptCode, ScriptInputs, ScriptOutputs, ScriptValues, UserTables }
 
     internal static string TopicFile(HelpTopic topic)=>topic switch {
         HelpTopic.Engine=>"settings-configuration-engine_settings.html",
@@ -24,6 +24,7 @@ internal sealed partial class StartWindow
         HelpTopic.Injection=>"settings-fuel-fuel_inj_general.html",
         HelpTopic.BoostSolenoids=>"settings-boost_control-closed_loop_solenoids.html",
         HelpTopic.CanAnalyzer=>"settings-can-tools-analyzer.html",
+        HelpTopic.UserTables=>"settings-advanced-user_tables.html",
         HelpTopic.ScriptCode=>"settings-advanced-user_scripts-code.html",
         HelpTopic.ScriptInputs=>"settings-advanced-user_scripts-input_control.html",
         HelpTopic.ScriptOutputs=>"settings-advanced-user_scripts-output_functions.html",

@@ -171,7 +171,8 @@ internal sealed partial class StartWindow
     };
     private (string X,string Y,decimal[] Columns,decimal[] Rows)? copiedAxes;
     private void AttachAxes(TableFrame host,string id,Func<AxisMap> snapshot,Rectangle slot,
-        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null){
+        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null,ComboBox? userResolution=null){
+        bool custom=userResolution!=null;
         string prefix=id+"Extra";
         string? path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"axes-"+id+".json");
         AxisMap? saved=null;
@@ -392,6 +393,10 @@ internal sealed partial class StartWindow
             frozen=m.Freeze;
             var panel=new Panel{Name=prefix+"Panel",BackColor=host.BackColor,Top=18,Left=4,Width=host.Width-8};
             editor=panel;
+            if(custom){
+                var help=Caption("?",6,0,20,20);
+                BindHelp(help,HelpTopic.UserTables);panel.Controls.Add(help);
+            }
             int nx=m.Columns.Length,ny=m.Rows.Length;
             int cw=Math.Clamp((host.Width-130)/nx,54,80);
             bool surface=nx>1&&ny>1;
@@ -410,7 +415,7 @@ internal sealed partial class StartWindow
                 var a=horizontal?m.Columns:m.Rows;
                 if((horizontal?m.X:m.Y)=="")return [];
                 var row=a.Select((v,i)=>Number((horizontal?"X":"Y")+i,v,horizontal?94+cw*i:12,
-                    horizontal?24+ny*25:24+(ny-1-i)*25,Math.Max(1,(int)((decimal.GetBits(v)[3]>>16)&255)),-1000000,1000000)).ToArray();
+                    horizontal?24+ny*25:24+(ny-1-i)*25,custom&&horizontal&&m.X=="RPM"?0:Math.Max(1,(int)((decimal.GetBits(v)[3]>>16)&255)),-1000000,1000000)).ToArray();
                 for(int i=0;i<row.Length;i++){
                     int j=i;
                     var n=row[i];
@@ -433,7 +438,7 @@ internal sealed partial class StartWindow
                     if(horizontal){next.X=source;next.Columns=scale;}else{next.Y=source;next.Rows=scale;}
                     Commit(next);
                 };
-                if((id=="cyKnock"||id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))||id=="ecTable"||id=="acc"||(id.StartsWith("lc")||id=="faRate"))BindMatrixAxis(row,horizontal);
+                if(custom||(id=="cyKnock"||id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))||id=="ecTable"||id=="acc"||(id.StartsWith("lc")||id=="faRate"))BindMatrixAxis(row,horizontal);
                 var freeze=new ToolStripMenuItem();
                 void FreezeText()=>freeze.Text=m.Freeze?"Unfreeze axis position":"Freeze axis position";
                 FreezeText();
@@ -457,7 +462,7 @@ internal sealed partial class StartWindow
             ShadeCells(cells);
             grid.Controls.Add(Caption(m.Y,12,0,290,21));
             grid.Controls.Add(Caption(id=="acc"?"% fuel added (of base fuel)":m.Unit,320,0,310,21));
-            if(xs.Length>0)grid.Controls.Add(Caption(id=="acc"&&m.X=="RPM"?"RPM (rpm)":m.X,94,50+ny*25,460,21));
+            if(xs.Length>0)grid.Controls.Add(Caption((custom||id=="acc")&&m.X=="RPM"?"RPM (rpm)":m.X,94,50+ny*25,460,21));
             grid.Scroll+=(_,_)=>{
                 foreach(var (n,origin,horizontal) in fixedLabels){
                     if(!m.Freeze)continue;
@@ -474,7 +479,7 @@ internal sealed partial class StartWindow
                 catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return;}
                 saved=null;layer=0;Render();
             };
-            panel.Controls.Add(restore);restore.Visible=!(id=="cyKnock"||id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))&&id!="ecTable"&&id!="acc"&&!(id.StartsWith("lc")||id=="faRate");
+            panel.Controls.Add(restore);restore.Visible=!custom&&!(id=="cyKnock"||id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))&&id!="ecTable"&&id!="acc"&&!(id.StartsWith("lc")||id=="faRate");
             if(m.Layers.Length>1){
                 var z=Selector();z.Name=prefix+"Layer";z.SetBounds(126,2,214,24);
                 foreach(decimal v in m.Layers)z.Items.Add(m.Z+" "+v);
@@ -531,6 +536,22 @@ internal sealed partial class StartWindow
             host.Layout+=(_,_)=>{
                 if(!expanded)return;
                 foreach(var field in hidden)if(field.Visible)field.Visible=false;
+            };
+        }
+        if(userResolution!=null){
+            saved??=snapshot();
+            userResolution.SelectedIndex=saved.Digits;
+            userResolution.SelectedIndexChanged+=(_,_)=>{
+                int digits=userResolution.SelectedIndex;
+                if(digits<0||digits==Current().Digits)return;
+                var next=Clone();
+                decimal scale=(decimal)Math.Pow(10,digits);
+                decimal previous=(decimal)Math.Pow(10,next.Digits);
+                foreach(var plane in next.Values)
+                    for(int i=0;i<plane.Length;i++)plane[i]=decimal.Round(plane[i]*previous)/scale;
+                next.Min=-32768m/scale;next.Max=32767m/scale;next.Digits=digits;
+                Commit(next);
+                userResolution.SelectedIndex=Current().Digits;
             };
         }
         if(saved!=null){

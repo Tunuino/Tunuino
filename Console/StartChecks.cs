@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1628,6 +1628,38 @@ internal static class StartChecks
                 VisitScript(3);
                 if(Find("usName96").Text!="Speed"||Find("usUnit96").Text!="rpm"||FilterPick("usScale96").SelectedIndex!=0)
                     throw new InvalidOperationException("RT persistence");
+                scriptNodes.Collapse();
+                var tableNodes=advanced.Nodes[6];
+                if(tableNodes.Text!="User tables"||tableNodes.Nodes.Count!=20)throw new InvalidOperationException("User tables");
+                tableNodes.Expand();
+                for(int ut=1;ut<=20;ut++){
+                    tree.SelectedNode=tableNodes.Nodes[ut-1];Application.DoEvents();
+                    if(FilterPick("utEnable").SelectedIndex!=0||Find("utName").Visible)throw new InvalidOperationException("User table disabled");
+                    FilterPick("utEnable").SelectedIndex=1;Application.DoEvents();
+                    string utPrefix="ut"+ut+"Extra";
+                    var utGrid=Find(utPrefix+"Grid");
+                    int size=ut<=6?25:ut==18?4:1;
+                    if(!utGrid.Visible||utGrid.Controls.Cast<Control>().Count(c=>c.Name.StartsWith(utPrefix+"Value"))!=size||
+                        FilterPick("utAnalog").Items.Count!=85||FilterPick("utResolution").SelectedIndex!=1)
+                        throw new InvalidOperationException("User table defaults "+ut);
+                    if(ut==1){
+                        FilterPick("utSmooth").SelectedIndex=1;
+                        if(!Find("utAlpha").Visible)throw new InvalidOperationException("User smoothing");
+                        foreach(int utView in new[]{1,2,0}){
+                            ((Button)Find(utPrefix+"View"+utView)).PerformClick();Application.DoEvents();
+                            if(Find(utPrefix+"Graph").Visible!=(utView!=0)||utGrid.Visible!=(utView!=1))throw new InvalidOperationException("User table view");
+                        }
+                        Capture(form,Path.Combine(directory,"user-table.png"));
+                    }
+                    if(ut==18){
+                        Find("utName").Text="Example";
+                        FilterPick("utResolution").SelectedIndex=2;
+                        if(((NumericUpDown)Find(utPrefix+"Value1")).Value!=10m)throw new InvalidOperationException("User table resolution");
+                    }
+                }
+                tree.SelectedNode=tableNodes.Nodes[17];Application.DoEvents();
+                if(Find("utName").Text!="Example"||FilterPick("utResolution").SelectedIndex!=2||
+                    ((NumericUpDown)Find("ut18ExtraValue1")).Value!=10m)throw new InvalidOperationException("User table persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
