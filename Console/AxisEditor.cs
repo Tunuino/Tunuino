@@ -171,8 +171,8 @@ internal sealed partial class StartWindow
     };
     private (string X,string Y,decimal[] Columns,decimal[] Rows)? copiedAxes;
     private void AttachAxes(TableFrame host,string id,Func<AxisMap> snapshot,Rectangle slot,
-        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null,ComboBox? userResolution=null){
-        bool custom=userResolution!=null;
+        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null,ComboBox? userResolution=null,HelpTopic? mapHelp=null){
+        bool custom=userResolution!=null||mapHelp!=null;
         string prefix=id+"Extra";
         string? path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"axes-"+id+".json");
         AxisMap? saved=null;
@@ -395,13 +395,14 @@ internal sealed partial class StartWindow
             editor=panel;
             if(custom){
                 var help=Caption("?",6,0,20,20);
-                BindHelp(help,HelpTopic.UserTables);panel.Controls.Add(help);
+                BindHelp(help,mapHelp??HelpTopic.UserTables);panel.Controls.Add(help);
             }
             int nx=m.Columns.Length,ny=m.Rows.Length;
             int cw=Math.Clamp((host.Width-130)/nx,54,80);
             bool surface=nx>1&&ny>1;
             var grid=new Panel{Name=prefix+"Grid",AutoScroll=true,Top=34,Left=6,Height=Math.Min(320,ny*25+84)};
             if(id=="acc"&&!surface&&m.Layers.Length==1)grid.Top=1;
+            if(mapHelp!=null&&!surface&&m.Layers.Length==1)grid.Top=22;
             var graph=new SurfacePanel{Name=prefix+"Graph",Visible=false};
             panel.Controls.Add(grid);
             var fixedLabels=new List<(Control,Point,bool)>();
@@ -415,7 +416,7 @@ internal sealed partial class StartWindow
                 var a=horizontal?m.Columns:m.Rows;
                 if((horizontal?m.X:m.Y)=="")return [];
                 var row=a.Select((v,i)=>Number((horizontal?"X":"Y")+i,v,horizontal?94+cw*i:12,
-                    horizontal?24+ny*25:24+(ny-1-i)*25,custom&&horizontal&&m.X=="RPM"?0:Math.Max(1,(int)((decimal.GetBits(v)[3]>>16)&255)),-1000000,1000000)).ToArray();
+                    horizontal?24+ny*25:24+(ny-1-i)*25,mapHelp!=null&&!horizontal&&m.Y=="Lambda ()"?3:custom&&horizontal&&m.X=="RPM"?0:Math.Max(1,(int)((decimal.GetBits(v)[3]>>16)&255)),-1000000,1000000)).ToArray();
                 for(int i=0;i<row.Length;i++){
                     int j=i;
                     var n=row[i];
@@ -461,7 +462,7 @@ internal sealed partial class StartWindow
             }
             ShadeCells(cells);
             grid.Controls.Add(Caption(m.Y,12,0,290,21));
-            grid.Controls.Add(Caption(id=="acc"?"% fuel added (of base fuel)":m.Unit,320,0,310,21));
+            grid.Controls.Add(Caption(id=="acc"?"% fuel added (of base fuel)":m.Unit,mapHelp!=null&&!surface?94:320,0,310,21));
             if(xs.Length>0)grid.Controls.Add(Caption((custom||id=="acc")&&m.X=="RPM"?"RPM (rpm)":m.X,94,50+ny*25,460,21));
             grid.Scroll+=(_,_)=>{
                 foreach(var (n,origin,horizontal) in fixedLabels){
@@ -538,6 +539,7 @@ internal sealed partial class StartWindow
                 foreach(var field in hidden)if(field.Visible)field.Visible=false;
             };
         }
+        if(mapHelp!=null)saved??=snapshot();
         if(userResolution!=null){
             saved??=snapshot();
             userResolution.SelectedIndex=saved.Digits;

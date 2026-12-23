@@ -1662,7 +1662,7 @@ internal static class StartChecks
                     ((NumericUpDown)Find("ut18ExtraValue1")).Value!=10m)throw new InvalidOperationException("User table persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
                 var inputNodes=tree.Nodes[11];
-                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=3||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
+                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=4||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
                 inputNodes.Expand();tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 var summaryGrid=(DataGridView)Find("usedInputs");
                 if(!summaryGrid.Visible||summaryGrid.Columns.Count!=4||!summaryGrid.ReadOnly||
@@ -1720,6 +1720,40 @@ internal static class StartChecks
                     if(!Find("trWindow").Visible||Find("trCas").Visible!=(casIndex==59))throw new InvalidOperationException("CAS");
                 }
                 trSystem.SelectedIndex=0;
+                tree.SelectedNode=inputNodes.Nodes[3];Application.DoEvents();
+                var lsBanks=FilterPick("lsGroups");
+                if(!lsBanks.Visible||lsBanks.SelectedIndex!=0||Find("lsSource1").Visible||!Find("lsCylinder1").Visible||
+                    Find("lsVolt1").Visible||Find("lsGain1").Visible||Find("lsThreshold").Visible||Find("lsCorrect0").Visible)
+                    throw new InvalidOperationException("Lambda sensor defaults");
+                Capture(form,Path.Combine(directory,"lambda-sensors.png"));
+                int[] lsSizes=[35,34,26,26,24,24,24,24];
+                for(int ls=0;ls<8;ls++){
+                    lsBanks.SelectedIndex=ls;
+                    if(!Find("lsSource"+ls).Visible||FilterPick("lsSource"+ls).Items.Count!=lsSizes[ls])throw new InvalidOperationException("Sensor source "+ls);
+                }
+                lsBanks.SelectedIndex=0;
+                FilterPick("lsSource0").SelectedIndex=13;
+                FilterPick("lsWarm").SelectedIndex=2;
+                FilterPick("lsCal").SelectedIndex=1;
+                FilterPick("lsLean").SelectedIndex=1;Application.DoEvents();
+                if(!Find("lsVolt1").Visible||!Find("lsGain2").Visible||Find("lsCalibrate1").Enabled||!Find("lsThreshold").Visible||
+                    ((NumericUpDown)Find("lsDelayExtraValue0")).Value!=10)throw new InvalidOperationException("Sensor conditional fields");
+                Capture(form,Path.Combine(directory,"lambda-delay.png"));
+                FilterPick("lsSource0").SelectedIndex=1;
+                FilterPick("lsWarm").SelectedIndex=1;
+                FilterPick("lsCal").SelectedIndex=0;
+                FilterPick("lsLean").SelectedIndex=0;
+                FilterPick("lsCorrection").SelectedIndex=1;Application.DoEvents();
+                if(((NumericUpDown)Find("lsPressureExtraValue11")).Value!=-26.3m||((NumericUpDown)Find("lsPressureExtraX10")).Value!=250||
+                    ((NumericUpDown)Find("lsPressureExtraY1")).Value!=1.1m)throw new InvalidOperationException("Lambda pressure map");
+                foreach(int lView in new[]{1,2,0}){
+                    ((Button)Find("lsPressureExtraView"+lView)).PerformClick();Application.DoEvents();
+                    if(Find("lsPressureExtraGraph").Visible!=(lView!=0)||Find("lsPressureExtraGrid").Visible!=(lView!=1))
+                        throw new InvalidOperationException("Lambda pressure views");
+                }
+                Capture(form,Path.Combine(directory,"lambda-pressure.png"));
+                FilterPick("lsCorrection").SelectedIndex=0;
+                if(Find("lsPressureExtraGrid").Visible)throw new InvalidOperationException("Hidden pressure correction");
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

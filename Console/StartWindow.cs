@@ -459,6 +459,8 @@ internal sealed partial class StartWindow : Form
         var supplyPage=OpenBoostPage(ecuSupply:true);
         var triggerHomeNode=inputsGroup.Nodes.Add("Trigger/Home inputs (F11)");
         var triggerHomePage=OpenBoostPage(triggerHome:true);
+        var lambdaSensorsNode=inputsGroup.Nodes.Add("Lambda Sensors");
+        var lambdaSensorsPage=OpenBoostPage(lambdaCount:(ComboBox)editor.Controls.Find("count",true).Single());
         KeyPreview=true;
         KeyDown+=(_,key)=>{
             if(key.KeyData!=Keys.F11||!tree.Enabled||!tree.Visible)return;
@@ -721,6 +723,7 @@ internal sealed partial class StartWindow : Form
             summaryPage.Visible=tree.SelectedNode==summaryNode;
             supplyPage.Visible=tree.SelectedNode==supplyNode;
             triggerHomePage.Visible=tree.SelectedNode==triggerHomeNode;
+            lambdaSensorsPage.Visible=tree.SelectedNode==lambdaSensorsNode;
             obdInputHost.Visible=tree.SelectedNode==obdInputNode;
             sensorCalibrationHost.Visible=tree.SelectedNode==sensorCalibrationNode;
             engineCountersHost.Visible=tree.SelectedNode==engineCountersNode;
@@ -797,6 +800,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(summaryPage);
         Controls.Add(supplyPage);
         Controls.Add(triggerHomePage);
+        Controls.Add(lambdaSensorsPage);
         Controls.Add(modulesPage);
         Controls.Add(protocolsPage);
         Controls.Add(blipHost);
