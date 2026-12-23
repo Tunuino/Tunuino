@@ -342,7 +342,7 @@ internal sealed partial class StartWindow
                 }
                 Section("Send",()=>frequency.SelectedIndex==0);
                 var actions=new Panel{Left=16,Width=180,Height=30};
-                actions.Controls.Add(new Button{Name="ctSend",Text="Send package",Width=140,Height=26,Enabled=false,FlatStyle=FlatStyle.Flat});
+                actions.Controls.Add(new CanToolButton{Name="ctSend",Text="Send package",Width=140,Height=26,Enabled=false,FlatStyle=FlatStyle.Flat});
                 ToolPanel(actions);
                 frequency.SelectedIndexChanged+=(_,_)=>Arrange();
                 length.ValueChanged+=(_,_)=>Arrange();

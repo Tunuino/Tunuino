@@ -1,5 +1,21 @@
 namespace Tunuino;
 
+internal sealed class CanToolButton : Button
+{
+    internal CanToolButton(){
+        FlatStyle=FlatStyle.Flat;
+        FlatAppearance.BorderSize=0;
+        ForeColor=Color.White;
+        BackColor=Color.FromArgb(60,60,66);
+    }
+    protected override void OnPaint(PaintEventArgs e){
+        if(Enabled){base.OnPaint(e);return;}
+        e.Graphics.Clear(BackColor);
+        TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,Color.Gainsboro,
+            TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+    }
+}
+
 internal sealed class CanMonitor : Panel
 {
     internal record Frame(int Bus,string Dir,int Id,long TimeUs,byte[] Bytes);
@@ -30,7 +46,7 @@ internal sealed class CanMonitor : Panel
         };
         Disposed+=(_,_)=>filter.Dispose();
         Button ActionButton(string text,int x,Action action){
-            var b=new Button{Text=text,Left=x,Width=86,Height=25,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
+            var b=new CanToolButton{Text=text,Left=x,Width=86,Height=25};
             b.Click+=(_,_)=>action();Controls.Add(b);return b;
         }
         ActionButton("Reset data",0,()=>{history.Clear();Render();});
