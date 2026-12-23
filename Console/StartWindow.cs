@@ -685,6 +685,8 @@ internal sealed partial class StartWindow : Form
             analogInputsHost.Controls.Add(content);
             content.Visible=true;
         }
+        var accelerometerNode=inputsGroup.Nodes.Add("Accelerometer");
+        var accelerometerPage=OpenBoostPage(accelerometer:true);
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
@@ -752,6 +754,7 @@ internal sealed partial class StartWindow : Form
             SelectUserTable();
             SelectPulseInput();
             SelectAnalogInput();
+            accelerometerPage.Visible=tree.SelectedNode==accelerometerNode;
             summaryPage.Visible=tree.SelectedNode==summaryNode;
             supplyPage.Visible=tree.SelectedNode==supplyNode;
             triggerHomePage.Visible=tree.SelectedNode==triggerHomeNode;
@@ -831,6 +834,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(userTablesHost);
         Controls.Add(pulseInputsHost);
         Controls.Add(analogInputsHost);
+        Controls.Add(accelerometerPage);
         Controls.Add(summaryPage);
         Controls.Add(supplyPage);
         Controls.Add(triggerHomePage);
@@ -888,7 +892,7 @@ internal sealed partial class StartWindow : Form
     internal Action<string,string> Report { get; }
     private static string VersionText => typeof(StartWindow).Assembly.GetName().Version!.ToString(3);
     // Keep numeric validation and keyboard input, without WinForms spinner buttons.
-    private static void UsePlainNumbers(Control parent)
+    internal static void UsePlainNumbers(Control parent)
     {
         if(parent is NumericUpDown number){
             var edit=number.Controls.OfType<TextBoxBase>().Single();

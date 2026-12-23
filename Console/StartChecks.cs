@@ -1662,7 +1662,7 @@ internal static class StartChecks
                     ((NumericUpDown)Find("ut18ExtraValue1")).Value!=10m)throw new InvalidOperationException("User table persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
                 var inputNodes=tree.Nodes[11];
-                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=6||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
+                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=7||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
                 inputNodes.Expand();tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 var summaryGrid=(DataGridView)Find("usedInputs");
                 if(!summaryGrid.Visible||summaryGrid.Columns.Count!=4||!summaryGrid.ReadOnly||
@@ -1808,6 +1808,29 @@ internal static class StartChecks
                 if(FilterPick("aiMode").SelectedIndex!=0)throw new InvalidOperationException("AIN isolation");
                 tree.SelectedNode=analogNodes.Nodes[14];Application.DoEvents();
                 if(!Find("aiDigital2").Visible)throw new InvalidOperationException("AIN persistence");
+                analogNodes.Collapse();
+                tree.SelectedNode=inputNodes.Nodes[6];Application.DoEvents();
+                if(inputNodes.Nodes[6].Text!="Accelerometer"||!Find("accRotation").Visible||
+                    ((NumericUpDown)Find("accAlpha")).Value!=.88m||((NumericUpDown)Find("accQX")).Value!=-.707m||
+                    ((NumericUpDown)Find("accQY")).Value!=.707m||((NumericUpDown)Find("accUp")).Value!=0)
+                    throw new InvalidOperationException("Accelerometer defaults");
+                Capture(form,Path.Combine(directory,"accelerometer.png"));
+                var baseRotation=RotationSetup.Compose(270,0,180);
+                if(!RotationSetup.Decompose(baseRotation).SequenceEqual(new decimal[]{270,0,180}))
+                    throw new InvalidOperationException("Rotation angles");
+                using(var rotation=new RotationSetup(baseRotation)){
+                    rotation.Show(form);Application.DoEvents();
+                    Control Rot(string id)=>rotation.Controls.Find(id,true).Single();
+                    Capture(rotation,Path.Combine(directory,"rotation.png"));
+                    foreach(int viewIndex in new[]{1,2,0})((Button)Rot("camera"+viewIndex)).PerformClick();
+                    if(Rot("alignGravity").Enabled||Math.Abs(System.Numerics.Quaternion.Dot(rotation.Orientation,baseRotation))<.99999f)
+                        throw new InvalidOperationException("Rotation view");
+                    ((TrackBar)Rot("sliderYaw")).Value=45;
+                    if(((NumericUpDown)Rot("rotationYaw")).Value!=45)throw new InvalidOperationException("Yaw slider");
+                    ((Button)Rot("rotationCancel")).PerformClick();
+                    rotation.Close();
+                }
+                if(((NumericUpDown)Find("accQX")).Value!=-.707m)throw new InvalidOperationException("Rotation cancel");
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
