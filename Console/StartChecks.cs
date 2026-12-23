@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1203,6 +1203,33 @@ internal static class StartChecks
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[0];Application.DoEvents();
                 if(!Find("sgUP5").Visible||!Find("sgDOWN5").Visible||!Find("sgPitch").Visible)throw new InvalidOperationException("Gear persistence");
                 SelectSetting("sgDelayed",0);SelectSetting("sgProp",0);
+                tree.SelectedNode=sgGroup.Nodes[1];Application.DoEvents();
+                Capture(form,Path.Combine(directory,"wheel.png"));
+                SelectSetting("wheelUsed",4);
+                for(int wi=1;wi<=4;wi++){
+                    string wk="wheel"+wi;
+                    if(TargetValue(wk+"Front")!=(wi<=2?2100:0)||TargetValue(wk+"Rear")!=TargetValue(wk+"Front")||Find(wk+"Speed").Visible)throw new InvalidOperationException("Wheel defaults");
+                    for(int wm=1;wm<=3;wm++){
+                        SelectSetting(wk+"Growth",wm);
+                        if(Find(wk+"FrontCorrection").Visible!=(wm>=2)||Find(wk+"RearCorrection").Visible!=(wm!=2)||!Find(wk+"Speed").Visible)throw new InvalidOperationException("Wheel correction");
+                    }
+                    if(wi!=1)SelectSetting(wk+"Growth",0);
+                }
+                Find("wheel1Name").Text="Street";
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[1];Application.DoEvents();
+                if(Find("wheel1Name").Text!="Street"||TargetValue("wheel1Speed")!=250||!Find("wheel1RearCorrection").Visible)throw new InvalidOperationException("Wheel persistence");
+                Capture(form,Path.Combine(directory,"wheel-growth.png"));
+                using(var calc=new WheelCalculator()){
+                    calc.Show(form);Application.DoEvents();
+                    if(calc.Result!=2310)throw new InvalidOperationException("Tire dimensions");
+                    Capture(calc,Path.Combine(directory,"wheel-calc.png"));
+                    var heightField=calc.Controls.Find("height",true).Single();
+                    heightField.Text="30";
+                    if(calc.Result!=2393)throw new InvalidOperationException("Tire height");
+                    heightField.Text="bad";
+                    if(calc.Result!=0)throw new InvalidOperationException("Invalid tire height");
+                    calc.Close();
+                }
                 tree.SelectedNode=tree.Nodes[0];sgGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
