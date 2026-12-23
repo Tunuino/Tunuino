@@ -244,6 +244,7 @@ internal sealed partial class StartWindow : Form
         var tractionSetupHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var targetSlipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var canSettingsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var obdInputHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var powerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -331,6 +332,15 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(canSettingsHost.Controls.Count>0)canSettingsHost.Controls[0].Dispose();
         };
+        obdInputHost.VisibleChanged+=(_,_)=>{
+            if(obdInputHost.Visible){
+                if(obdInputHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(obdInput:true);
+                    obdInputHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(obdInputHost.Controls.Count>0)obdInputHost.Controls[0].Dispose();
+        };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
                 if(blipHost.Controls.Count==0){
@@ -370,6 +380,7 @@ internal sealed partial class StartWindow : Form
             if(keypadCount>0)canGroup.Nodes.Add(keypads[2]);
         }
         var protocolsNode=canGroup.Nodes.Add("CAN Protocols");
+        var obdInputNode=canGroup.Nodes.Add("CAN OBD2 input");
         TreeNode? transmissionGroup=null;
         void ShowTransmission(string? group,string[] children){
             transmissionGroup?.Remove();
@@ -566,6 +577,7 @@ internal sealed partial class StartWindow : Form
             protocolsPage.Visible=tree.SelectedNode==protocolsNode;
             modulesPage.Visible=tree.SelectedNode==modulesNode;
             canSettingsHost.Visible=tree.SelectedNode==canSettingsNode;
+            obdInputHost.Visible=tree.SelectedNode==obdInputNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
@@ -626,6 +638,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(tractionSetupHost);
         Controls.Add(targetSlipHost);
         Controls.Add(canSettingsHost);
+        Controls.Add(obdInputHost);
         Controls.Add(modulesPage);
         Controls.Add(protocolsPage);
         Controls.Add(blipHost);

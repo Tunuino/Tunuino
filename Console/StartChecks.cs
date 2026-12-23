@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings ).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1356,7 +1356,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"modules.png"));
                 foreach(int count in new[]{1,2,0}){
                     SelectSetting("cmPdm",count);SelectSetting("cmKeypad",count);
-                    if(canBusGroup.Nodes.Count!=(count==0?3:4+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[3+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
+                    if(canBusGroup.Nodes.Count!=(count==0?4:5+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[4+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
                     if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
                 }
                 tree.SelectedNode=canBusGroup.Nodes[2];Application.DoEvents();
@@ -1375,6 +1375,20 @@ internal static class StartChecks
                         Capture(form,Path.Combine(directory,"protocols-dsg.png"));
                     }
                 }
+                tree.SelectedNode=canBusGroup.Nodes[3];Application.DoEvents();
+                string[] obdFields=["Request","Response","CLT","IAT","TPS","MAP","Speed","Lambda","Torque","RPM"];
+                int[] obdCounts=[9,8,2,2,9,2,2,4,2,2];
+                ComboBox ObdField(int i)=>(ComboBox)Find("obd"+obdFields[i]);
+                for(int i=0;i<obdFields.Length;i++){
+                    if(!ObdField(i).Visible||ObdField(i).Items.Count!=obdCounts[i]||ObdField(i).SelectedIndex!=0)throw new InvalidOperationException("OBD defaults "+obdFields[i]);
+                }
+                if(ObdField(0).Text!="Broadcast (0x7DF)"||ObdField(1).Text!="Functional 0 (0x7E8)")throw new InvalidOperationException("OBD IDs");
+                Capture(form,Path.Combine(directory,"obd-input.png"));
+                for(int i=0;i<obdFields.Length;i++)SelectSetting("obd"+obdFields[i],obdCounts[i]-1);
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=canBusGroup.Nodes[3];Application.DoEvents();
+                for(int i=0;i<obdFields.Length;i++)if(ObdField(i).SelectedIndex!=obdCounts[i]-1)throw new InvalidOperationException("OBD persistence "+obdFields[i]);
+                if(ObdField(0).Text!="Functional 7 (0x7E7)"||ObdField(1).Text!="Functional 7 (0x7EF)")throw new InvalidOperationException("OBD address range");
+                Capture(form,Path.Combine(directory,"obd-active.png"));
                 tree.SelectedNode=tree.Nodes[0];canBusGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
