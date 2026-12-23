@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Console/Assets/tunuino.png" width="460" alt="Tunuino">
+  <img src="Console/Assets/tunuino.png" width="800" alt="Tunuino">
 </p>
 
 <h1 align="center">Tunuino for Proteus F4</h1>
