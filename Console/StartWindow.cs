@@ -655,6 +655,21 @@ internal sealed partial class StartWindow : Form
             userTablesHost.Controls.Add(content);
             content.Visible=true;
         }
+        var pulseInputsGroup=inputsGroup.Nodes.Add("Pulse Inputs");
+        for(int n=1;n<=8;n++)pulseInputsGroup.Nodes.Add($"Pulse {n}");
+        var pulseInputsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        int selectedPulseInput=0;
+        void SelectPulseInput(){
+            int next=tree.SelectedNode?.Parent==pulseInputsGroup?tree.SelectedNode.Index+1:0;
+            if(next==selectedPulseInput)return;
+            if(pulseInputsHost.Controls.Count>0)pulseInputsHost.Controls[0].Dispose();
+            selectedPulseInput=next;
+            pulseInputsHost.Visible=next!=0;
+            if(next==0)return;
+            var content=OpenBoostPage(pulseInput:next);
+            pulseInputsHost.Controls.Add(content);
+            content.Visible=true;
+        }
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
@@ -720,6 +735,7 @@ internal sealed partial class StartWindow : Form
             SelectMath();
             SelectScriptPage();
             SelectUserTable();
+            SelectPulseInput();
             summaryPage.Visible=tree.SelectedNode==summaryNode;
             supplyPage.Visible=tree.SelectedNode==supplyNode;
             triggerHomePage.Visible=tree.SelectedNode==triggerHomeNode;
@@ -797,6 +813,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(mathHost);
         Controls.Add(scriptsHost);
         Controls.Add(userTablesHost);
+        Controls.Add(pulseInputsHost);
         Controls.Add(summaryPage);
         Controls.Add(supplyPage);
         Controls.Add(triggerHomePage);

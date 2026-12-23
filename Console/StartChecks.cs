@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables ).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1662,7 +1662,7 @@ internal static class StartChecks
                     ((NumericUpDown)Find("ut18ExtraValue1")).Value!=10m)throw new InvalidOperationException("User table persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
                 var inputNodes=tree.Nodes[11];
-                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=4||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
+                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=5||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
                 inputNodes.Expand();tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 var summaryGrid=(DataGridView)Find("usedInputs");
                 if(!summaryGrid.Visible||summaryGrid.Columns.Count!=4||!summaryGrid.ReadOnly||
@@ -1754,6 +1754,42 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"lambda-pressure.png"));
                 FilterPick("lsCorrection").SelectedIndex=0;
                 if(Find("lsPressureExtraGrid").Visible)throw new InvalidOperationException("Hidden pressure correction");
+                var pulses=inputNodes.Nodes[4];
+                if(pulses.Text!="Pulse Inputs"||pulses.Nodes.Count!=8)throw new InvalidOperationException("Pulse navigation");
+                pulses.Expand();
+                for(int pn=1;pn<=8;pn++){
+                    tree.SelectedNode=pulses.Nodes[pn-1];Application.DoEvents();
+                    var pt=FilterPick("pulseType");
+                    if(!pt.Visible||pt.SelectedIndex!=0||FilterPick("pulseFunction").Items.Count!=198||
+                        FilterPick("pulsePull").SelectedIndex!=1||Find("pulseRise").Visible||
+                        form.Controls.Find("pulseNegative",true).Length!=(pn<=2?1:0)||
+                        form.Controls.Find("pulseFilter",true).Length!=(pn is 3 or 4?1:0))
+                        throw new InvalidOperationException("Pulse defaults "+pn);
+                    FilterPick("pulseDigital").SelectedIndex=1;
+                    if(!Find("pulseRise").Visible||((NumericUpDown)Find("pulseRise")).Value!=4||
+                        ((NumericUpDown)Find("pulseFall")).Value!=3)throw new InvalidOperationException("Digital thresholds");
+                    if(pn==1)Capture(form,Path.Combine(directory,"pulse-digital.png"));
+                    pt.SelectedIndex=1;Application.DoEvents();
+                    string vrKey="pulseVR"+pn+"Extra";
+                    var vrValue=(NumericUpDown)Find(vrKey+"Value0");
+                    if(Find("pulsePull").Visible||Find("pulseRise").Visible||!vrValue.Visible||vrValue.DecimalPlaces!=2||
+                        vrValue.ContextMenuStrip==null||vrValue.Value!=(pn<=2?0.3m:pn==3?0.6m:0.5m)||
+                        (pn<=2&&(((NumericUpDown)Find(vrKey+"X4")).Value!=8000||Find("pulseSupply").Visible)))
+                        throw new InvalidOperationException("VR defaults "+pn);
+                    if(pn==1||pn==3)Capture(form,Path.Combine(directory,pn==1?"pulse-vr.png":"pulse-filter.png"));
+                    pt.SelectedIndex=2;
+                    FilterPick("pulseVr").SelectedIndex=1;
+                    if(vrValue.Visible)throw new InvalidOperationException("Automatic VR");
+                    if(pn==8){
+                        Find("pulseDescription").Text="Test";
+                        FilterPick("pulseFunction").SelectedIndex=1;
+                    }
+                }
+                tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
+                if(!summaryGrid.Rows.Cast<DataGridViewRow>().Any(r=>r.Cells[0].Value?.ToString()=="Pulse 8"&&r.Cells[1].Value?.ToString()=="AC clutch disable"))
+                    throw new InvalidOperationException("Pulse summary");
+                tree.SelectedNode=pulses.Nodes[7];Application.DoEvents();
+                if(Find("pulseDescription").Text!="Test"||FilterPick("pulseType").SelectedIndex!=2)throw new InvalidOperationException("Pulse persistence");
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
