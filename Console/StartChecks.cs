@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1585,6 +1585,49 @@ internal static class StartChecks
                 VisitMath(1);
                 if(Find("mcName").Text!="Example"||!Find("mcScript").Text.Contains("RTDATA.RPM")||!Find("mcASource").Visible)
                     throw new InvalidOperationException("Math persistence");
+                mathNodes.Collapse();
+                var scriptNodes=advanced.Nodes[5];
+                if(scriptNodes.Text!="User Scripts"||scriptNodes.Nodes.Count!=4)throw new InvalidOperationException("Script navigation");
+                scriptNodes.Expand();
+                void VisitScript(int i){
+                    tree.SelectedNode=scriptNodes.Nodes[i];Application.DoEvents();
+                }
+                VisitScript(0);
+                if(FilterPick("usRun4").SelectedIndex!=0||!Find("usEdit1").Visible)throw new InvalidOperationException("Script slots");
+                Find("usDesc4").Text="Test";
+                Capture(form,Path.Combine(directory,"script-code.png"));
+                string luaSaved="";
+                using(var luaWindow=form.LuaEditor(4,"",s=>{luaSaved=s;return true;})){
+                    luaWindow.Show(form);Application.DoEvents();
+                    Control LuaControl(string key)=>luaWindow.Controls.Find(key,true).Single();
+                    if(LuaControl("luaDeploy").Enabled||LuaControl("luaRestart").Enabled||StartWindow.LuaDiagnostic("local =").Length==0)
+                        throw new InvalidOperationException("Lua offline checks");
+                    LuaControl("luaSource").Text="local rpm = ecu.getf(RTDATA.RPM)\nprint(rpm)";
+                    ((Button)LuaControl("luaSave")).PerformClick();
+                    if(luaSaved.Length==0||LuaControl("luaErrors").Text!="Saved locally.")throw new InvalidOperationException("Local Lua editor");
+                    Capture(luaWindow,Path.Combine(directory,"lua-editor.png"));
+                    luaWindow.Close();
+                }
+                VisitScript(1);
+                if(FilterPick("usAIN12").Items.Count!=85||FilterPick("usDIN12").Text!="No direct function")throw new InvalidOperationException("Script inputs");
+                FilterPick("usAIN12").SelectedIndex=3;
+                Capture(form,Path.Combine(directory,"script-inputs.png"));
+                VisitScript(2);
+                Find("usOut10").Text="Test output";
+                Capture(form,Path.Combine(directory,"script-outputs.png"));
+                VisitScript(3);
+                if(FilterPick("usScale96").SelectedIndex!=1||FilterPick("usScale1").Items.Count!=4)throw new InvalidOperationException("RT defaults");
+                Find("usName96").Text="Speed";Find("usUnit96").Text="rpm";FilterPick("usScale96").SelectedIndex=0;
+                Capture(form,Path.Combine(directory,"script-values.png"));
+                VisitScript(0);
+                if(Find("usDesc4").Text!="Test"||Find("usDesc1").Text!="")throw new InvalidOperationException("Script persistence");
+                VisitScript(1);
+                if(FilterPick("usAIN12").SelectedIndex!=3)throw new InvalidOperationException("Script inputs persistence");
+                VisitScript(2);
+                if(Find("usOut10").Text!="Test output")throw new InvalidOperationException("Script output persistence");
+                VisitScript(3);
+                if(Find("usName96").Text!="Speed"||Find("usUnit96").Text!="rpm"||FilterPick("usScale96").SelectedIndex!=0)
+                    throw new InvalidOperationException("RT persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
