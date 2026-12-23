@@ -300,11 +300,11 @@ internal sealed partial class StartWindow
             }
             var utEnable=Pick(Plain("Enable"),"utEnable",0,"Disabled","Enabled");
             bool UtActive()=>utEnable.SelectedIndex==1;
-            foreach(string title in new[]{"Name","Unit"}){
-                string key="ut"+title;
+            foreach(string utLabel in new[]{"Name","Unit"}){
+                string key="ut"+utLabel;
                 var field=new TextBox{Name=key,Left=200,Width=110,Text=model.Labels.GetValueOrDefault(key,"")};
                 field.TextChanged+=(_,_)=>{model.Labels[key]=field.Text;Save();};
-                Row(title,"",UtActive).Controls.Add(field);
+                Row(utLabel,"",UtActive).Controls.Add(field);
             }
             var resolution=Selector();resolution.Name="utResolution";resolution.SetBounds(200,0,200,23);
             resolution.Items.AddRange(["1 (-32768 to 32767)","0.1 (-3276.8 to 3276.7)","0.01 (-327.68 to 327.67)","0.001 (-32.768 to 32.767)"]);
