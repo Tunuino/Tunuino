@@ -384,18 +384,22 @@ internal sealed partial class StartWindow : Form
         var toolsNode=canGroup.Nodes.Add("CAN Tools");
         toolsNode.Nodes.Add("CAN Analyzer");
         for(int i=1;i<=4;i++)toolsNode.Nodes.Add($"CAN Test Output {i}");
+        var canInputsNode=canGroup.Nodes.Add("CAN Inputs");
+        for(int i=1;i<=36;i++)canInputsNode.Nodes.Add($"CAN input value {i}");
         var toolsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         int activeTool=-1;
         void SelectCanTool(){
             var selected=tree.SelectedNode;
             int tool=selected==toolsNode?0:selected?.Parent==toolsNode?selected.Index:-1;
             if(selected==toolsNode)toolsNode.Expand();
+            if(selected==canInputsNode){canInputsNode.Expand();tool=5;}
+            else if(selected?.Parent==canInputsNode)tool=5+selected.Index;
             if(tool==activeTool)return;
             activeTool=tool;
             if(toolsHost.Controls.Count>0)toolsHost.Controls[0].Dispose();
             toolsHost.Visible=tool>=0;
             if(tool<0)return;
-            var content=OpenBoostPage(canTool:tool);
+            var content=tool>=5?OpenBoostPage(canInput:tool-4):OpenBoostPage(canTool:tool);
             toolsHost.Controls.Add(content);
             content.Visible=true;
         }

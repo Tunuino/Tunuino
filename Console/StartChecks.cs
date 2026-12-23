@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1356,7 +1356,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"modules.png"));
                 foreach(int count in new[]{1,2,0}){
                     SelectSetting("cmPdm",count);SelectSetting("cmKeypad",count);
-                    if(canBusGroup.Nodes.Count!=(count==0?5:6+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[5+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
+                    if(canBusGroup.Nodes.Count!=(count==0?6:7+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[6+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
                     if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
                 }
                 tree.SelectedNode=canBusGroup.Nodes[2];Application.DoEvents();
@@ -1409,6 +1409,29 @@ internal static class StartChecks
                 }
                 tree.SelectedNode=canTools.Nodes[1];Application.DoEvents();
                 if(TargetValue("ctLength")!=3||Find("ctSend").Visible)throw new InvalidOperationException("CAN persistence");
+                var ciGroup=canBusGroup.Nodes[5];
+                if(ciGroup.Nodes.Count!=36)throw new InvalidOperationException("CAN input count");
+                tree.SelectedNode=ciGroup;Application.DoEvents();
+                if(Find("ciId").Visible||Find("ciType").Visible)throw new InvalidOperationException("Disabled CAN input");
+                SelectSetting("ciEnable",1);Application.DoEvents();
+                if(Find("ciId").Text!="0x7B"||!Find("ciMask").Visible||Find("ciTime").Visible||Find("ciByte1").Visible||((ComboBox)Find("ciDestination")).Items.Count!=86||((ComboBox)Find("ciFunction2")).Items.Count!=167)throw new InvalidOperationException("CAN input defaults");
+                Capture(form,Path.Combine(directory,"can-input.png"));
+                SelectSetting("ciEnable",2);Application.DoEvents();
+                if(!Find("ciPid").Visible||Find("ciExt").Visible||Find("ciId").Visible)throw new InvalidOperationException("Mode 01");
+                SelectSetting("ciEnable",3);SelectSetting("ciTimeout",1);SelectSetting("ciMatch1",2);SelectSetting("ciMatch2",4);
+                Find("ciName").Text="Test";Application.DoEvents();
+                if(!Find("ciTime").Visible||!Find("ciByte1").Visible||!Find("ciValue2").Visible||!Find("ciExt").Visible||Find("ciPid").Visible)throw new InvalidOperationException("Mode 22");
+                Capture(form,Path.Combine(directory,"can-input-obd.png"));
+                foreach(int ciIndex in new[]{12,13,36}){
+                    tree.SelectedNode=ciGroup.Nodes[ciIndex-1];Application.DoEvents();
+                    var ciChoice=(ComboBox)Find("ciEnable");
+                    if(ciChoice.Items.Count!=(ciIndex<=12?4:2)||ciChoice.SelectedIndex!=0)throw new InvalidOperationException("CAN input modes");
+                    SelectSetting("ciEnable",1);Application.DoEvents();
+                    if((form.Controls.Find("ciMask",true).Length!=0)!=(ciIndex<=12)||Find("ciName").Text!="")throw new InvalidOperationException("CAN mask");
+                    if(ciIndex==13)Capture(form,Path.Combine(directory,"can-input13.png"));
+                }
+                tree.SelectedNode=ciGroup.Nodes[0];Application.DoEvents();
+                if(Find("ciName").Text!="Test"||!Find("ciExt").Visible)throw new InvalidOperationException("CAN input persistence");
                 tree.SelectedNode=tree.Nodes[0];canBusGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
