@@ -1662,7 +1662,7 @@ internal static class StartChecks
                     ((NumericUpDown)Find("ut18ExtraValue1")).Value!=10m)throw new InvalidOperationException("User table persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
                 var inputNodes=tree.Nodes[11];
-                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=1||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
+                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=2||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
                 inputNodes.Expand();tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 var summaryGrid=(DataGridView)Find("usedInputs");
                 if(!summaryGrid.Visible||summaryGrid.Columns.Count!=4||!summaryGrid.ReadOnly||
@@ -1677,6 +1677,18 @@ internal static class StartChecks
                 tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 if(summaryGrid.Rows.Cast<DataGridViewRow>().Any(r=>r.Cells[0].Value?.ToString()=="Script controlled AIN Function 12"))
                     throw new InvalidOperationException("Summary refresh");
+                tree.SelectedNode=inputNodes.Nodes[1];Application.DoEvents();
+                var supplyTwo=FilterPick("supply2");
+                var supplyThree=FilterPick("supply3");
+                if(inputNodes.Nodes[1].Text!="ECU Supply"||!supplyTwo.Visible||!supplyThree.Visible||
+                    supplyTwo.Text!="Not used/Optional ECU Supply"||supplyThree.Text!="Not used"||
+                    supplyTwo.Items.Count!=4||supplyThree.Items.Count!=3||supplyTwo.Items[1]?.ToString()!="ECU Supply"||
+                    supplyThree.Items.Contains("ECU Supply"))throw new InvalidOperationException("ECU supply defaults");
+                Capture(form,Path.Combine(directory,"ecu-supply.png"));
+                for(int s2=0;s2<4;s2++)for(int s3=0;s3<3;s3++){
+                    supplyTwo.SelectedIndex=s2;supplyThree.SelectedIndex=s3;
+                    if(supplyTwo.SelectedIndex!=s2||supplyThree.SelectedIndex!=s3)throw new InvalidOperationException("Supply independence");
+                }
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

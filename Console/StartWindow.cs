@@ -455,6 +455,8 @@ internal sealed partial class StartWindow : Form
         var inputsGroup=tree.Nodes.Add("Inputs");
         var summaryNode=inputsGroup.Nodes.Add("Input Summary");
         var summaryPage=InputSummaryPage();
+        var supplyNode=inputsGroup.Nodes.Add("ECU Supply");
+        var supplyPage=OpenBoostPage(ecuSupply:true);
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -709,6 +711,7 @@ internal sealed partial class StartWindow : Form
             SelectScriptPage();
             SelectUserTable();
             summaryPage.Visible=tree.SelectedNode==summaryNode;
+            supplyPage.Visible=tree.SelectedNode==supplyNode;
             obdInputHost.Visible=tree.SelectedNode==obdInputNode;
             sensorCalibrationHost.Visible=tree.SelectedNode==sensorCalibrationNode;
             engineCountersHost.Visible=tree.SelectedNode==engineCountersNode;
@@ -783,6 +786,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(scriptsHost);
         Controls.Add(userTablesHost);
         Controls.Add(summaryPage);
+        Controls.Add(supplyPage);
         Controls.Add(modulesPage);
         Controls.Add(protocolsPage);
         Controls.Add(blipHost);
