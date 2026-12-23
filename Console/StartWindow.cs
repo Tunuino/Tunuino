@@ -670,10 +670,25 @@ internal sealed partial class StartWindow : Form
             pulseInputsHost.Controls.Add(content);
             content.Visible=true;
         }
+        var analogInputsGroup=inputsGroup.Nodes.Add("Analog Inputs");
+        for(int n=1;n<=24;n++)analogInputsGroup.Nodes.Add($"AIN {n}");
+        var analogInputsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        int selectedAnalogInput=0;
+        void SelectAnalogInput(){
+            int next=tree.SelectedNode?.Parent==analogInputsGroup?tree.SelectedNode.Index+1:0;
+            if(next==selectedAnalogInput)return;
+            if(analogInputsHost.Controls.Count>0)analogInputsHost.Controls[0].Dispose();
+            selectedAnalogInput=next;
+            analogInputsHost.Visible=next!=0;
+            if(next==0)return;
+            var content=OpenBoostPage(analogInput:next);
+            analogInputsHost.Controls.Add(content);
+            content.Visible=true;
+        }
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
-            if(e.Node!=inputsGroup && e.Node!=userTablesGroup && e.Node!=scriptsGroup && e.Node!=mathGroup && e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
+            if(e.Node!=analogInputsGroup && e.Node!=inputsGroup && e.Node!=userTablesGroup && e.Node!=scriptsGroup && e.Node!=mathGroup && e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -736,6 +751,7 @@ internal sealed partial class StartWindow : Form
             SelectScriptPage();
             SelectUserTable();
             SelectPulseInput();
+            SelectAnalogInput();
             summaryPage.Visible=tree.SelectedNode==summaryNode;
             supplyPage.Visible=tree.SelectedNode==supplyNode;
             triggerHomePage.Visible=tree.SelectedNode==triggerHomeNode;
@@ -814,6 +830,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(scriptsHost);
         Controls.Add(userTablesHost);
         Controls.Add(pulseInputsHost);
+        Controls.Add(analogInputsHost);
         Controls.Add(summaryPage);
         Controls.Add(supplyPage);
         Controls.Add(triggerHomePage);

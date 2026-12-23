@@ -76,6 +76,17 @@ internal sealed partial class StartWindow
                     if(index>0&&index<options.Length&&index==decimal.Truncate(index))add(key,name,options[(int)index],"");
                 }));
             }
+            for(int i=1;i<=24;i++)Source($"analog-input-{i}",(v,add)=>{
+                void Include(string key,string[] list){
+                    decimal n=v.GetValueOrDefault(key);
+                    if(n>0&&n<list.Length&&decimal.Truncate(n)==n)add(key,$"AIN {i}",list[(int)n],"");
+                }
+                if(v.GetValueOrDefault("aiMode")==0)Include("aiFunction",AnalogFunctions);
+                else{
+                    Include("aiDigital",AnalogDigital);
+                    if(v.GetValueOrDefault("aiLatch")==3)Include("aiDigital2",AnalogDigital);
+                }
+            });
             for(int i=1;i<=8;i++)Functions($"pulse-input-{i}",add=>add("pulseFunction",$"Pulse {i}",PulseFunctions,"",0));
             for(int i=1;i<=36;i++)Functions($"can-input-{i}",add=>{
                 add("ciDestination",$"CAN input value {i}",CanAnalogDestinations,"ciEnable",0);

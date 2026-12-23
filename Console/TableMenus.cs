@@ -76,7 +76,7 @@ internal sealed partial class StartWindow
             if(right-left<2)return;
             decimal X(int i)=>positions!=null&&positions.Length==row.Length?positions[i].Value:i;
             decimal span=X(right)-X(left);
-            if(span<=0)return;
+            if(span==0)return;
             Apply(i=>row[left].Value+(row[right].Value-row[left].Value)*(X(i)-X(left))/span);
         }
         void Smooth()=>Apply(i=>i==0||i==row.Length-1?row[i].Value:

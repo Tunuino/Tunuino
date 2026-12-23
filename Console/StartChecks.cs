@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1662,7 +1662,7 @@ internal static class StartChecks
                     ((NumericUpDown)Find("ut18ExtraValue1")).Value!=10m)throw new InvalidOperationException("User table persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
                 var inputNodes=tree.Nodes[11];
-                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=5||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
+                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=6||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
                 inputNodes.Expand();tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 var summaryGrid=(DataGridView)Find("usedInputs");
                 if(!summaryGrid.Visible||summaryGrid.Columns.Count!=4||!summaryGrid.ReadOnly||
@@ -1790,6 +1790,30 @@ internal static class StartChecks
                     throw new InvalidOperationException("Pulse summary");
                 tree.SelectedNode=pulses.Nodes[7];Application.DoEvents();
                 if(Find("pulseDescription").Text!="Test"||FilterPick("pulseType").SelectedIndex!=2)throw new InvalidOperationException("Pulse persistence");
+                pulses.Collapse();
+                var analogNodes=inputNodes.Nodes[5];
+                if(analogNodes.Text!="Analog Inputs"||analogNodes.Nodes.Count!=24)throw new InvalidOperationException("AIN navigation");
+                analogNodes.Expand();
+                for(int channel=1;channel<=24;channel++){
+                    tree.SelectedNode=analogNodes.Nodes[channel-1];Application.DoEvents();
+                    if(FilterPick("aiFunction").Items.Count!=76||FilterPick("aiSensor").Items.Count!=77||
+                        FilterPick("aiDigital").Items.Count!=167||Find("aiSensor").Visible||!Find("aiFunction").Visible)
+                        throw new InvalidOperationException("AIN "+channel);
+                }
+                FilterPick("aiFunction").SelectedIndex=1;
+                FilterPick("aiError").SelectedIndex=3;
+                if(!Find("aiFail").Visible||!Find("aiNtcY0").Visible||((NumericUpDown)Find("aiNtcY0")).Value!=100771)
+                    throw new InvalidOperationException("AIN NTC");
+                Capture(form,Path.Combine(directory,"ain-ntc.png"));
+                FilterPick("aiUnit").SelectedIndex=0;
+                if(!Find("aiLinearX17").Visible||Find("aiNtcY0").Visible)throw new InvalidOperationException("AIN linear");
+                FilterPick("aiMode").SelectedIndex=1;
+                FilterPick("aiLatch").SelectedIndex=3;
+                if(!Find("aiDigital2").Visible||Find("aiFunction").Visible)throw new InvalidOperationException("AIN latch");
+                tree.SelectedNode=analogNodes.Nodes[0];Application.DoEvents();
+                if(FilterPick("aiMode").SelectedIndex!=0)throw new InvalidOperationException("AIN isolation");
+                tree.SelectedNode=analogNodes.Nodes[23];Application.DoEvents();
+                if(!Find("aiDigital2").Visible)throw new InvalidOperationException("AIN persistence");
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

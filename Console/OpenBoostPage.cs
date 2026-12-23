@@ -13,21 +13,21 @@ internal sealed partial class StartWindow
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
     private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
     private string BoostTargetsTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, objetivos","de"=>"Ladedruckregelung, Sollwerte","fr"=>"Pression en boucle fermée, consignes",_=>"Closed Loop Boost, Targets"};
-    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0,int canOutput=0,bool sensorCalibration=false,bool engineCounters=false,bool filterCodes=false,int internalIndex=0,int mathIndex=0,int scriptPage=0,int userTable=0,bool ecuSupply=false,bool triggerHome=false,ComboBox? lambdaCount=null,int pulseInput=0){
+    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0,int canOutput=0,bool sensorCalibration=false,bool engineCounters=false,bool filterCodes=false,int internalIndex=0,int mathIndex=0,int scriptPage=0,int userTable=0,bool ecuSupply=false,bool triggerHome=false,ComboBox? lambdaCount=null,int pulseInput=0,int analogInput=0){
         bool lambdaSensors=lambdaCount!=null;
         string lang=language.Attribute("id")!.Value;
         bool modules=moduleTree!=null,protocols=protocolTree!=null;
-        string heading=pulseInput>0?$"Pulse {pulseInput}":lambdaSensors?"Lambda Sensors":triggerHome?"Trigger/Home inputs":ecuSupply?"ECU Supply":userTable>0?$"User table {userTable}":scriptPage>0?ScriptPages[scriptPage-1]:mathIndex>13?$"Rate of change {mathIndex-13}":mathIndex>10?$"Bit Builder {mathIndex-10}":mathIndex>0?$"Math channel {mathIndex}":internalIndex==25?"Virtual digital inputs":internalIndex>0?$"Internal output {internalIndex}":filterCodes?"Filters/error codes":engineCounters?"Engine counters":sensorCalibration?"Calibration":canOutput>0?$"CAN Output {canOutput}":canInput>0?$"CAN input value {canInput}":canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
-        var page=new Panel{Name=pulseInput>0?"pulseInputPage":lambdaSensors?"lambdaSensorsPage":triggerHome?"triggerHomePage":ecuSupply?"ecuSupplyPage":userTable>0?"userTablePage":scriptPage>0?"userScriptsPage":mathIndex>0?"mathPage":internalIndex>0?"internalOutputsPage":filterCodes?"filterCodesPage":engineCounters?"engineCountersPage":sensorCalibration?"sensorCalibrationPage":canOutput>0?"canOutputPage":canInput>0?"canInputPage":canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        string heading=analogInput>0?$"AIN {analogInput}":pulseInput>0?$"Pulse {pulseInput}":lambdaSensors?"Lambda Sensors":triggerHome?"Trigger/Home inputs":ecuSupply?"ECU Supply":userTable>0?$"User table {userTable}":scriptPage>0?ScriptPages[scriptPage-1]:mathIndex>13?$"Rate of change {mathIndex-13}":mathIndex>10?$"Bit Builder {mathIndex-10}":mathIndex>0?$"Math channel {mathIndex}":internalIndex==25?"Virtual digital inputs":internalIndex>0?$"Internal output {internalIndex}":filterCodes?"Filters/error codes":engineCounters?"Engine counters":sensorCalibration?"Calibration":canOutput>0?$"CAN Output {canOutput}":canInput>0?$"CAN input value {canInput}":canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
+        var page=new Panel{Name=analogInput>0?"analogInputPage":pulseInput>0?"pulseInputPage":lambdaSensors?"lambdaSensorsPage":triggerHome?"triggerHomePage":ecuSupply?"ecuSupplyPage":userTable>0?"userTablePage":scriptPage>0?"userScriptsPage":mathIndex>0?"mathPage":internalIndex>0?"internalOutputsPage":filterCodes?"filterCodesPage":engineCounters?"engineCountersPage":sensorCalibration?"sensorCalibrationPage":canOutput>0?"canOutputPage":canInput>0?"canInputPage":canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
-        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0||sensorCalibration||engineCounters||filterCodes||internalIndex>0||mathIndex>0||scriptPage>0||userTable>0||ecuSupply||triggerHome||lambdaSensors||pulseInput>0)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0||sensorCalibration||engineCounters||filterCodes||internalIndex>0||mathIndex>0||scriptPage>0||userTable>0||ecuSupply||triggerHome||lambdaSensors||pulseInput>0||analogInput>0)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=engineCounters||preferenceFile==null?null:Path.ChangeExtension(preferenceFile,pulseInput>0?$"pulse-input-{pulseInput}.json":lambdaSensors?"lambda-sensors.json":triggerHome?"trigger-home.json":ecuSupply?"ecu-supply.json":userTable>0?$"user-table-{userTable}.json":scriptPage>0?$"user-scripts-{scriptPage}.json":mathIndex>0?$"math-channel-{mathIndex}.json":internalIndex>0?$"internal-output-{internalIndex}.json":filterCodes?"advanced-filters.json":sensorCalibration?"advanced-calibration.json":canOutput>0?$"can-output-{canOutput}.json":canInput>0?$"can-input-{canInput}.json":canTool>=0?$"can-tool-{canTool}.json":obdInput?"can-obd2-input.json":protocols?"can-protocols.json":modules?"can-modules.json":canSettings?"can-bus-settings.json":targetSlip?"target-slip.json":tractionSetup?"traction-control-setup.json":distanceCounters?"distance-counters.json":speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
+        var file=engineCounters||preferenceFile==null?null:Path.ChangeExtension(preferenceFile,analogInput>0?$"analog-input-{analogInput}.json":pulseInput>0?$"pulse-input-{pulseInput}.json":lambdaSensors?"lambda-sensors.json":triggerHome?"trigger-home.json":ecuSupply?"ecu-supply.json":userTable>0?$"user-table-{userTable}.json":scriptPage>0?$"user-scripts-{scriptPage}.json":mathIndex>0?$"math-channel-{mathIndex}.json":internalIndex>0?$"internal-output-{internalIndex}.json":filterCodes?"advanced-filters.json":sensorCalibration?"advanced-calibration.json":canOutput>0?$"can-output-{canOutput}.json":canInput>0?$"can-input-{canInput}.json":canTool>=0?$"can-tool-{canTool}.json":obdInput?"can-obd2-input.json":protocols?"can-protocols.json":modules?"can-modules.json":canSettings?"can-bus-settings.json":targetSlip?"target-slip.json":tractionSetup?"traction-control-setup.json":distanceCounters?"distance-counters.json":speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
         var model=new OpenBoostData();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -69,7 +69,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,pulseInput>0?HelpTopic.PulseInputs:lambdaSensors?HelpTopic.LambdaSensors:triggerHome?HelpTopic.TriggerHome:userTable>0?HelpTopic.UserTables:scriptPage>0?ScriptHelp[scriptPage-1]:mathIndex>13?HelpTopic.RateChange:mathIndex>10?HelpTopic.BitBuilder:mathIndex>0?HelpTopic.MathChannels:internalIndex>0?HelpTopic.InternalOutputs:filterCodes?HelpTopic.FilterCodes:sensorCalibration?HelpTopic.SensorCalibration:canOutput>0?HelpTopic.CanOutput:canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,analogInput>0?HelpTopic.AnalogInputs:pulseInput>0?HelpTopic.PulseInputs:lambdaSensors?HelpTopic.LambdaSensors:triggerHome?HelpTopic.TriggerHome:userTable>0?HelpTopic.UserTables:scriptPage>0?ScriptHelp[scriptPage-1]:mathIndex>13?HelpTopic.RateChange:mathIndex>10?HelpTopic.BitBuilder:mathIndex>0?HelpTopic.MathChannels:internalIndex>0?HelpTopic.InternalOutputs:filterCodes?HelpTopic.FilterCodes:sensorCalibration?HelpTopic.SensorCalibration:canOutput>0?HelpTopic.CanOutput:canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -294,7 +294,118 @@ internal sealed partial class StartWindow
             row.Controls.Add(button);
             button.BringToFront();
         }
-        if(pulseInput>0){
+        if(analogInput>0){
+            void AiText(string title,string key,string initial,Func<bool>? show=null){
+                var r=Row(title,"",show);
+                r.Controls[1].Visible=false;
+                var field=new TextBox{Name=key,Left=200,Width=155,Text=model.Labels.GetValueOrDefault(key,initial)};
+                field.TextChanged+=(_,_)=>{model.Labels[key]=field.Text;Save();};
+                r.Controls.Add(field);
+            }
+            Button AiButton(Panel owner,string title,int x,Action? action){
+                var button=new Button{Text=title,Left=x,Width=155,Height=24,Enabled=action!=null,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
+                button.Click+=(_,_)=>action?.Invoke();
+                owner.Controls.Add(button);
+                return button;
+            }
+            ComboBox AiList(string title,string key,string[] list,bool digital=false,Func<bool>? show=null){
+                var r=Row(title,"",show);
+                var box=Pick(r,key,0,list);
+                box.Width=410;
+                box.DropDownWidth=Math.Max(410,list.Max(s=>TextRenderer.MeasureText(s,box.Font).Width)+32);
+                box.AutoCompleteSource=AutoCompleteSource.ListItems;
+                box.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+                if(digital)AiButton(r,"Help",615,()=>OpenDocumentation(HelpTopic.AnalogInputs)).Width=60;
+                return box;
+            }
+            Section($"Analog input {analogInput}");
+            AiText("Description","aiDescription","");
+            var aiMode=Pick(Row("Use as"),"aiMode",0,["Analog input","Digital input"]);
+            Pick(Row("Pullup resistor"),"aiPull",0,["No pullup resistor","Pullup resistor enabled (2.5k)"]).Width=236;
+            Section("Digital input settings",()=>aiMode.SelectedIndex==1);
+            Pick(Row("Active Level"),"aiActive",0,["Active Low (Falling Edge)","Active High (Rising Edge)"]).Width=220;
+            AiList("Function","aiDigital",AnalogDigital,true);
+            bool second=data.GetValueOrDefault("aiLatch")==3;
+            AiList("Function 2","aiDigital2",AnalogDigital,true,()=>second);
+            var aiLatch=AiList("Latch","aiLatch",["None (active while the input is active)","Push: on, Push: off","Push: on, Long push: off","Push: on, Long push: function 2 on, Push: both off"]);
+            aiLatch.SelectedIndexChanged+=(_,_)=>{second=aiLatch.SelectedIndex==3;Arrange();};
+            Section("Analog input",()=>aiMode.SelectedIndex==0);
+            var aiFunction=AiList("Function","aiFunction",AnalogFunctions);
+            bool Assigned()=>aiMode.SelectedIndex==0&&aiFunction.SelectedIndex>0;
+            var aiSensor=AiList("Sensor","aiSensor",AnalogSensors,false,Assigned);
+            var aiSmooth=Pick(Row("Smoothing","",Assigned),"aiSmooth",0,["None","5ms","10ms","30ms","60ms","120ms","250ms","500ms","1 sec"]);
+            var aiResolution=Pick(Row("Resolution","",()=>aiFunction.SelectedIndex==1),"aiResolution",1,["1 (-32768 to 32767)","0.1 (-3276.8 to 3276.7)","0.01 (-327.68 to 327.67)","0.001 (-32.768 to 32.767)"]);
+            aiResolution.Width=220;
+            var aiOffsetRow=Row("Offset adjustment","",Assigned);
+            var aiOffset=Cell(aiOffsetRow,"aiOffset",0,1,-3276.8m,3276.7m);
+            AiButton(aiOffsetRow,"Zero Value",370,null);
+            var aiUnitRow=Row("Unit type","",Assigned);
+            aiUnitRow.Controls[1].Visible=false;
+            var aiUnit=Pick(aiUnitRow,"aiUnit",1,["General purpose/No value conversion","Temperature","Absolute pressure, enter kPa, display localized (kPa or PSI)","Relative pressure, enter kPa, display localized (kPa or PSI)"]);
+            aiUnit.Width=396;
+            AiText("Unit","aiCustomUnit","C",()=>Assigned()&&aiUnit.SelectedIndex==0);
+            string Units()=>aiUnit.SelectedIndex switch{0=>model.Labels.GetValueOrDefault("aiCustomUnit","C"),1=>"°C",_=>"kPa"};
+            var aiSuffix=Caption(Units(),305,0,62,23);
+            aiOffsetRow.Controls.Add(aiSuffix);
+            Section("Sensor calibration",()=>Assigned()&&aiSensor.SelectedIndex==0);
+            bool Ntc()=>aiUnit.SelectedIndex==1;
+            var aiNtcRow=Row("NTC sensor calibration","",Ntc);
+            var aiLinearRow=Row("Linear sensor calibration","",()=>!Ntc());
+            decimal[] temperatures=Enumerable.Range(0,18).Select(i=>10m*i-40).ToArray();
+            decimal[] ohms=[100771,52561,28564,16110,9396,5658,3512,2240,1465,980,671,469,334,242,178,133,101,77];
+            decimal[] volts=[4.795m,4.693m,4.524m,4.264m,3.897m,3.429m,2.895m,2.348m,1.840m,1.405m,1.057m,.790m,.590m,.442m,.333m,.253m,.195m,.150m];
+            (NumericUpDown[] x,NumericUpDown[] y,Label title) AiCurve(bool ntc){
+                string prefix=ntc?"aiNtc":"aiLinear";
+                var frame=Table(ntc?"Sensor resistance table:":"Sensor voltage to value table:",132,()=>Ntc()==ntc);
+                Help(frame,6,16);
+                var pane=new Panel{Left=26,Top=17,Height=110,AutoScroll=true};
+                frame.Controls.Add(pane);
+                frame.Resize+=(_,_)=>pane.Width=Math.Max(100,frame.ClientSize.Width-34);
+                const int w=72;
+                var title=Center(pane,ntc?"Resistance (ohm)":$"Value ({Units()})",w,0,w*18);
+                Center(pane,ntc?$"User AIN{analogInput} (°C)":$"USER AIN{analogInput} input voltage (V)",w,69,w*18);
+                pane.Controls.Add(new Panel{Left=0,Top=22,Width=w,Height=46,BackColor=Color.White});
+                var x=(ntc?temperatures:volts).Select((v,i)=>Cell(pane,prefix+"X"+i,v,ntc?1:3,ntc?-273:0,ntc?2000:5,w*(i+1),45,w)).ToArray();
+                var y=(ntc?ohms:temperatures).Select((v,i)=>Cell(pane,prefix+"Y"+i,v,ntc?0:1,ntc?0:-32768,ntc?9999999:32767,w*(i+1),22,w)).ToArray();
+                ShadeCells(x,true);ShadeCells(y);EditRow(x,true);EditRow(y,false,x);
+                foreach(var field in new[]{x[0],y[0]}){
+                    foreach(ToolStripItem item in field.ContextMenuStrip!.Items)
+                        item.Available=field==x[0]?item.Text is "Edit..." or "Rescale axis...":item.Text is "Interpolate horizontal ('H')" or "Load from file...";
+                }
+                return (x,y,title);
+            }
+            var ntcCurve=AiCurve(true);
+            var linearCurve=AiCurve(false);
+            AiButton(aiNtcRow,"NTC sensor setup",200,()=>AnalogFit(ntcCurve.x,ntcCurve.y,0));
+            foreach(int points in new[]{2,3})AiButton(aiLinearRow,$"{points} point calibration",200+160*(points-2),()=>AnalogFit(linearCurve.x,linearCurve.y,points));
+            Section("Error detection",Assigned);
+            var aiErrors=Pick(Row("Error detection"),"aiError",0,["Disabled","Failsafe value","Set error code","Failsafe value+Error code"]);
+            aiErrors.Width=235;
+            Cell(Row("Error below voltage","V",()=>aiErrors.SelectedIndex>0),"aiLow",.1m,3,0,5);
+            Cell(Row("Error above voltage","V",()=>aiErrors.SelectedIndex>0),"aiHigh",4.9m,3,0,5);
+            var aiFailRow=Row("Fail safe output value","",()=>aiErrors.SelectedIndex is 1 or 3);
+            var aiFail=Cell(aiFailRow,"aiFail",25,1,-3276.8m,3276.7m);
+            var aiFailUnit=Caption(Units(),305,0,130,23);
+            aiFailRow.Controls.Add(aiFailUnit);
+            void AiRefresh(){
+                aiSuffix.Text=aiFailUnit.Text=Units();
+                linearCurve.title.Text=$"Value ({Units()})";
+                int digits=aiFunction.SelectedIndex==1?aiResolution.SelectedIndex:1;
+                foreach(var n in linearCurve.y.Append(aiOffset).Append(aiFail)){
+                    n.DecimalPlaces=digits;n.Increment=digits switch{0=>1,1=>.1m,2=>.01m,_=>.001m};
+                }
+                Arrange();
+            }
+            aiFunction.SelectedIndexChanged+=(_,_)=>{
+                int f=aiFunction.SelectedIndex;
+                aiSmooth.SelectedIndex=f==1?0:2;
+                aiUnit.SelectedIndex=f is 1 or 16 or 19 or (>=26 and <=34) or 36 or 37 or 44 or 48 or 70?1:0;
+                AiRefresh();
+            };
+            foreach(var field in new[]{aiMode,aiSensor,aiResolution,aiUnit,aiErrors})field.SelectedIndexChanged+=(_,_)=>AiRefresh();
+            if(page.Controls.Find("aiCustomUnit",true).FirstOrDefault() is TextBox unitText)unitText.TextChanged+=(_,_)=>AiRefresh();
+            AiRefresh();
+        }else if(pulseInput>0){
             bool paired=pulseInput<=2;
             Section(heading+" Settings");
             var description=new TextBox{Name="pulseDescription",Left=200,Width=110,Text=model.Labels.GetValueOrDefault("pulseDescription","")};
