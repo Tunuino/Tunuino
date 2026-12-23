@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1275,6 +1275,24 @@ internal static class StartChecks
                 ((NumericUpDown)Find("slMapValue2")).Value=245.5m;
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[3];Application.DoEvents();
                 if(TargetValue("slMapValue2")!=245.5m||!Find("slRate").Visible)throw new InvalidOperationException("Speed limiter persistence");
+                tree.SelectedNode=sgGroup.Nodes[4];Application.DoEvents();
+                var dcOffset=(NumericUpDown)Find("dcOffset");
+                if(dcOffset.Value!=0||dcOffset.Minimum!=0||dcOffset.Maximum!=300000||
+                    Find("dcResetTripmeter").Enabled||Find("dcResetOdometer").Enabled||
+                    HelpIcons(Find("distanceCountersPage")).Any(c=>c.Name!="topicHelpDistanceCounters"))
+                    throw new InvalidOperationException("Distance counter defaults");
+                Capture(form,Path.Combine(directory,"distance.png"));
+                foreach(var (dcKey,dcCount) in new[]{("dcSource",3),("dcReset",4),("dcTrip",2)}){
+                    var dcChoice=(ComboBox)Find(dcKey);
+                    if(dcChoice.Items.Count!=dcCount||dcChoice.SelectedIndex!=0)throw new InvalidOperationException(dcKey);
+                    for(int i=1;i<dcCount;i++)SelectSetting(dcKey,i);
+                }
+                dcOffset.Value=300000;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[4];Application.DoEvents();
+                if(TargetValue("dcOffset")!=300000||Find("dcSource").Text!="VSS (old system)"||
+                   Find("dcReset").Text!="Clutch input"||Find("dcTrip").Text!="Reset both Tripmeters")
+                    throw new InvalidOperationException("Distance counter persistence");
+                Capture(form,Path.Combine(directory,"distance-options.png"));
                 tree.SelectedNode=tree.Nodes[0];sgGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
