@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -848,7 +848,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"knock-control-trim.png"));
                 SelectSetting("kcMode",0);
             }
-            tree.Nodes[9].Expand();tree.SelectedNode=tree.Nodes[9].Nodes[0];Application.DoEvents();
+            tree.Nodes[10].Expand();tree.SelectedNode=tree.Nodes[10].Nodes[0];Application.DoEvents();
             if(StartWindow.OutputChoices("GP").Count()!=220||StartWindow.OutputChoices("Virtual").Count()!=220||
                StartWindow.OutputChoices("INJ").Count()!=221||StartWindow.OutputChoices("IGN").Count()!=221||
                Find("outValueINJ16").Text!="Injector output"||Find("outValueIGN12").Text!="Ignition output"||
@@ -866,7 +866,7 @@ internal static class StartChecks
                 ((Button)Find("outClearGP1")).PerformClick();
                 if(Find("outValueGP1").Text!="Disabled")throw new InvalidOperationException("Output clear");
             }
-            tree.SelectedNode=tree.Nodes[9].Nodes[1];Application.DoEvents();
+            tree.SelectedNode=tree.Nodes[10].Nodes[1];Application.DoEvents();
             foreach(string id in Enumerable.Range(1,12).Select(i=>"modeIGN"+i).Concat(new[]{"modeVoltage","modeBridge1","modeBridge2"})){
                 var mode=(ComboBox)Find(id);
                 if(!mode.Visible||mode.Enabled||mode.Items.Count!=2||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
@@ -874,15 +874,15 @@ internal static class StartChecks
             if(Find("modeINJ1").Visible)throw new InvalidOperationException("Injection flyback");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"output-modes.png"));
-                tree.SelectedNode=tree.Nodes[9].Nodes[0];
+                tree.SelectedNode=tree.Nodes[10].Nodes[0];
                 form.AssignOutput("INJ1","Boost solenoid (simple/open loop)");
-                tree.SelectedNode=tree.Nodes[9].Nodes[1];Application.DoEvents();
+                tree.SelectedNode=tree.Nodes[10].Nodes[1];Application.DoEvents();
                 if(!Find("modeINJ1").Visible||Find("modeINJ1").Enabled||Find("modeINJ2").Visible)throw new InvalidOperationException("Flyback assignment");
                 ((Panel)Find("modeScroll")).ScrollControlIntoView(Find("modeINJ1"));Application.DoEvents();
                 Capture(form,Path.Combine(directory,"output-flyback.png"));
                 form.AssignOutput("INJ1","Injector output");
             }
-            tree.Nodes[9].Collapse();
+            tree.Nodes[10].Collapse();
             if(code=="en"){
                 var boostRoot=tree.Nodes[6];
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("Unexpected boost menu");
@@ -1340,6 +1340,18 @@ internal static class StartChecks
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[6];Application.DoEvents();
                 if(TargetValue("tsSlipValue0")!=11.2m)throw new InvalidOperationException("Slip persistence");
                 tree.SelectedNode=tree.Nodes[0];sgGroup.Collapse();
+                var canBusGroup=tree.Nodes[9];
+                canBusGroup.Expand();tree.SelectedNode=canBusGroup.Nodes[0];Application.DoEvents();
+                foreach(int bus in new[]{1,2}){
+                    var rate=(ComboBox)Find($"can{bus}Bitrate");
+                    var termination=(ComboBox)Find($"can{bus}Termination");
+                    if(!rate.Visible||rate.Items.Count!=6||rate.Text!="500Kbit (default)"||!termination.Visible||termination.Items.Count!=2||termination.Text!="Internal 120 ohm resistor")throw new InvalidOperationException("CAN defaults");
+                }
+                Capture(form,Path.Combine(directory,"can-settings.png"));
+                SelectSetting("can1Bitrate",5);SelectSetting("can2Termination",0);
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=canBusGroup.Nodes[0];Application.DoEvents();
+                if(Find("can1Bitrate").Text!="1Mbit"||Find("can2Bitrate").Text!="500Kbit (default)"||Find("can1Termination").Text!="Internal 120 ohm resistor"||Find("can2Termination").Text!="Off")throw new InvalidOperationException("Independent CAN settings");
+                tree.SelectedNode=tree.Nodes[0];canBusGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
@@ -1739,7 +1751,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[10].Nodes[0] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[11].Nodes[0] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=fuelNodes[1];

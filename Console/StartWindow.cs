@@ -243,6 +243,7 @@ internal sealed partial class StartWindow : Form
         var distanceCountersHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var tractionSetupHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var targetSlipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var canSettingsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var powerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -321,6 +322,15 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(targetSlipHost.Controls.Count>0)targetSlipHost.Controls[0].Dispose();
         };
+        canSettingsHost.VisibleChanged+=(_,_)=>{
+            if(canSettingsHost.Visible){
+                if(canSettingsHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(canSettings:true);
+                    canSettingsHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(canSettingsHost.Controls.Count>0)canSettingsHost.Controls[0].Dispose();
+        };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
                 if(blipHost.Controls.Count==0){
@@ -347,6 +357,8 @@ internal sealed partial class StartWindow : Form
         var distanceCountersNode=speedGroup.Nodes.Add("Distance counters");
         var tractionSetupNode=speedGroup.Nodes.Add("Traction control setup");
         var targetSlipNode=speedGroup.Nodes.Add("Traction control Target Slip");
+        var canGroup=tree.Nodes.Add("CAN Bus");
+        var canSettingsNode=canGroup.Nodes.Add("CAN Bus Settings");
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -528,6 +540,7 @@ internal sealed partial class StartWindow : Form
             distanceCountersHost.Visible=tree.SelectedNode==distanceCountersNode;
             tractionSetupHost.Visible=tree.SelectedNode==tractionSetupNode;
             targetSlipHost.Visible=tree.SelectedNode==targetSlipNode;
+            canSettingsHost.Visible=tree.SelectedNode==canSettingsNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
@@ -587,6 +600,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(distanceCountersHost);
         Controls.Add(tractionSetupHost);
         Controls.Add(targetSlipHost);
+        Controls.Add(canSettingsHost);
         Controls.Add(blipHost);
         Controls.Add(shiftcutHost);
         Controls.Add(solenoidsPage);
