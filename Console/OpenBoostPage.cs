@@ -13,20 +13,20 @@ internal sealed partial class StartWindow
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
     private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
     private string BoostTargetsTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, objetivos","de"=>"Ladedruckregelung, Sollwerte","fr"=>"Pression en boucle fermée, consignes",_=>"Closed Loop Boost, Targets"};
-    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0){
+    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0,int canOutput=0){
         string lang=language.Attribute("id")!.Value;
         bool modules=moduleTree!=null,protocols=protocolTree!=null;
-        string heading=canInput>0?$"CAN input value {canInput}":canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
-        var page=new Panel{Name=canInput>0?"canInputPage":canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        string heading=canOutput>0?$"CAN Output {canOutput}":canInput>0?$"CAN input value {canInput}":canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
+        var page=new Panel{Name=canOutput>0?"canOutputPage":canInput>0?"canInputPage":canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
-        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,canInput>0?$"can-input-{canInput}.json":canTool>=0?$"can-tool-{canTool}.json":obdInput?"can-obd2-input.json":protocols?"can-protocols.json":modules?"can-modules.json":canSettings?"can-bus-settings.json":targetSlip?"target-slip.json":tractionSetup?"traction-control-setup.json":distanceCounters?"distance-counters.json":speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,canOutput>0?$"can-output-{canOutput}.json":canInput>0?$"can-input-{canInput}.json":canTool>=0?$"can-tool-{canTool}.json":obdInput?"can-obd2-input.json":protocols?"can-protocols.json":modules?"can-modules.json":canSettings?"can-bus-settings.json":targetSlip?"target-slip.json":tractionSetup?"traction-control-setup.json":distanceCounters?"distance-counters.json":speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
         var model=new OpenBoostData();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -68,7 +68,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,canOutput>0?HelpTopic.CanOutput:canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -102,7 +102,7 @@ internal sealed partial class StartWindow
         }
         Panel Row(string text,string unit="",Func<bool>? show=null){
             var row=new Panel{Left=10,Width=680,Height=25};
-            row.Controls.Add(Caption(text,0,0,(protocols||sensorSetup||speedGear||power||antiLag)?218:174,23));if(!modules||!text.StartsWith("Expansion module "))Help(row,(protocols||sensorSetup||speedGear||power||antiLag)?220:176,0);
+            row.Controls.Add(Caption(text,0,0,(protocols||sensorSetup||speedGear||power||antiLag)?218:174,23));if((canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,(protocols||sensorSetup||speedGear||power||antiLag)?220:176,0);
             if(launch&&unit.Length>50){
                 row.Height=41;
                 var note=Caption(unit,306,0,370,40);
@@ -293,7 +293,73 @@ internal sealed partial class StartWindow
             row.Controls.Add(button);
             button.BringToFront();
         }
-        if(canInput>0){
+        if(canOutput>0){
+            Section($"CAN output Value {canOutput}");
+            Pick(Row("Enable"),"coEnable",0,"Disabled","Enable");
+            var description=new TextBox{Name="coDescription",Left=200,Width=155,Text=model.Labels.GetValueOrDefault("coDescription","")};
+            description.TextChanged+=(_,_)=>{model.Labels["coDescription"]=description.Text;Save();};
+            Row("Description").Controls.Add(description);
+            Pick(Row("CAN Bus"),"coBus",0,"CAN 1","CAN 2");
+            var idType=Pick(Row("CAN Message ID Type"),"coIdType",0,"Standard","Extended");
+            int IdMax()=>idType.SelectedIndex==0?0x7ff:0x1fffffff;
+            int messageId=(int)Read("coId",123,0,IdMax());
+            var idBox=new TextBox{Name="coId",Text=$"0x{messageId:X}",Left=200,Width=110};
+            Row("CAN Message ID").Controls.Add(idBox);
+            void CommitId(){
+                string raw=idBox.Text.Trim();
+                bool hex=raw.StartsWith("0x",StringComparison.OrdinalIgnoreCase);
+                if(int.TryParse(hex?raw[2..]:raw,hex?System.Globalization.NumberStyles.HexNumber:System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int next)&&next>=0&&next<=IdMax()&&messageId!=next){
+                    messageId=next;data["coId"]=next;Save();
+                }
+                idBox.Text=$"0x{messageId:X}";
+            }
+            idBox.Leave+=(_,_)=>CommitId();
+            idBox.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){CommitId();e.SuppressKeyPress=true;}};
+            idType.SelectedIndexChanged+=(_,_)=>{if(messageId>IdMax())idType.SelectedIndex=1;};
+            Pick(Row("Endian"),"coEndian",0,"Little endian","Big endian");
+            var countBox=Pick(Row("Values in this package"),"coCount",0,"1","2","3","4","5","6","7","8");
+            string[] rates=["1Hz","5Hz","10Hz","20Hz","50Hz","100Hz","200Hz","1Hz when trigger value > 0","5Hz when trigger value > 0","10Hz when trigger value > 0","20Hz when trigger value > 0","50Hz when trigger value > 0","100Hz when trigger value > 0","200Hz when trigger value > 0","When trigger value changes",
+                ..Enumerable.Range(1,10).Where(n=>n!=canOutput).Select(n=>$"Compound message, after CAN Output {n}")];
+            var rateBox=Pick(Row("Message rate"),"coRate",2,rates);
+            rateBox.Width=300;
+            rateBox.AutoCompleteSource=AutoCompleteSource.ListItems;
+            rateBox.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+            void OutputSource(Panel row,string key,string initial){
+                var display=new TextBox{Name=key,ReadOnly=true,Text=model.Labels.GetValueOrDefault(key,initial),Left=200,Width=260};
+                var choose=new Button{Name=key+"Pick",Left=462,Width=32,Height=23,Text="...",FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
+                choose.Click+=(_,_)=>{
+                    if(PickChannel() is string channel){
+                        display.Text=channel;model.Labels[key]=channel;Save();
+                    }
+                };
+                row.Controls.AddRange([display,choose]);
+            }
+            OutputSource(Row("Trigger RT-value","",()=>rateBox.SelectedIndex is >=7 and <=14),"coTrigger","TPS input voltage");
+            string[] formats=["Variable - signed 8 bit","Variable - unsigned 8 bit","Variable - signed 16 bit","Variable - unsigned 16 bit","Variable - signed 32 bit","Variable - unsigned 32 bit","Fixed value - signed 8 bit","Fixed value - unsigned 8 bit","Fixed value - signed 16 bit","Fixed value - unsigned 16 bit","Fixed value - signed 32 bit","Fixed value - unsigned 32 bit"];
+            for(int j=1;j<=8;j++){
+                int position=j;
+                string prefix=$"co{j}";
+                Section($"Data value {j}",()=>countBox.SelectedIndex>=position-1);
+                var kind=Pick(Row("Type"),prefix+"Type",3,formats);
+                kind.Width=220;
+                bool Variable()=>kind.SelectedIndex<6;
+                OutputSource(Row("Variable","",Variable),prefix+"Source","RPM");
+                var biasRow=Row("Offset","",Variable);
+                Cell(biasRow,prefix+"Offset",0,0,int.MinValue,int.MaxValue);
+                biasRow.Controls.Add(Caption("Output = (Indata*Multiplier/Divider) + Offset",310,0,355,23));
+                Cell(Row("Multiplier","",Variable),prefix+"Multiplier",1,0,int.MinValue,int.MaxValue);
+                Cell(Row("Divider","",Variable),prefix+"Divider",1,0,1,int.MaxValue);
+                for(int f=0;f<6;f++){
+                    int formatIndex=f+6;
+                    int bits=8<<(f/2);
+                    long half=1L<<(bits-1);
+                    Cell(Row("Value","",()=>kind.SelectedIndex==formatIndex),prefix+"Fixed"+f,0,0,f%2==0?-half:0,f%2==0?half-1:2*half-1,width:140);
+                }
+                kind.SelectedIndexChanged+=(_,_)=>Arrange();
+            }
+            countBox.SelectedIndexChanged+=(_,_)=>Arrange();
+            rateBox.SelectedIndexChanged+=(_,_)=>Arrange();
+        }else if(canInput>0){
             bool full=canInput<=12;
             Section(heading);
             var enableInput=Pick(Row("Enable"),"ciEnable",0,full

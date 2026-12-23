@@ -386,6 +386,9 @@ internal sealed partial class StartWindow : Form
         for(int i=1;i<=4;i++)toolsNode.Nodes.Add($"CAN Test Output {i}");
         var canInputsNode=canGroup.Nodes.Add("CAN Inputs");
         for(int i=1;i<=36;i++)canInputsNode.Nodes.Add($"CAN input value {i}");
+        var canOutputsNode=canGroup.Nodes.Add("CAN Outputs");
+        for(int i=1;i<=10;i++)canOutputsNode.Nodes.Add($"CAN Output {i}");
+        int firstOutput=5+canInputsNode.Nodes.Count;
         var toolsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         int activeTool=-1;
         void SelectCanTool(){
@@ -394,12 +397,14 @@ internal sealed partial class StartWindow : Form
             if(selected==toolsNode)toolsNode.Expand();
             if(selected==canInputsNode){canInputsNode.Expand();tool=5;}
             else if(selected?.Parent==canInputsNode)tool=5+selected.Index;
+            else if(selected==canOutputsNode){canOutputsNode.Expand();tool=firstOutput;}
+            else if(selected?.Parent==canOutputsNode)tool=firstOutput+selected.Index;
             if(tool==activeTool)return;
             activeTool=tool;
             if(toolsHost.Controls.Count>0)toolsHost.Controls[0].Dispose();
             toolsHost.Visible=tool>=0;
             if(tool<0)return;
-            var content=tool>=5?OpenBoostPage(canInput:tool-4):OpenBoostPage(canTool:tool);
+            var content=tool>=firstOutput?OpenBoostPage(canOutput:tool-firstOutput+1):tool>=5?OpenBoostPage(canInput:tool-4):OpenBoostPage(canTool:tool);
             toolsHost.Controls.Add(content);
             content.Visible=true;
         }

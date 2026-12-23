@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1356,7 +1356,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"modules.png"));
                 foreach(int count in new[]{1,2,0}){
                     SelectSetting("cmPdm",count);SelectSetting("cmKeypad",count);
-                    if(canBusGroup.Nodes.Count!=(count==0?6:7+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[6+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
+                    if(canBusGroup.Nodes.Count!=(count==0?7:8+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[7+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
                     if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
                 }
                 tree.SelectedNode=canBusGroup.Nodes[2];Application.DoEvents();
@@ -1432,6 +1432,34 @@ internal static class StartChecks
                 }
                 tree.SelectedNode=ciGroup.Nodes[0];Application.DoEvents();
                 if(Find("ciName").Text!="Test"||!Find("ciExt").Visible)throw new InvalidOperationException("CAN input persistence");
+                ciGroup.Collapse();canTools.Collapse();
+                var coGroup=canBusGroup.Nodes[6];
+                if(coGroup.Nodes.Count!=10)throw new InvalidOperationException("CAN output count");
+                tree.SelectedNode=coGroup;Application.DoEvents();
+                if(Find("coEnable").Text!="Disabled"||Find("coId").Text!="0x7B"||Find("coRate").Text!="10Hz"||Find("co1Source").Text!="RPM"||Find("co2Type").Visible||Find("coTrigger").Visible)throw new InvalidOperationException("CAN output defaults");
+                Capture(form,Path.Combine(directory,"can-output.png"));
+                for(int output=1;output<=10;output++){
+                    tree.SelectedNode=coGroup.Nodes[output-1];Application.DoEvents();
+                    var coRates=(ComboBox)Find("coRate");
+                    if(coRates.Items.Count!=24||coRates.Items.Contains("Compound message, after CAN Output "+output)||Find("coDescription").Text!="")throw new InvalidOperationException("CAN output isolation");
+                    if(output!=1)continue;
+                    Find("coDescription").Text="Test";
+                    SelectSetting("coCount",7);
+                    for(int i=0;i<24;i++){
+                        SelectSetting("coRate",i);Application.DoEvents();
+                        if(Find("coTrigger").Visible!=(i>=7&&i<=14))throw new InvalidOperationException("Trigger RT-value");
+                    }
+                    SelectSetting("coRate",14);Application.DoEvents();
+                    if(Find("coTrigger").Text!="TPS input voltage"||!Find("co8Type").Visible)throw new InvalidOperationException("CAN package");
+                    Capture(form,Path.Combine(directory,"can-output-trigger.png"));
+                    for(int i=0;i<12;i++){
+                        SelectSetting("co1Type",i);Application.DoEvents();
+                        if(Find("co1Source").Visible!=(i<6)||Find("co1Divider").Visible!=(i<6)||i>=6&&!Find("co1Fixed"+(i-6)).Visible)throw new InvalidOperationException("CAN type "+i);
+                    }
+                    Capture(form,Path.Combine(directory,"can-output-fixed.png"));
+                }
+                tree.SelectedNode=coGroup.Nodes[0];Application.DoEvents();
+                if(Find("coDescription").Text!="Test"||!Find("co1Fixed5").Visible||!Find("coTrigger").Visible)throw new InvalidOperationException("CAN output persistence");
                 tree.SelectedNode=tree.Nodes[0];canBusGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
