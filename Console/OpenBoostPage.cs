@@ -296,8 +296,10 @@ internal sealed partial class StartWindow
         if(obdInput){
             Section("Read engine data from OBD2");
             var warning=Caption("Used in piggyback applications to read data from the OEM ECU.\nDisconnect the Proteus ECU when using diagnostic instruments on the OEM ECU.",10,0,670,40);
-            groups[^1].box.Controls.Add(warning);
-            groups[^1].fields.Add((warning,()=>true));
+            var warningRow=new Panel{Width=685,Height=40};
+            warningRow.Controls.Add(warning);
+            groups[^1].box.Controls.Add(warningRow);
+            groups[^1].fields.Add((warningRow,()=>true));
             Section("CAN OBD2 ID Setup");
             string[] FunctionalIds(int start)=>Enumerable.Range(0,8).Select(i=>$"Functional {i} (0x{start+i:X3})").ToArray();
             Pick(Row("Request ECU ID"),"obdRequest",0,FunctionalIds(0x7E0).Prepend("Broadcast (0x7DF)").ToArray());
