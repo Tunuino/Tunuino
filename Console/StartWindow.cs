@@ -452,6 +452,9 @@ internal sealed partial class StartWindow : Form
         var sensorCalibrationNode=advancedGroup.Nodes.Add("Calibration");
         var engineCountersNode=advancedGroup.Nodes.Add("Engine counters");
         var filterCodesNode=advancedGroup.Nodes.Add("Filters/error codes");
+        var inputsGroup=tree.Nodes.Add("Inputs");
+        var summaryNode=inputsGroup.Nodes.Add("Input Summary");
+        var summaryPage=InputSummaryPage();
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -643,7 +646,7 @@ internal sealed partial class StartWindow : Form
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
-            if(e.Node!=userTablesGroup && e.Node!=scriptsGroup && e.Node!=mathGroup && e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
+            if(e.Node!=inputsGroup && e.Node!=userTablesGroup && e.Node!=scriptsGroup && e.Node!=mathGroup && e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -705,6 +708,7 @@ internal sealed partial class StartWindow : Form
             SelectMath();
             SelectScriptPage();
             SelectUserTable();
+            summaryPage.Visible=tree.SelectedNode==summaryNode;
             obdInputHost.Visible=tree.SelectedNode==obdInputNode;
             sensorCalibrationHost.Visible=tree.SelectedNode==sensorCalibrationNode;
             engineCountersHost.Visible=tree.SelectedNode==engineCountersNode;
@@ -778,6 +782,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(mathHost);
         Controls.Add(scriptsHost);
         Controls.Add(userTablesHost);
+        Controls.Add(summaryPage);
         Controls.Add(modulesPage);
         Controls.Add(protocolsPage);
         Controls.Add(blipHost);
