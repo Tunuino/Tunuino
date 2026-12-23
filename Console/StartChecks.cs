@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.TriggerHome).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1662,7 +1662,7 @@ internal static class StartChecks
                     ((NumericUpDown)Find("ut18ExtraValue1")).Value!=10m)throw new InvalidOperationException("User table persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
                 var inputNodes=tree.Nodes[11];
-                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=2||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
+                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=3||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
                 inputNodes.Expand();tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 var summaryGrid=(DataGridView)Find("usedInputs");
                 if(!summaryGrid.Visible||summaryGrid.Columns.Count!=4||!summaryGrid.ReadOnly||
@@ -1689,6 +1689,37 @@ internal static class StartChecks
                     supplyTwo.SelectedIndex=s2;supplyThree.SelectedIndex=s3;
                     if(supplyTwo.SelectedIndex!=s2||supplyThree.SelectedIndex!=s3)throw new InvalidOperationException("Supply independence");
                 }
+                var f11Event=new KeyEventArgs(Keys.F11);
+                typeof(Control).GetMethod("OnKeyDown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(form,[f11Event]);
+                Application.DoEvents();
+                var trSystem=FilterPick("trDecoder");
+                var trSignal=FilterPick("trHome");
+                if(!f11Event.SuppressKeyPress||tree.SelectedNode!=inputNodes.Nodes[2]||!trSystem.Visible||
+                    trSystem.Items.Count!=110||trSignal.Items.Count!=87||trSignal.Text!="No"||
+                    ((NumericUpDown)Find("trCount")).Value!=60||((NumericUpDown)Find("trMissing")).Value!=2||
+                    ((NumericUpDown)Find("trFirst")).Value!=90||Find("trGate").Visible)
+                    throw new InvalidOperationException("Trigger defaults");
+                Capture(form,Path.Combine(directory,"trigger-home.png"));
+                trSignal.SelectedIndex=1;
+                if(!Find("trUnsync").Visible)throw new InvalidOperationException("Cam start");
+                trSignal.SelectedIndex=20;
+                if(!Find("trOffset1").Visible||Find("trUnsync").Visible)throw new InvalidOperationException("Deceleration");
+                trSignal.SelectedIndex=41;
+                if(!Find("trDip").Visible||Find("trOffset1").Visible)throw new InvalidOperationException("MAP sync");
+                trSignal.SelectedIndex=0;
+                FilterPick("trAdvanced").SelectedIndex=1;
+                FilterPick("trTolerance").SelectedIndex=6;
+                FilterPick("trGate").SelectedIndex=1;
+                if(!Find("trMin").Visible||!Find("trRun").Visible||Find("trPercent").Visible)throw new InvalidOperationException("Trigger thresholds");
+                Capture(form,Path.Combine(directory,"trigger-advanced.png"));
+                trSystem.SelectedIndex=3;
+                if(!Find("trMulti").Visible||Find("trMissing").Visible||Find("trGate").Visible)throw new InvalidOperationException("Multitooth");
+                for(int casIndex=59;casIndex<=61;casIndex++){
+                    trSystem.SelectedIndex=casIndex;
+                    if(!Find("trWindow").Visible||Find("trCas").Visible!=(casIndex==59))throw new InvalidOperationException("CAS");
+                }
+                trSystem.SelectedIndex=0;
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
