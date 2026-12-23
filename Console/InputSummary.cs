@@ -76,10 +76,10 @@ internal sealed partial class StartWindow
                     if(index>0&&index<options.Length&&index==decimal.Truncate(index))add(key,name,options[(int)index],"");
                 }));
             }
-            for(int i=1;i<=24;i++)Source($"analog-input-{i}",(v,add)=>{
+            for(int i=1;i<=AnalogPins.Length;i++)Source($"analog-input-{i}",(v,add)=>{
                 void Include(string key,string[] list){
                     decimal n=v.GetValueOrDefault(key);
-                    if(n>0&&n<list.Length&&decimal.Truncate(n)==n)add(key,$"AIN {i}",list[(int)n],"");
+                    if(n>0&&n<list.Length&&decimal.Truncate(n)==n)add(key,$"AIN {i}",list[(int)n],AnalogPins[i-1].Connector);
                 }
                 if(v.GetValueOrDefault("aiMode")==0)Include("aiFunction",AnalogFunctions);
                 else{
@@ -87,7 +87,11 @@ internal sealed partial class StartWindow
                     if(v.GetValueOrDefault("aiLatch")==3)Include("aiDigital2",AnalogDigital);
                 }
             });
-            for(int i=1;i<=8;i++)Functions($"pulse-input-{i}",add=>add("pulseFunction",$"Pulse {i}",PulseFunctions,"",0));
+            for(int i=1;i<=PulsePins.Length;i++)Source($"pulse-input-{i}",(v,add)=>{
+                var pin=PulsePins[i-1];
+                int id=PulseIndex(pin,v.GetValueOrDefault("pulseFunction"));
+                if(id>0)add("pulseFunction",$"Pulse {i}",PulseFunctions[id],pin.Connector);
+            });
             for(int i=1;i<=36;i++)Functions($"can-input-{i}",add=>{
                 add("ciDestination",$"CAN input value {i}",CanAnalogDestinations,"ciEnable",0);
                 for(int j=1;j<=2;j++)add("ciFunction"+j,$"CAN input value {i}, DIN {j}",CanDigitalFunctions,"ciEnable",0);

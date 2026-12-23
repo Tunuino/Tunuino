@@ -318,10 +318,14 @@ internal sealed partial class StartWindow
                 if(digital)AiButton(r,"Help",615,()=>OpenDocumentation(HelpTopic.AnalogInputs)).Width=60;
                 return box;
             }
-            Section($"Analog input {analogInput}");
+            var ainPin=AnalogPins[analogInput-1];
+            Section($"Analog input {analogInput}     {ainPin}");
             AiText("Description","aiDescription","");
             var aiMode=Pick(Row("Use as"),"aiMode",0,["Analog input","Digital input"]);
-            Pick(Row("Pullup resistor"),"aiPull",0,["No pullup resistor","Pullup resistor enabled (2.5k)"]).Width=236;
+            var fixedPull=new ComboBox{Name="aiPull",Left=200,Width=200,Enabled=false,DropDownStyle=ComboBoxStyle.DropDownList};
+            fixedPull.Items.Add(ainPin.IsTemperature?"Fixed 2.7k pullup":"No pullup resistor");
+            fixedPull.SelectedIndex=0;
+            Row("Pullup resistor").Controls.Add(fixedPull);
             Section("Digital input settings",()=>aiMode.SelectedIndex==1);
             Pick(Row("Active Level"),"aiActive",0,["Active Low (Falling Edge)","Active High (Rising Edge)"]).Width=220;
             AiList("Function","aiDigital",AnalogDigital,true);
@@ -406,13 +410,25 @@ internal sealed partial class StartWindow
             if(page.Controls.Find("aiCustomUnit",true).FirstOrDefault() is TextBox unitText)unitText.TextChanged+=(_,_)=>AiRefresh();
             AiRefresh();
         }else if(pulseInput>0){
-            bool paired=pulseInput<=2;
-            Section(heading+" Settings");
+            var pulsePin=PulsePins[pulseInput-1];
+            Section($"{heading} Settings     {pulsePin}");
             var description=new TextBox{Name="pulseDescription",Left=200,Width=110,Text=model.Labels.GetValueOrDefault("pulseDescription","")};
             description.TextChanged+=(_,_)=>{model.Labels[description.Name]=description.Text;Save();};
             Row("Description").Controls.Add(description);
             var functionRow=Row("Function");
-            var function=Pick(functionRow,"pulseFunction",0,PulseFunctions);
+            var choices=PulseFunctions.Where(s=>PulseAllowed(pulsePin,s)).ToArray();
+            var storedFunction=data.GetValueOrDefault("pulseFunction");
+            int activeId=PulseIndex(pulsePin,storedFunction);
+            var function=new ComboBox{Name="pulseFunction",Left=200,DropDownStyle=ComboBoxStyle.DropDownList};
+            function.Items.AddRange(choices);
+            function.SelectedItem=PulseFunctions[activeId];
+            functionRow.Controls.Add(function);
+            if(activeId==0&&storedFunction!=0)status.Text="Saved function incompatible with this input. Inactive. "+offline;
+            function.SelectedIndexChanged+=(_,_)=>{
+                if(function.SelectedItem is not string selected)return;
+                data["pulseFunction"]=Array.IndexOf(PulseFunctions,selected);
+                Save();
+            };
             function.Width=380;
             function.DropDownWidth=Math.Max(380,PulseFunctions.Max(s=>TextRenderer.MeasureText(s,function.Font).Width)+32);
             function.AutoCompleteSource=AutoCompleteSource.ListItems;
@@ -422,37 +438,11 @@ internal sealed partial class StartWindow
             functionRow.Controls.Add(pulseHelp);
             Pick(Row("Active level"),"pulseLevel",0,["Active Low/Falling Edge","Active High/Rising Edge"]).Width=206;
             Section("Input Settings");
-            var inputType=Pick(Row("Input type"),"pulseType",0,["Digital input","VR input, Zero crossing trigger","VR input, Level trigger (bipolar)"]);
-            inputType.Width=245;
-            bool DigitalPulse()=>inputType.SelectedIndex==0;
-            Pick(Row("Pullup resistor","",DigitalPulse),"pulsePull",1,["No pullup resistor","5V pullup enabled"]).Width=186;
-            if(paired){
-                Pick(Row("Negative input"),"pulseNegative",0,["Grounded","Floating"]);
-                Pick(Row("Supply voltage","",DigitalPulse),"pulseSupply",1,["Supply voltage off","5V supply enabled","12V supply enabled"]).Width=188;
-            }else if(pulseInput<=4){
-                var filterRow=Row("Filter");
-                Pick(filterRow,"pulseFilter",0,["Default 20kHz (trigger/speed inputs)","High-speed 100kHz (SENT, BSD protocols)"]).Width=290;
-                filterRow.Controls.Add(Caption("(rev4+ hardware only)",496,0,180,23));
-            }
-            Section("Input Thresholds");
-            var digitalMode=Pick(Row("Threshold voltages","",DigitalPulse),"pulseDigital",0,["Default (3.5/2.0V)","Custom settings"]);
-            bool CustomEdges()=>DigitalPulse()&&digitalMode.SelectedIndex==1;
-            var rising=Cell(Row("Rising edge threshold","V (must be larger than the falling threshold)",CustomEdges),"pulseRise",4,2,0,655.35m);
-            var falling=Cell(Row("Falling edge threshold","V",CustomEdges),"pulseFall",3,2,0,655.35m);
-            rising.Minimum=falling.Value+0.01m;
-            falling.Maximum=rising.Value-0.01m;
-            rising.ValueChanged+=(_,_)=>falling.Maximum=rising.Value-0.01m;
-            falling.ValueChanged+=(_,_)=>rising.Minimum=falling.Value+0.01m;
-            var vrMode=Pick(Row("Threshold voltage","",()=>!DigitalPulse()),"pulseVr",0,["Manual Voltage setting","Automatic Voltage Tracking"]);
-            vrMode.Width=226;
-            var vrFrame=Table("VR Arming voltage",128,()=>!DigitalPulse()&&vrMode.SelectedIndex==0);
-            AxisMap PulseMap(){
-                decimal[] voltages=paired?[0.30m,1,2,3,3]:[pulseInput==3?0.60m:0.50m];
-                return new AxisMap{X=paired?"RPM":"",Columns=paired?[0,2000,4000,6000,8000]:[0],
-                    Rows=[0],Values=[voltages],Locked=new bool[voltages.Length],Unit="V",Digits=2,Min=0,Max=655.35m};
-            }
-            AttachAxes(vrFrame,"pulseVR"+pulseInput,PulseMap,Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.PulseInputs);
-            foreach(var setting in new[]{inputType,digitalMode,vrMode})setting.SelectedIndexChanged+=(_,_)=>Arrange();
+            // The input stage is wired on this board. No software VR threshold or supply selection.
+            var fixedType=new ComboBox{Name="pulseType",Left=200,Width=165,Enabled=false,DropDownStyle=ComboBoxStyle.DropDownList};
+            fixedType.Items.Add(pulsePin.IsVr?"VR input":"Digital input");
+            fixedType.SelectedIndex=0;
+            Row("Input type").Controls.Add(fixedType);
         }else if(lambdaCount!=null){
             ComboBox LambdaPick(string label,string id,int initial,string[] options,int width,Func<bool>? show=null,bool help=true){
                 var row=Row(label,"",show);

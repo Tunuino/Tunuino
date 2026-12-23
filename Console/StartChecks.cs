@@ -1760,43 +1760,33 @@ internal static class StartChecks
                 for(int pn=1;pn<=8;pn++){
                     tree.SelectedNode=pulses.Nodes[pn-1];Application.DoEvents();
                     var pt=FilterPick("pulseType");
-                    if(!pt.Visible||pt.SelectedIndex!=0||FilterPick("pulseFunction").Items.Count!=198||
-                        FilterPick("pulsePull").SelectedIndex!=1||Find("pulseRise").Visible||
-                        form.Controls.Find("pulseNegative",true).Length!=(pn<=2?1:0)||
-                        form.Controls.Find("pulseFilter",true).Length!=(pn is 3 or 4?1:0))
-                        throw new InvalidOperationException("Pulse defaults "+pn);
-                    FilterPick("pulseDigital").SelectedIndex=1;
-                    if(!Find("pulseRise").Visible||((NumericUpDown)Find("pulseRise")).Value!=4||
-                        ((NumericUpDown)Find("pulseFall")).Value!=3)throw new InvalidOperationException("Digital thresholds");
-                    if(pn==1)Capture(form,Path.Combine(directory,"pulse-digital.png"));
-                    pt.SelectedIndex=1;Application.DoEvents();
-                    string vrKey="pulseVR"+pn+"Extra";
-                    var vrValue=(NumericUpDown)Find(vrKey+"Value0");
-                    if(Find("pulsePull").Visible||Find("pulseRise").Visible||!vrValue.Visible||vrValue.DecimalPlaces!=2||
-                        vrValue.ContextMenuStrip==null||vrValue.Value!=(pn<=2?0.3m:pn==3?0.6m:0.5m)||
-                        (pn<=2&&(((NumericUpDown)Find(vrKey+"X4")).Value!=8000||Find("pulseSupply").Visible)))
-                        throw new InvalidOperationException("VR defaults "+pn);
-                    if(pn==1||pn==3)Capture(form,Path.Combine(directory,pn==1?"pulse-vr.png":"pulse-filter.png"));
-                    pt.SelectedIndex=2;
-                    FilterPick("pulseVr").SelectedIndex=1;
-                    if(vrValue.Visible)throw new InvalidOperationException("Automatic VR");
+                    var pf=FilterPick("pulseFunction");
+                    bool vr=pn>6;
+                    if(!pt.Visible||pt.Enabled||pt.Text!=(vr?"VR input":"Digital input")||
+                        pf.Items.Contains("AC clutch disable")==vr||!pf.Items.Contains("Trigger, TRIGGER sensor")||
+                        form.Controls.Find("pulseSupply",true).Length!=0||form.Controls.Find("pulseRise",true).Length!=0)
+                        throw new InvalidOperationException("Proteus pulse "+pn);
+                    if(pn==1||pn==6||pn==7)Capture(form,Path.Combine(directory,pn==1?"pulse-digital.png":pn==6?"pulse-hall6.png":"pulse-vr.png"));
                     if(pn==8){
                         Find("pulseDescription").Text="Test";
-                        FilterPick("pulseFunction").SelectedIndex=1;
+                        pf.SelectedItem="Vehicle speed sensor VSS (simple)";
                     }
                 }
                 tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
-                if(!summaryGrid.Rows.Cast<DataGridViewRow>().Any(r=>r.Cells[0].Value?.ToString()=="Pulse 8"&&r.Cells[1].Value?.ToString()=="AC clutch disable"))
+                if(!summaryGrid.Rows.Cast<DataGridViewRow>().Any(r=>r.Cells[0].Value?.ToString()=="Pulse 8"&&r.Cells[1].Value?.ToString()=="Vehicle speed sensor VSS (simple)"))
                     throw new InvalidOperationException("Pulse summary");
                 tree.SelectedNode=pulses.Nodes[7];Application.DoEvents();
-                if(Find("pulseDescription").Text!="Test"||FilterPick("pulseType").SelectedIndex!=2)throw new InvalidOperationException("Pulse persistence");
+                if(Find("pulseDescription").Text!="Test"||FilterPick("pulseFunction").Text!="Vehicle speed sensor VSS (simple)")throw new InvalidOperationException("Pulse persistence");
+                var pinMap=StartWindow.PulsePins.Concat(StartWindow.AnalogPins).ToArray();
+                if(pinMap.Select(pin=>pin.Gpio).Distinct().Count()!=23||pinMap.Select(pin=>pin.Connector).Distinct().Count()!=23)
+                    throw new InvalidOperationException("Duplicate Proteus input");
                 pulses.Collapse();
                 var analogNodes=inputNodes.Nodes[5];
-                if(analogNodes.Text!="Analog Inputs"||analogNodes.Nodes.Count!=24)throw new InvalidOperationException("AIN navigation");
+                if(analogNodes.Text!="Analog Inputs"||analogNodes.Nodes.Count!=15)throw new InvalidOperationException("AIN navigation");
                 analogNodes.Expand();
-                for(int channel=1;channel<=24;channel++){
+                for(int channel=1;channel<=15;channel++){
                     tree.SelectedNode=analogNodes.Nodes[channel-1];Application.DoEvents();
-                    if(FilterPick("aiFunction").Items.Count!=76||FilterPick("aiSensor").Items.Count!=77||
+                    if(FilterPick("aiPull").Enabled||FilterPick("aiPull").Text!=(channel>11?"Fixed 2.7k pullup":"No pullup resistor")||FilterPick("aiFunction").Items.Count!=76||FilterPick("aiSensor").Items.Count!=77||
                         FilterPick("aiDigital").Items.Count!=167||Find("aiSensor").Visible||!Find("aiFunction").Visible)
                         throw new InvalidOperationException("AIN "+channel);
                 }
@@ -1816,7 +1806,7 @@ internal static class StartChecks
                 if(!Find("aiDigital2").Visible||Find("aiFunction").Visible)throw new InvalidOperationException("AIN latch");
                 tree.SelectedNode=analogNodes.Nodes[0];Application.DoEvents();
                 if(FilterPick("aiMode").SelectedIndex!=0)throw new InvalidOperationException("AIN isolation");
-                tree.SelectedNode=analogNodes.Nodes[23];Application.DoEvents();
+                tree.SelectedNode=analogNodes.Nodes[14];Application.DoEvents();
                 if(!Find("aiDigital2").Visible)throw new InvalidOperationException("AIN persistence");
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }

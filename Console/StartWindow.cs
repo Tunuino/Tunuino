@@ -656,7 +656,7 @@ internal sealed partial class StartWindow : Form
             content.Visible=true;
         }
         var pulseInputsGroup=inputsGroup.Nodes.Add("Pulse Inputs");
-        for(int n=1;n<=8;n++)pulseInputsGroup.Nodes.Add($"Pulse {n}");
+        for(int n=1;n<=PulsePins.Length;n++)pulseInputsGroup.Nodes.Add($"Pulse {n}");
         var pulseInputsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         int selectedPulseInput=0;
         void SelectPulseInput(){
@@ -671,7 +671,7 @@ internal sealed partial class StartWindow : Form
             content.Visible=true;
         }
         var analogInputsGroup=inputsGroup.Nodes.Add("Analog Inputs");
-        for(int n=1;n<=24;n++)analogInputsGroup.Nodes.Add($"AIN {n}");
+        for(int n=1;n<=AnalogPins.Length;n++)analogInputsGroup.Nodes.Add($"AIN {n}");
         var analogInputsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         int selectedAnalogInput=0;
         void SelectAnalogInput(){
@@ -688,7 +688,7 @@ internal sealed partial class StartWindow : Form
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
-            if(e.Node!=analogInputsGroup && e.Node!=inputsGroup && e.Node!=userTablesGroup && e.Node!=scriptsGroup && e.Node!=mathGroup && e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
+            if(e.Node!=pulseInputsGroup && e.Node!=analogInputsGroup && e.Node!=inputsGroup && e.Node!=userTablesGroup && e.Node!=scriptsGroup && e.Node!=mathGroup && e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
