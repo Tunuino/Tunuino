@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.CanModules).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1351,6 +1351,14 @@ internal static class StartChecks
                 SelectSetting("can1Bitrate",5);SelectSetting("can2Termination",0);
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=canBusGroup.Nodes[0];Application.DoEvents();
                 if(Find("can1Bitrate").Text!="1Mbit"||Find("can2Bitrate").Text!="500Kbit (default)"||Find("can1Termination").Text!="Internal 120 ohm resistor"||Find("can2Termination").Text!="Off")throw new InvalidOperationException("Independent CAN settings");
+                tree.SelectedNode=canBusGroup.Nodes[1];Application.DoEvents();
+                if(Find("cmBus").Text!="CAN 1"||Find("cmPdm").Text!="Not installed"||Find("cmKeypad").Text!="Not installed"||((ComboBox)Find("cmThrottle")).Items.Count!=3)throw new InvalidOperationException("CAN modules defaults");
+                Capture(form,Path.Combine(directory,"modules.png"));
+                foreach(int count in new[]{1,2,0}){
+                    SelectSetting("cmPdm",count);SelectSetting("cmKeypad",count);
+                    if(canBusGroup.Nodes.Count!=(count==0?2:3+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[2+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
+                    if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
+                }
                 tree.SelectedNode=tree.Nodes[0];canBusGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

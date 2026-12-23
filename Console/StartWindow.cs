@@ -359,6 +359,17 @@ internal sealed partial class StartWindow : Form
         var targetSlipNode=speedGroup.Nodes.Add("Traction control Target Slip");
         var canGroup=tree.Nodes.Add("CAN Bus");
         var canSettingsNode=canGroup.Nodes.Add("CAN Bus Settings");
+        var modulesNode=canGroup.Nodes.Add("CAN Modules");
+        TreeNode PendingModule(string label)=>new TreeNode(label){ForeColor=Color.Silver};
+        var pdms=new[]{PendingModule("PDM 1"),PendingModule("PDM 2")};
+        var keypads=new[]{PendingModule("Keypad 1 settings"),PendingModule("Keypad 2 settings"),PendingModule("Keypad Setup")};
+        void RefreshModules(int pdmCount,int keypadCount){
+            foreach(var node in pdms.Concat(keypads))node.Remove();
+            for(int i=0;i<pdmCount;i++)tree.Nodes.Insert(canGroup.Index+1+i,pdms[i]);
+            for(int i=0;i<keypadCount;i++)canGroup.Nodes.Add(keypads[i]);
+            if(keypadCount>0)canGroup.Nodes.Add(keypads[2]);
+        }
+        var modulesPage=OpenBoostPage(moduleTree:RefreshModules);
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -486,7 +497,8 @@ internal sealed partial class StartWindow : Form
             status.Text = L(key) + value;
         };
         tree.BeforeSelect += (_,e) => {
-            if(e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
+            if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
+            if(e.Node!=canGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -540,6 +552,7 @@ internal sealed partial class StartWindow : Form
             distanceCountersHost.Visible=tree.SelectedNode==distanceCountersNode;
             tractionSetupHost.Visible=tree.SelectedNode==tractionSetupNode;
             targetSlipHost.Visible=tree.SelectedNode==targetSlipNode;
+            modulesPage.Visible=tree.SelectedNode==modulesNode;
             canSettingsHost.Visible=tree.SelectedNode==canSettingsNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
@@ -601,6 +614,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(tractionSetupHost);
         Controls.Add(targetSlipHost);
         Controls.Add(canSettingsHost);
+        Controls.Add(modulesPage);
         Controls.Add(blipHost);
         Controls.Add(shiftcutHost);
         Controls.Add(solenoidsPage);
