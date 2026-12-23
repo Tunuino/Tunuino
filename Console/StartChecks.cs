@@ -1356,8 +1356,24 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"modules.png"));
                 foreach(int count in new[]{1,2,0}){
                     SelectSetting("cmPdm",count);SelectSetting("cmKeypad",count);
-                    if(canBusGroup.Nodes.Count!=(count==0?2:3+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[2+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
+                    if(canBusGroup.Nodes.Count!=(count==0?3:4+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[3+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
                     if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
+                }
+                tree.SelectedNode=canBusGroup.Nodes[2];Application.DoEvents();
+                foreach(var (id,size,index) in new[]{("Output",4,0),("Obd",2,0),("Vehicle",59,0),("Powertrain",10,0),("Peripheral",7,0),("Shifter",2,0),("Brake",2,1),("Clutch",2,1),("Speed",2,1),("Esp",2,1),("Ac",2,1),("Cruise",2,1),("OutputBus",2,0),("ObdBus",2,0),("VehicleBus",2,0),("PowertrainBus",2,0),("PeripheralBus",2,0),("ShifterBus",2,0)}){
+                    var cp=(ComboBox)Find("cp"+id);
+                    if(cp.Items.Count!=size||cp.SelectedIndex!=index)throw new InvalidOperationException("CAN protocol "+id);
+                }
+                Capture(form,Path.Combine(directory,"protocols.png"));
+                foreach(int selection in new[]{1,2,3,4,5,6,7,8,0}){
+                    SelectSetting("cpPowertrain",selection);
+                    string cpGroup=selection switch{1=>"DCT",3=>"Dodge 8HP",7=>"DSG",_=>"Motorsport"};
+                    if(tree.Nodes[7].Text!=cpGroup||tree.Nodes.Count!=(cpGroup=="Motorsport"?12:13))throw new InvalidOperationException("Transmission tree "+selection);
+                    if(selection==7){
+                        tree.Nodes[7].Expand();Application.DoEvents();
+                        if(tree.Nodes[7].Nodes[0].Text!="DSG Settings"||tree.Nodes[7].Nodes[1].Text!="DSG Control")throw new InvalidOperationException("DSG order");
+                        Capture(form,Path.Combine(directory,"protocols-dsg.png"));
+                    }
                 }
                 tree.SelectedNode=tree.Nodes[0];canBusGroup.Collapse();
             }
