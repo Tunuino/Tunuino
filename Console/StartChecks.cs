@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1482,6 +1482,27 @@ internal static class StartChecks
                         throw new InvalidOperationException("Engine counter action "+id);
                 }
                 Capture(form,Path.Combine(directory,"engine-counters.png"));
+                tree.SelectedNode=advanced.Nodes[2];Application.DoEvents();
+                ComboBox FilterPick(string id)=>(ComboBox)Find(id);
+                if(advanced.Nodes[2].Text!="Filters/error codes"||Find("fcAvgValue0").Visible||FilterPick("fcMap").Items.Count!=9||
+                    FilterPick("fcDebounce").SelectedIndex!=1||FilterPick("fcVoltage").SelectedIndex!=1||Find("fcTriggerMin").Visible)
+                    throw new InvalidOperationException("Filter defaults");
+                FilterPick("fcMap").SelectedIndex=8;
+                FilterPick("fcTrigger").SelectedIndex=1;
+                FilterPick("fcCam").SelectedIndex=2;
+                Application.DoEvents();
+                if(!Find("fcAvgValue0").Visible||!Find("fcTriggerMin").Visible||Find("fcTriggerAbove").Visible||!Find("fcCamAbove").Visible)
+                    throw new InvalidOperationException("Conditional filters");
+                for(int p=0;p<5;p++){
+                    var sample=(NumericUpDown)Find("fcAvgValue"+p);
+                    if(sample.Value!=4+7*p||sample.DecimalPlaces!=0||((NumericUpDown)Find("fcAvgX"+p)).Value!=2000*p)
+                        throw new InvalidOperationException("Filter curve");
+                }
+                Capture(form,Path.Combine(directory,"filters.png"));
+                ((NumericUpDown)Find("fcAvgValue3")).Value=23;
+                tree.SelectedNode=advanced.Nodes[0];tree.SelectedNode=advanced.Nodes[2];Application.DoEvents();
+                if(!Find("fcAvgValue3").Visible||((NumericUpDown)Find("fcAvgValue3")).Value!=23||!Find("fcCamRpm").Visible)
+                    throw new InvalidOperationException("Filter persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
