@@ -238,6 +238,7 @@ internal sealed partial class StartWindow : Form
 
         var speedGearHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var wheelSetupHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var sensorSetupHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var powerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -271,6 +272,15 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(wheelSetupHost.Controls.Count>0)wheelSetupHost.Controls[0].Dispose();
         };
+        sensorSetupHost.VisibleChanged+=(_,_)=>{
+            if(sensorSetupHost.Visible){
+                if(sensorSetupHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(sensorSetup:true);
+                    sensorSetupHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(sensorSetupHost.Controls.Count>0)sensorSetupHost.Controls[0].Dispose();
+        };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
                 if(blipHost.Controls.Count==0){
@@ -292,6 +302,7 @@ internal sealed partial class StartWindow : Form
         var speedGroup=tree.Nodes.Add("Speed/Gear");
         var speedGearNode=speedGroup.Nodes.Add("Speed/Gear");
         var wheelSetupNode=speedGroup.Nodes.Add("Wheel setup");
+        var sensorSetupNode=speedGroup.Nodes.Add("Sensor setup");
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -468,6 +479,7 @@ internal sealed partial class StartWindow : Form
             powerHost.Visible=tree.SelectedNode==powerNode;
             speedGearHost.Visible=tree.SelectedNode==speedGearNode;
             wheelSetupHost.Visible=tree.SelectedNode==wheelSetupNode;
+            sensorSetupHost.Visible=tree.SelectedNode==sensorSetupNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
@@ -522,6 +534,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(powerHost);
         Controls.Add(speedGearHost);
         Controls.Add(wheelSetupHost);
+        Controls.Add(sensorSetupHost);
         Controls.Add(blipHost);
         Controls.Add(shiftcutHost);
         Controls.Add(solenoidsPage);

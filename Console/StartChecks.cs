@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1230,6 +1230,29 @@ internal static class StartChecks
                     if(calc.Result!=0)throw new InvalidOperationException("Invalid tire height");
                     calc.Close();
                 }
+                tree.SelectedNode=sgGroup.Nodes[2];Application.DoEvents();
+                if(TargetValue("ssFinal")!=3.226m||Find("ssSize").Visible||Find("ssSource").Visible||Find("ssCount").Visible||
+                    HelpIcons(Find("sensorSetupPage")).Any(c=>c.Name!="topicHelpSensorSetup"))throw new InvalidOperationException("Sensor default");
+                Capture(form,Path.Combine(directory,"sensors.png"));
+                SelectSetting("ssDriven",1);
+                if(Find("ssSource").Visible)throw new InvalidOperationException("Single wheel");
+                SelectSetting("ssDriven",2);
+                if(!Find("ssCalculate").Visible||TargetValue("ssSize")!=2000)throw new InvalidOperationException("Shaft circumference");
+                Capture(form,Path.Combine(directory,"sensors-shaft.png"));
+                SelectSetting("ssSource",1);SelectSetting("ssDrive",1);SelectSetting("ssUndriven",2);
+                if(Find("ssSize").Visible||Find("ssCalculate").Visible)throw new InvalidOperationException("Shared circumference");
+                SelectSetting("ssShaft",1);
+                for(int countIndex=0;countIndex<7;countIndex++){
+                    SelectSetting("ssCount",countIndex);
+                    for(int gi=1;gi<=8;gi++)
+                        if(Find("ssRatio"+gi).Visible!=(gi<=countIndex+2)||TargetValue("ssRatio"+gi)!=0)throw new InvalidOperationException("Gear ratio visibility");
+                }
+                ((NumericUpDown)Find("ssRatio8")).Value=0.735m;
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[2];Application.DoEvents();
+                if(!Find("ssRatio8").Visible||TargetValue("ssRatio8")!=0.735m||Find("ssSize").Visible)throw new InvalidOperationException("Sensor persistence");
+                Capture(form,Path.Combine(directory,"sensors-gears.png"));
+                SelectSetting("ssShaft",0);
+                if(Find("ssRatio1").Visible||Find("ssRatio8").Visible)throw new InvalidOperationException("Physical sensor");
                 tree.SelectedNode=tree.Nodes[0];sgGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
