@@ -381,6 +381,24 @@ internal sealed partial class StartWindow : Form
         }
         var protocolsNode=canGroup.Nodes.Add("CAN Protocols");
         var obdInputNode=canGroup.Nodes.Add("CAN OBD2 input");
+        var toolsNode=canGroup.Nodes.Add("CAN Tools");
+        toolsNode.Nodes.Add("CAN Analyzer");
+        for(int i=1;i<=4;i++)toolsNode.Nodes.Add($"CAN Test Output {i}");
+        var toolsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        int activeTool=-1;
+        void SelectCanTool(){
+            var selected=tree.SelectedNode;
+            int tool=selected==toolsNode?0:selected?.Parent==toolsNode?selected.Index:-1;
+            if(selected==toolsNode)toolsNode.Expand();
+            if(tool==activeTool)return;
+            activeTool=tool;
+            if(toolsHost.Controls.Count>0)toolsHost.Controls[0].Dispose();
+            toolsHost.Visible=tool>=0;
+            if(tool<0)return;
+            var content=OpenBoostPage(canTool:tool);
+            toolsHost.Controls.Add(content);
+            content.Visible=true;
+        }
         TreeNode? transmissionGroup=null;
         void ShowTransmission(string? group,string[] children){
             transmissionGroup?.Remove();
@@ -577,6 +595,7 @@ internal sealed partial class StartWindow : Form
             protocolsPage.Visible=tree.SelectedNode==protocolsNode;
             modulesPage.Visible=tree.SelectedNode==modulesNode;
             canSettingsHost.Visible=tree.SelectedNode==canSettingsNode;
+            SelectCanTool();
             obdInputHost.Visible=tree.SelectedNode==obdInputNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
@@ -639,6 +658,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(targetSlipHost);
         Controls.Add(canSettingsHost);
         Controls.Add(obdInputHost);
+        Controls.Add(toolsHost);
         Controls.Add(modulesPage);
         Controls.Add(protocolsPage);
         Controls.Add(blipHost);

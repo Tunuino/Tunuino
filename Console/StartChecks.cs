@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1356,7 +1356,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"modules.png"));
                 foreach(int count in new[]{1,2,0}){
                     SelectSetting("cmPdm",count);SelectSetting("cmKeypad",count);
-                    if(canBusGroup.Nodes.Count!=(count==0?4:5+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[4+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
+                    if(canBusGroup.Nodes.Count!=(count==0?5:6+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[5+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
                     if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
                 }
                 tree.SelectedNode=canBusGroup.Nodes[2];Application.DoEvents();
@@ -1389,6 +1389,26 @@ internal static class StartChecks
                 for(int i=0;i<obdFields.Length;i++)if(ObdField(i).SelectedIndex!=obdCounts[i]-1)throw new InvalidOperationException("OBD persistence "+obdFields[i]);
                 if(ObdField(0).Text!="Functional 7 (0x7E7)"||ObdField(1).Text!="Functional 7 (0x7EF)")throw new InvalidOperationException("OBD address range");
                 Capture(form,Path.Combine(directory,"obd-active.png"));
+                var canTools=canBusGroup.Nodes[4];
+                tree.SelectedNode=canTools;Application.DoEvents();
+                var monitor=(CanMonitor)Find("caMonitor");
+                var canTable=(DataGridView)Find("caGrid");
+                if(canTools.Nodes.Count!=5||canTable.Columns.Count!=15||((ComboBox)Find("caMode")).Items.Count!=5)throw new InvalidOperationException("CAN Analyzer");
+                Capture(form,Path.Combine(directory,"can-analyzer.png"));
+                monitor.Record(new(1,"RX",123,1000,[255]));
+                monitor.Record(new(1,"RX",123,3000,[10]));
+                SelectSetting("caId",1);SelectSetting("caMessage",2);
+                if(canTable.Rows.Count!=1||monitor.Export().Count()!=3||!monitor.Export().Last().StartsWith("1;RX;123;2;3000;1;00001010;"))throw new InvalidOperationException("Analyzer format");
+                for(int pkg=1;pkg<=4;pkg++){
+                    tree.SelectedNode=canTools.Nodes[pkg];Application.DoEvents();
+                    if(Find("ctId").Text!="0x"+pkg||TargetValue("ctLength")!=(pkg==1?8:1)||Find("ctD7").Visible!=(pkg==1)||!Find("ctSend").Visible||Find("ctSend").Enabled)throw new InvalidOperationException("Test package "+pkg);
+                    if(pkg==1||pkg==4)Capture(form,Path.Combine(directory,"can-test"+pkg+".png"));
+                    SelectSetting("ctRate",1);
+                    ((NumericUpDown)Find("ctLength")).Value=3;Application.DoEvents();
+                    if(Find("ctSend").Visible||!Find("ctD2").Visible||Find("ctD3").Visible)throw new InvalidOperationException("CAN length");
+                }
+                tree.SelectedNode=canTools.Nodes[1];Application.DoEvents();
+                if(TargetValue("ctLength")!=3||Find("ctSend").Visible)throw new InvalidOperationException("CAN persistence");
                 tree.SelectedNode=tree.Nodes[0];canBusGroup.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;

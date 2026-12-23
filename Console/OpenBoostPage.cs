@@ -13,20 +13,20 @@ internal sealed partial class StartWindow
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
     private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
     private string BoostTargetsTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, objetivos","de"=>"Ladedruckregelung, Sollwerte","fr"=>"Pression en boucle fermée, consignes",_=>"Closed Loop Boost, Targets"};
-    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false){
+    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1){
         string lang=language.Attribute("id")!.Value;
         bool modules=moduleTree!=null,protocols=protocolTree!=null;
-        string heading=obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
-        var page=new Panel{Name=obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        string heading=canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
+        var page=new Panel{Name=canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
-        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,obdInput?"can-obd2-input.json":protocols?"can-protocols.json":modules?"can-modules.json":canSettings?"can-bus-settings.json":targetSlip?"target-slip.json":tractionSetup?"traction-control-setup.json":distanceCounters?"distance-counters.json":speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
+        var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,canTool>=0?$"can-tool-{canTool}.json":obdInput?"can-obd2-input.json":protocols?"can-protocols.json":modules?"can-modules.json":canSettings?"can-bus-settings.json":targetSlip?"target-slip.json":tractionSetup?"traction-control-setup.json":distanceCounters?"distance-counters.json":speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
         var model=new OpenBoostData();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -68,7 +68,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -293,7 +293,61 @@ internal sealed partial class StartWindow
             row.Controls.Add(button);
             button.BringToFront();
         }
-        if(obdInput){
+        if(canTool>=0){
+            void ToolPanel(Panel panel){
+                groups[^1].box.Controls.Add(panel);
+                groups[^1].fields.Add((panel,()=>true));
+            }
+            if(canTool==0){
+                Section("CAN Analyzer");
+                var modeRow=Row("CAN Analyzer Enable");
+                var captureMode=Pick(modeRow,"caMode",0,"Disabled","Enabled, CAN incoming data only","Enabled, CAN outgoing data only","Enabled, CAN incoming+outgoing data","Enabled, BSD/LIN");
+                captureMode.Width=252;
+                var hint=Caption("Turn off when not used. Logging includes filtered IDs.",458,0,215,36);
+                hint.AutoEllipsis=false;modeRow.Height=38;modeRow.Controls.Add(hint);
+                var monitor=new CanMonitor{Left=10,Width=690,Height=455};
+                ToolPanel(monitor);
+                var container=groups[^1].box;
+                container.Resize+=(_,_)=>monitor.Width=Math.Max(690,container.Width-20);
+            }else{
+                Section($"CAN Test Output package {canTool}");
+                var frequency=Pick(Row("Auto send"),"ctRate",0,"Manual","1Hz","5Hz","10Hz","20Hz","50Hz","100Hz","200Hz");
+                Pick(Row("CAN Bus"),"ctBus",0,"CAN 1","CAN 2");
+                var format=Pick(Row("CAN Message ID Type"),"ctType",0,"Standard","Extended");
+                TextBox Hex(Panel row,string key,int initial,Func<int> max){
+                    var value=(int)Read(key,initial,0,max());
+                    var input=new TextBox{Name=key,Text=$"0x{value:X}",Left=200,Width=105};
+                    row.Controls.Add(input);
+                    void Commit(){
+                        var raw=input.Text.Trim();
+                        bool hex=raw.StartsWith("0x",StringComparison.OrdinalIgnoreCase);
+                        if(int.TryParse(hex?raw[2..]:raw,hex?System.Globalization.NumberStyles.HexNumber:System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int next)&&next>=0&&next<=max()&&value!=next){
+                            value=next;data[key]=value;Save();
+                        }
+                        input.Text=$"0x{value:X}";
+                    }
+                    input.Leave+=(_,_)=>Commit();
+                    input.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){Commit();e.SuppressKeyPress=true;}};
+                    return input;
+                }
+                Hex(Row("CAN Message ID"),"ctId",canTool,()=>format.SelectedIndex==0?0x7ff:0x1fffffff);
+                format.SelectedIndexChanged+=(_,_)=>{
+                    if(format.SelectedIndex==0&&data.GetValueOrDefault("ctId")>0x7ff)format.SelectedIndex=1;
+                };
+                Section("Data");
+                var length=Cell(Row("Length"),"ctLength",canTool==1?8:1,0,1,8);
+                for(int i=0;i<8;i++){
+                    int offset=i;
+                    Hex(Row($"D{i}","",()=>length.Value>offset),$"ctD{i}",0,()=>255);
+                }
+                Section("Send",()=>frequency.SelectedIndex==0);
+                var actions=new Panel{Left=16,Width=180,Height=30};
+                actions.Controls.Add(new Button{Name="ctSend",Text="Send package",Width=140,Height=26,Enabled=false,FlatStyle=FlatStyle.Flat});
+                ToolPanel(actions);
+                frequency.SelectedIndexChanged+=(_,_)=>Arrange();
+                length.ValueChanged+=(_,_)=>Arrange();
+            }
+        }else if(obdInput){
             Section("Read engine data from OBD2");
             var warning=Caption("Used in piggyback applications to read data from the OEM ECU.\nDisconnect the Proteus ECU when using diagnostic instruments on the OEM ECU.",10,0,670,40);
             var warningRow=new Panel{Width=685,Height=40};
