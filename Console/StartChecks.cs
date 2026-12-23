@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -848,7 +848,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"knock-control-trim.png"));
                 SelectSetting("kcMode",0);
             }
-            tree.Nodes[10].Expand();tree.SelectedNode=tree.Nodes[10].Nodes[0];Application.DoEvents();
+            tree.Nodes[11].Expand();tree.SelectedNode=tree.Nodes[11].Nodes[0];Application.DoEvents();
             if(StartWindow.OutputChoices("GP").Count()!=220||StartWindow.OutputChoices("Virtual").Count()!=220||
                StartWindow.OutputChoices("INJ").Count()!=221||StartWindow.OutputChoices("IGN").Count()!=221||
                Find("outValueINJ16").Text!="Injector output"||Find("outValueIGN12").Text!="Ignition output"||
@@ -866,7 +866,7 @@ internal static class StartChecks
                 ((Button)Find("outClearGP1")).PerformClick();
                 if(Find("outValueGP1").Text!="Disabled")throw new InvalidOperationException("Output clear");
             }
-            tree.SelectedNode=tree.Nodes[10].Nodes[1];Application.DoEvents();
+            tree.SelectedNode=tree.Nodes[11].Nodes[1];Application.DoEvents();
             foreach(string id in Enumerable.Range(1,12).Select(i=>"modeIGN"+i).Concat(new[]{"modeVoltage","modeBridge1","modeBridge2"})){
                 var mode=(ComboBox)Find(id);
                 if(!mode.Visible||mode.Enabled||mode.Items.Count!=2||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
@@ -874,15 +874,15 @@ internal static class StartChecks
             if(Find("modeINJ1").Visible)throw new InvalidOperationException("Injection flyback");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"output-modes.png"));
-                tree.SelectedNode=tree.Nodes[10].Nodes[0];
+                tree.SelectedNode=tree.Nodes[11].Nodes[0];
                 form.AssignOutput("INJ1","Boost solenoid (simple/open loop)");
-                tree.SelectedNode=tree.Nodes[10].Nodes[1];Application.DoEvents();
+                tree.SelectedNode=tree.Nodes[11].Nodes[1];Application.DoEvents();
                 if(!Find("modeINJ1").Visible||Find("modeINJ1").Enabled||Find("modeINJ2").Visible)throw new InvalidOperationException("Flyback assignment");
                 ((Panel)Find("modeScroll")).ScrollControlIntoView(Find("modeINJ1"));Application.DoEvents();
                 Capture(form,Path.Combine(directory,"output-flyback.png"));
                 form.AssignOutput("INJ1","Injector output");
             }
-            tree.Nodes[10].Collapse();
+            tree.Nodes[11].Collapse();
             if(code=="en"){
                 var boostRoot=tree.Nodes[6];
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("Unexpected boost menu");
@@ -1356,7 +1356,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"modules.png"));
                 foreach(int count in new[]{1,2,0}){
                     SelectSetting("cmPdm",count);SelectSetting("cmKeypad",count);
-                    if(canBusGroup.Nodes.Count!=(count==0?7:8+count)||tree.Nodes.Count!=12+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[7+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
+                    if(canBusGroup.Nodes.Count!=(count==0?7:8+count)||tree.Nodes.Count!=13+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[7+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
                     if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
                 }
                 tree.SelectedNode=canBusGroup.Nodes[2];Application.DoEvents();
@@ -1368,7 +1368,7 @@ internal static class StartChecks
                 foreach(int selection in new[]{1,2,3,4,5,6,7,8,0}){
                     SelectSetting("cpPowertrain",selection);
                     string cpGroup=selection switch{1=>"DCT",3=>"Dodge 8HP",7=>"DSG",_=>"Motorsport"};
-                    if(tree.Nodes[7].Text!=cpGroup||tree.Nodes.Count!=(cpGroup=="Motorsport"?12:13))throw new InvalidOperationException("Transmission tree "+selection);
+                    if(tree.Nodes[7].Text!=cpGroup||tree.Nodes.Count!=(cpGroup=="Motorsport"?13:14))throw new InvalidOperationException("Transmission tree "+selection);
                     if(selection==7){
                         tree.Nodes[7].Expand();Application.DoEvents();
                         if(tree.Nodes[7].Nodes[0].Text!="DSG Settings"||tree.Nodes[7].Nodes[1].Text!="DSG Control")throw new InvalidOperationException("DSG order");
@@ -1461,6 +1461,20 @@ internal static class StartChecks
                 tree.SelectedNode=coGroup.Nodes[0];Application.DoEvents();
                 if(Find("coDescription").Text!="Test"||!Find("co1Fixed5").Visible||!Find("coTrigger").Visible)throw new InvalidOperationException("CAN output persistence");
                 tree.SelectedNode=tree.Nodes[0];canBusGroup.Collapse();
+                var advanced=tree.Nodes[10];
+                advanced.Expand();tree.SelectedNode=advanced.Nodes[0];Application.DoEvents();
+                if(advanced.Text!="Advanced"||advanced.Nodes[0].Text!="Calibration")throw new InvalidOperationException("Calibration navigation");
+                string CalText(string id)=>Find(id).Text.Replace(',','.');
+                if(CalText("calMap")!="0.0"||CalText("calBaro")!="0.0"||CalText("calVbat")!="0.00")throw new InvalidOperationException("Calibration defaults");
+                Capture(form,Path.Combine(directory,"calibration.png"));
+                void EditCal(string id,string raw){
+                    var field=(TextBox)Find(id);
+                    field.Focus();field.Text=raw;tree.Focus();Application.DoEvents();
+                }
+                EditCal("calMap","-1,2");EditCal("calBaro","+2.3");EditCal("calVbat","-0,45");EditCal("calMap","invalid");
+                tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=advanced.Nodes[0];Application.DoEvents();
+                if(CalText("calMap")!="-1.2"||CalText("calBaro")!="2.3"||CalText("calVbat")!="-0.45")throw new InvalidOperationException("Calibration persistence");
+                tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
             tree.SelectedNode=fuelNodes[11];Application.DoEvents();
@@ -1860,7 +1874,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[11].Nodes[0] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[12].Nodes[0] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=fuelNodes[1];

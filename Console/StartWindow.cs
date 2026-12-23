@@ -245,6 +245,7 @@ internal sealed partial class StartWindow : Form
         var targetSlipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var canSettingsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var obdInputHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var sensorCalibrationHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var powerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var blipHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shiftcutHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -341,6 +342,15 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(obdInputHost.Controls.Count>0)obdInputHost.Controls[0].Dispose();
         };
+        sensorCalibrationHost.VisibleChanged+=(_,_)=>{
+            if(sensorCalibrationHost.Visible){
+                if(sensorCalibrationHost.Controls.Count==0){
+                    var editorPage=OpenBoostPage(sensorCalibration:true);
+                    sensorCalibrationHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
+            }else if(sensorCalibrationHost.Controls.Count>0)sensorCalibrationHost.Controls[0].Dispose();
+        };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
                 if(blipHost.Controls.Count==0){
@@ -418,6 +428,8 @@ internal sealed partial class StartWindow : Form
         }
         var protocolsPage=OpenBoostPage(protocolTree:ShowTransmission);
         var modulesPage=OpenBoostPage(moduleTree:RefreshModules);
+        var advancedGroup=tree.Nodes.Add("Advanced");
+        var sensorCalibrationNode=advancedGroup.Nodes.Add("Calibration");
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
@@ -547,7 +559,7 @@ internal sealed partial class StartWindow : Form
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
-            if(e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
+            if(e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -606,6 +618,7 @@ internal sealed partial class StartWindow : Form
             canSettingsHost.Visible=tree.SelectedNode==canSettingsNode;
             SelectCanTool();
             obdInputHost.Visible=tree.SelectedNode==obdInputNode;
+            sensorCalibrationHost.Visible=tree.SelectedNode==sensorCalibrationNode;
             blipHost.Visible=tree.SelectedNode==blipNode;
             shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
@@ -667,6 +680,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(targetSlipHost);
         Controls.Add(canSettingsHost);
         Controls.Add(obdInputHost);
+        Controls.Add(sensorCalibrationHost);
         Controls.Add(toolsHost);
         Controls.Add(modulesPage);
         Controls.Add(protocolsPage);
