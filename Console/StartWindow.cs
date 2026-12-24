@@ -479,7 +479,7 @@ internal sealed partial class StartWindow : Form
         var airConNode=new TreeNode("AirCon Control");
         var airConPage=OpenBoostPage(airCon:true);
         var alternatorNode=new TreeNode("Alternator control");
-        var alternatorPage=OpenBoostPage(alternator:true);
+        var alternatorHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         void RefreshOutputMenus(){
             bool showAlternator=outputAssignments.Values.Contains("Alternator voltage control");
             if(showAlternator&&alternatorNode.Parent==null)outputs.Nodes.Add(alternatorNode);
@@ -788,7 +788,14 @@ internal sealed partial class StartWindow : Form
             solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
             airConPage.Visible=tree.SelectedNode==airConNode;
-            alternatorPage.Visible=tree.SelectedNode==alternatorNode;
+            bool viewingAlternator=tree.SelectedNode==alternatorNode;
+            if(viewingAlternator&&alternatorHost.Controls.Count==0){
+                var editorPage=OpenBoostPage(alternator:true);
+                alternatorHost.Controls.Add(editorPage);
+                editorPage.Visible=true;
+            }
+            alternatorHost.Visible=viewingAlternator;
+            if(!viewingAlternator&&alternatorHost.Controls.Count!=0)alternatorHost.Controls[0].Dispose();
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -868,7 +875,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
         Controls.Add(airConPage);
-        Controls.Add(alternatorPage);
+        Controls.Add(alternatorHost);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);
