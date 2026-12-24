@@ -855,6 +855,23 @@ internal static class StartChecks
                Find("outValueVirtual12").Text!="Disabled"||Find("outTestGP1").Enabled)throw new InvalidOperationException("Output banks");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"outputs.png"));
+                var outputTree=tree.Nodes[12];
+                if(outputTree.Nodes.Count!=2)throw new InvalidOperationException("Unexpected default output pages");
+                form.AssignOutput("GP1","AC magnetic clutch");
+                if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="AirCon Control")throw new InvalidOperationException("AirCon assignment");
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                var acPanel=Find("airConPage");
+                string[] acKeys=["acCutTps","acMinRpm","acMaxRpm","acDelay","acRestart","acMinPressure","acMaxPressure"];
+                if(!acPanel.Visible||HelpIcons(acPanel).Count()!=7||HelpIcons(acPanel).Any(c=>c.Name!="topicHelpAirCon")||
+                    !acKeys.Select(k=>((NumericUpDown)Find(k)).Value).SequenceEqual(new decimal[]{85,0,8000,0,2,0,0}))
+                    throw new InvalidOperationException("AirCon settings");
+                Capture(form,Path.Combine(directory,"aircon.png"));
+                form.AssignOutput("GP2","AC magnetic clutch");
+                form.AssignOutput("GP1","Disabled");
+                if(outputTree.Nodes.Count!=3||!acPanel.Visible)throw new InvalidOperationException("AirCon shared assignment");
+                form.AssignOutput("GP2","Disabled");Application.DoEvents();
+                if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0]||acPanel.Visible)
+                    throw new InvalidOperationException("Last AirCon assignment removed");
                 using var picker=new StartWindow.OutputPicker("GP","Disabled");
                 picker.Search.Text="boost solenoid";
                 var matches=picker.Choices.Nodes;

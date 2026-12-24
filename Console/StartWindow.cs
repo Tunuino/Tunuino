@@ -476,7 +476,15 @@ internal sealed partial class StartWindow : Form
             problemsNode.EnsureVisible();
         },out var showProblem);
         bool stagedEnabled=false;
+        var airConNode=new TreeNode("AirCon Control");
+        var airConPage=OpenBoostPage(airCon:true);
         void RefreshOutputMenus(){
+            bool showAirCon=outputAssignments.Values.Contains("AC magnetic clutch");
+            if(showAirCon&&airConNode.Parent==null)outputs.Nodes.Add(airConNode);
+            if(!showAirCon&&airConNode.Parent!=null){
+                if(tree.SelectedNode==airConNode)tree.SelectedNode=outputs.Nodes[0];
+                airConNode.Remove();
+            }
             bool showBlip=outputAssignments.Values.Contains("Throttle blip solenoid");
             if(showBlip&&blipNode.Parent==null)motorsport.Nodes.Insert(shiftcutNode.Index+1,blipNode);
             if(!showBlip&&blipNode.Parent!=null){
@@ -511,10 +519,10 @@ internal sealed partial class StartWindow : Form
             showProblem(stagedEnabled&&!outputAssignments.Any(p=>p.Key.StartsWith("INJ",StringComparison.Ordinal)&&p.Value.StartsWith("Secondary injector ",StringComparison.Ordinal)));
         }
         var outputPage=BuildOutputConfig(RefreshAssignments);
-        RefreshOutputMenus();
         var outputNode=outputs.Nodes.Add(outputPage.Text);
         var modesPage=BuildOutputModes();
         var modesNode=outputs.Nodes.Add(modesPage.Text);
+        RefreshOutputMenus();
         void ShowStaged(bool enabled){
             stagedEnabled=enabled;RefreshAssignments();
             if(enabled && stagedNode.Parent==null)fuelGroup.Nodes.Insert(1,stagedNode);
@@ -771,6 +779,7 @@ internal sealed partial class StartWindow : Form
             targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
             solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
+            airConPage.Visible=tree.SelectedNode==airConNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -849,6 +858,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(shiftcutHost);
         Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
+        Controls.Add(airConPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);
