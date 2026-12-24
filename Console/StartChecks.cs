@@ -227,6 +227,33 @@ internal static class StartChecks
                 ((Button)Find("triggerClear")).PerformClick();
                 if(plot.Count!=0||plot.Offset!=0)throw new InvalidOperationException("Clear trigger log");
                 Capture(form,Path.Combine(directory,"trigger-logger.png"));
+                var f10Event=new KeyEventArgs(Keys.F10);
+                typeof(Control).GetMethod("OnKeyDown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(form,[f10Event]);
+                Application.DoEvents();
+                var scope=(StartWindow.ScopeDisplay)Find("scopePlot");
+                var scopeSource=(ComboBox)Find("scopeSource");
+                if(!f10Event.Handled||tree.SelectedNode!=tree.Nodes[13].Nodes[5]||!scope.Visible||plot.Visible||
+                    Find("scopeStart").Enabled||Find("scopeTime").Text!="100 ms"||Find("scopeMode").Text!="Single"||
+                    scopeSource.Text!="Direct"||scopeSource.Items.Count!=4||((ComboBox)Find("scopeTime")).Items.Count!=9||
+                    ((ComboBox)Find("scopeMode")).Items.Count!=2||scope.ContextMenuStrip?.Items[0].Text!="Save as image...")
+                    throw new InvalidOperationException("Scope F10");
+                Capture(form,Path.Combine(directory,"trigger-scope.png"));
+                for(int src=0;src<4;src++){
+                    scopeSource.SelectedIndex=src;Application.DoEvents();
+                    if(Find("scopeCylinder").Visible!=(src==3)||((ComboBox)Find("scopeCylinder")).Items.Count!=12)
+                        throw new InvalidOperationException("Scope cylinder");
+                }
+                scope.AddFrame([0,1,0],[1,0,1]);scope.AddFrame([1,0,1],[0,1,0]);
+                var hist=(TrackBar)Find("scopeHistory");
+                if(hist.Value!=1)throw new InvalidOperationException("Scope history");
+                hist.Value=0;
+                foreach(string id in new[]{"scopeCH1","scopeMerge","scopeZoom"})((Button)Find(id)).PerformClick();
+                if(scope.Channels[0]||!scope.Combined)throw new InvalidOperationException("Scope controls");
+                using(var bitmap=scope.Snapshot())
+                using(var png=new MemoryStream())bitmap.Save(png,System.Drawing.Imaging.ImageFormat.Png);
+                ((Button)Find("scopeClear")).PerformClick();
+                if(scope.Frames!=0||hist.Maximum!=0)throw new InvalidOperationException("Scope clear");
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 tree.Nodes[13].Collapse();
             }
@@ -2746,7 +2773,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[13].Nodes[5] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[13].Nodes[6] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=tree.Nodes[13].Nodes[0];Application.DoEvents();

@@ -479,10 +479,13 @@ internal sealed partial class StartWindow : Form
         var resistanceHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var triggerLogNode=diagnostics.Nodes.Add("Trigger logger (F9)");
         var triggerLogPage=TriggerLoggerPage();
+        var scopeNode=diagnostics.Nodes.Add("Trigger oscilloscope (F10)");
+        var scopePage=TriggerScopePage();
         KeyDown+=(_,key)=>{
-            if(key.KeyData!=Keys.F9||!tree.Enabled||!tree.Visible)return;
-            diagnostics.Expand();tree.SelectedNode=triggerLogNode;
-            triggerLogNode.EnsureVisible();key.SuppressKeyPress=true;
+            if((key.KeyData!=Keys.F9&&key.KeyData!=Keys.F10)||!tree.Enabled||!tree.Visible)return;
+            var targetDiagnostic=key.KeyData==Keys.F10?scopeNode:triggerLogNode;
+            diagnostics.Expand();tree.SelectedNode=targetDiagnostic;
+            targetDiagnostic.EnsureVisible();key.SuppressKeyPress=true;
         };
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
@@ -839,6 +842,7 @@ internal sealed partial class StartWindow : Form
             injectionPage.Visible=tree.SelectedNode==injectionNode;
             celPage.Visible=tree.SelectedNode==celNode;
             triggerLogPage.Visible=tree.SelectedNode==triggerLogNode;
+            scopePage.Visible=tree.SelectedNode==scopeNode;
             bool viewResistance=tree.SelectedNode==resistanceNode;
             if(viewResistance&&resistanceHost.Controls.Count==0){
                 var resistancePage=OpenBoostPage(injectorResistance:true);
@@ -1019,6 +1023,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(outputTestHost);
         Controls.Add(shutoffHost);
         Controls.Add(resistanceHost);
+        Controls.Add(scopePage);
         Controls.Add(triggerLogPage);
         Controls.Add(problemsPage);
         Controls.Add(accPage);
