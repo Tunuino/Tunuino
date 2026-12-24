@@ -884,8 +884,8 @@ internal static class StartChecks
                 ((ComboBox)Find("altEnabled")).SelectedIndex=1;
                 foreach(string id in new[]{"altVoltage","altDuty"}){
                     ((ComboBox)Find(id+"Mode")).SelectedIndex=1;Application.DoEvents();
-                    var cell=(NumericUpDown)Find(id+"ExtraValue0");
-                    if(!cell.Visible||cell.Value!=0||cell.DecimalPlaces!=(id=="altVoltage"?2:1)||cell.ContextMenuStrip==null||Find(id+"Fixed").Visible)
+                    var altTableCell=(NumericUpDown)Find(id+"ExtraValue0");
+                    if(!altTableCell.Visible||altTableCell.Value!=0||altTableCell.DecimalPlaces!=(id=="altVoltage"?2:1)||altTableCell.ContextMenuStrip==null||Find(id+"Fixed").Visible)
                         throw new InvalidOperationException("Alternator table "+id);
                 }
                 Capture(form,Path.Combine(directory,"alternator-tables.png"));
