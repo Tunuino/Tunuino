@@ -469,6 +469,8 @@ internal sealed partial class StartWindow : Form
         };
         var outputs=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Saídas","de"=>"Ausgänge","fr"=>"Sorties",_=>"Outputs"});
         var diagnostics=tree.Nodes.Add(L("tp0"));
+        var celPage=ErrorCodesPage(out var celTitle);
+        var celNode=diagnostics.Nodes.Add(celTitle);
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
             diagnostics.Expand();
@@ -822,6 +824,7 @@ internal sealed partial class StartWindow : Form
             warningPage.Visible=tree.SelectedNode==warnings;
             advancedPage.Visible=tree.SelectedNode==advanced;
             injectionPage.Visible=tree.SelectedNode==injectionNode;
+            celPage.Visible=tree.SelectedNode==celNode;
             problemsPage.Visible=tree.SelectedNode==problemsNode;
             accPage.Visible=tree.SelectedNode==accNode;
             baroPage.Visible=tree.SelectedNode==baroNode;
@@ -972,6 +975,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(egtPage);
         Controls.Add(warningPage);
         Controls.Add(advancedPage);
+        Controls.Add(celPage);
         Controls.Add(problemsPage);
         Controls.Add(accPage);
         Controls.Add(baroPage);
