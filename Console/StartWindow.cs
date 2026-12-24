@@ -491,11 +491,12 @@ internal sealed partial class StartWindow : Form
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var tuningGroup=tree.Nodes.Add("Tuning");
         var fuelTableNode=tuningGroup.Nodes.Add("Fuel table (F5)");
+        var lambdaTableNode=tuningGroup.Nodes.Add("Lambda table (F6)");
         var ignitionTableNode=tuningGroup.Nodes.Add("Ignition angle table (F7)");
         var fuelTableHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         KeyDown+=(_,key)=>{
-            if((key.KeyData!=Keys.F5&&key.KeyData!=Keys.F7)||!tree.Enabled||!tree.Visible)return;
-            var targetTable=key.KeyData==Keys.F7?ignitionTableNode:fuelTableNode;
+            if((key.KeyData!=Keys.F5&&key.KeyData!=Keys.F6&&key.KeyData!=Keys.F7)||!tree.Enabled||!tree.Visible)return;
+            var targetTable=key.KeyData==Keys.F6?lambdaTableNode:key.KeyData==Keys.F7?ignitionTableNode:fuelTableNode;
             tuningGroup.Expand();tree.SelectedNode=targetTable;targetTable.EnsureVisible();key.SuppressKeyPress=true;
         };
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
@@ -886,13 +887,14 @@ internal sealed partial class StartWindow : Form
             }
             scopeHost.Visible=viewingScope;
             if(!viewingScope&&scopeHost.Controls.Count>0)scopeHost.Controls[0].Dispose();
+            bool viewingLambda=tree.SelectedNode==lambdaTableNode;
             bool viewingIgnition=tree.SelectedNode==ignitionTableNode;
-            bool viewingFuelTable=tree.SelectedNode==fuelTableNode||viewingIgnition;
-            if(fuelTableHost.Controls.Count>0&&fuelTableHost.Controls[0].Name!=(viewingIgnition?"ignitionTablePage":"fuelTablePage"))
+            bool viewingFuelTable=tree.SelectedNode==fuelTableNode||viewingLambda||viewingIgnition;
+            if(fuelTableHost.Controls.Count>0&&fuelTableHost.Controls[0].Name!=(viewingLambda?"lambdaTablePage":viewingIgnition?"ignitionTablePage":"fuelTablePage"))
                 fuelTableHost.Controls[0].Dispose();
             if(viewingFuelTable&&fuelTableHost.Controls.Count==0){
                 bool dualBank=((ComboBox)injectionPage.Controls.Find("inj2",true).Single()).SelectedIndex==1;
-                var fuelEditor=viewingIgnition?OpenBoostPage(ignitionTable:true):OpenBoostPage(fuelTable:true,dualVe:dualBank);
+                var fuelEditor=viewingLambda?OpenBoostPage(lambdaTable:true):viewingIgnition?OpenBoostPage(ignitionTable:true):OpenBoostPage(fuelTable:true,dualVe:dualBank);
                 fuelTableHost.Controls.Add(fuelEditor);fuelEditor.Visible=true;
             }
             fuelTableHost.Visible=viewingFuelTable;

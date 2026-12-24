@@ -10,7 +10,7 @@ internal sealed partial class StartWindow
         var value=Caption("",7,16,430,23);
         info.Controls.Add(value);frame.Controls.Add(info);
         int nx=revBreaks.Length,ny=throttleAxis.Length,first=(ny-1)*nx,last=first;
-        bool full=prefix!="fuelVE"&&prefix!="igMain";
+        bool full=prefix!="fuelVE"&&prefix!="igMain"&&prefix!="lambdaMain";
         bool Inside(int v,int a,int b)=>v>=Math.Min(a,b)&&v<=Math.Max(a,b);
         bool Selected(int i)=>Inside(i%nx,first%nx,last%nx)&&Inside(i/nx,first/nx,last/nx);
         IEnumerable<int> Range()=>Enumerable.Range(0,matrix.Length).Where(Selected);
@@ -68,7 +68,7 @@ internal sealed partial class StartWindow
             }
             foreach(var edit in edits)edit.cell.Value=edit.next;
         }
-        if(prefix=="fuelVE"||prefix=="igMain"){
+        if(prefix=="fuelVE"||prefix=="igMain"||prefix=="lambdaMain"){
             void Area(){
                 int x0=first%nx,x1=last%nx,y0=first/nx,y1=last/nx;
                 decimal X(int col)=>revBreaks[col].Value;
@@ -254,6 +254,6 @@ internal sealed partial class StartWindow
         RefreshSelection();
         if(frame is TableFrame original)
             AttachAxes(original,prefix,()=>Snapshot(matrix,revBreaks,horizontal(),title(),throttleAxis,vertical()),
-                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE"||prefix=="igMain")?revBreaks:null,accY:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE"||prefix=="igMain")?throttleAxis:null);
+                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE"||prefix=="igMain"||prefix=="lambdaMain")?revBreaks:null,accY:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE"||prefix=="igMain"||prefix=="lambdaMain")?throttleAxis:null);
     }
 }

@@ -288,6 +288,30 @@ internal static class StartChecks
                 CheckTuningKey(Keys.F7);
                 if(!Find("igMainGrid").Visible||form.Controls.Find("fuelVEGrid",true).Length>0)throw new InvalidOperationException("F5 to F7");
                 tree.Nodes[14].Collapse();
+                CheckTuningKey(Keys.F6);
+                if(tree.SelectedNode?.Index!=1||!Find("lambdaMainGrid").Visible||Find("lambdaMinValue").Visible||Find("lambdaMaxValue").Visible||
+                   ((NumericUpDown)Find("lambdaMainY11")).Value!=239.9m||((NumericUpDown)Find("lambdaMainX14")).Value!=7500)
+                    throw new InvalidOperationException("F6 axes and limits");
+                decimal[] expectedLambda=[.840m,.840m,.840m,.840m,.850m,.880m,.900m,.960m,.980m,.980m,.980m,.980m];
+                for(int li=0;li<180;li++){
+                    var n=(NumericUpDown)Find("lambdaMainValue"+li);
+                    if(n.Value!=expectedLambda[li/15]||n.DecimalPlaces!=3||n.ContextMenuStrip==null)throw new InvalidOperationException("Lambda target "+li);
+                }
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("lambdaMainView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("lambdaMainGrid").Visible!=(view!=1)||Find("lambdaMainGraph").Visible!=(view!=0))throw new InvalidOperationException("Lambda view");
+                }
+                SelectSetting("lambdaTargetLimits",1);Application.DoEvents();
+                if(!Find("lambdaMinValue").Visible||!Find("lambdaMaxValue").Visible||
+                    ((NumericUpDown)Find("lambdaMinValue")).Value!=.8m||((NumericUpDown)Find("lambdaMaxValue")).Value!=1.2m)
+                    throw new InvalidOperationException("Lambda limits");
+                Capture(form,Path.Combine(directory,"lambda-target.png"));
+                ((NumericUpDown)Find("lambdaMinValue")).Value=.812m;
+                CheckTuningKey(Keys.F5);CheckTuningKey(Keys.F6);
+                if(!Find("lambdaMinValue").Visible||((NumericUpDown)Find("lambdaMinValue")).Value!=.812m)throw new InvalidOperationException("Lambda persistence");
+                ((NumericUpDown)Find("lambdaMinValue")).Value=.8m;
+                SelectSetting("lambdaTargetLimits",0);
+                tree.Nodes[14].Collapse();
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 if(!scope.IsDisposed)throw new InvalidOperationException("Scope release");Application.DoEvents();
                 tree.Nodes[13].Collapse();
