@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>!t.ToString().StartsWith("Problem",StringComparison.Ordinal)&&t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse&&t!=StartWindow.HelpTopic.TdcPulse&&t!=StartWindow.HelpTopic.BlipSolenoid&&t!=StartWindow.HelpTopic.WaterMeth&&t!=StartWindow.HelpTopic.NitrousPurge&&t!=StartWindow.HelpTopic.EcuErrors&&t!=StartWindow.HelpTopic.InjectionTest&&t!=StartWindow.HelpTopic.CylinderShutoff&&t!=StartWindow.HelpTopic.TriggerScope).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>!t.ToString().StartsWith("Problem",StringComparison.Ordinal)&&t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse&&t!=StartWindow.HelpTopic.TdcPulse&&t!=StartWindow.HelpTopic.BlipSolenoid&&t!=StartWindow.HelpTopic.WaterMeth&&t!=StartWindow.HelpTopic.NitrousPurge&&t!=StartWindow.HelpTopic.EcuErrors&&t!=StartWindow.HelpTopic.InjectionTest&&t!=StartWindow.HelpTopic.CylinderShutoff&&t!=StartWindow.HelpTopic.TriggerScope&&t!=StartWindow.HelpTopic.ExtraFuel).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -312,6 +312,42 @@ internal static class StartChecks
                 ((NumericUpDown)Find("lambdaMinValue")).Value=.8m;
                 SelectSetting("lambdaTargetLimits",0);
                 tree.Nodes[14].Collapse();
+                var efGroup=tree.Nodes[14].Nodes[3];
+                if(efGroup.Nodes.Count!=9)throw new InvalidOperationException("Extra fuel group");
+                efGroup.Expand();
+                for(int ef=1;ef<=9;ef++){
+                    tree.SelectedNode=efGroup.Nodes[ef-1];Application.DoEvents();
+                    string efKey="extraFuel"+ef;
+                    var efMode=(ComboBox)Find(efKey+"Mode");
+                    if(!efMode.Visible||efMode.Items.Count!=(ef==1?12:ef<=3?10:5)||efMode.SelectedIndex!=0)throw new InvalidOperationException("Extra fuel modes "+ef);
+                    if(ef<=3){
+                        int efCount=ef==1?80:ef==2?121:16;
+                        if(((NumericUpDown)Find(efKey+"Value"+(efCount-1))).Value!=0||Find(efKey+"Value0").ContextMenuStrip==null)throw new InvalidOperationException("Extra fuel cells");
+                        if(ef==3&&((NumericUpDown)Find(efKey+"Y3")).Value!=8000)throw new InvalidOperationException("Extra RPM axis");
+                        foreach(int view in new[]{1,2,0}){
+                            ((Button)Find(efKey+"View"+view)).PerformClick();Application.DoEvents();
+                            if(Find(efKey+"Grid").Visible!=(view!=1)||Find(efKey+"Graph").Visible!=(view!=0))throw new InvalidOperationException("Extra fuel view");
+                        }
+                        var efBlend=Find(efKey+(ef==1?"BlendValue5":"BlendValue"));
+                        for(int modeIndex=0;modeIndex<efMode.Items.Count;modeIndex++){
+                            efMode.SelectedIndex=modeIndex;Application.DoEvents();
+                            if(efBlend.Visible!=(modeIndex is 3 or 7 or 9))throw new InvalidOperationException("Extra blending "+ef);
+                        }
+                        efMode.SelectedIndex=3;
+                        if(ef==1){
+                            if(((NumericUpDown)Find(efKey+"BlendValue1")).Value!=25.7m)throw new InvalidOperationException("Ethanol curve");
+                            Capture(form,Path.Combine(directory,"extra-fuel.png"));
+                            ((NumericUpDown)Find(efKey+"Value0")).Value=-2.5m;
+                            Find(efKey+"Description").Text="Test";
+                        }else efMode.SelectedIndex=0;
+                    }else if(!Find(efKey+"Value").Visible||Find(efKey+"Value").ContextMenuStrip==null)throw new InvalidOperationException("Extra scalar");
+                }
+                tree.SelectedNode=efGroup.Nodes[0];Application.DoEvents();
+                if(((NumericUpDown)Find("extraFuel1Value0")).Value!=-2.5m||Find("extraFuel1Description").Text!="Test"||!Find("extraFuel1BlendValue0").Visible)throw new InvalidOperationException("Extra fuel persistence");
+                ((NumericUpDown)Find("extraFuel1Value0")).Value=0;
+                Find("extraFuel1Description").Text="";
+                SelectSetting("extraFuel1Mode",0);
+                efGroup.Collapse();tree.Nodes[14].Collapse();
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 if(!scope.IsDisposed)throw new InvalidOperationException("Scope release");Application.DoEvents();
                 tree.Nodes[13].Collapse();

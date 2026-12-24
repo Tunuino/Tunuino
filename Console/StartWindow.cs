@@ -493,6 +493,8 @@ internal sealed partial class StartWindow : Form
         var fuelTableNode=tuningGroup.Nodes.Add("Fuel table (F5)");
         var lambdaTableNode=tuningGroup.Nodes.Add("Lambda table (F6)");
         var ignitionTableNode=tuningGroup.Nodes.Add("Ignition angle table (F7)");
+        var extraFuelGroup=tuningGroup.Nodes.Add("Extra fuel tables");
+        for(int ef=1;ef<=9;ef++)extraFuelGroup.Nodes.Add("Extra Fuel table "+ef);
         var fuelTableHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         KeyDown+=(_,key)=>{
             if((key.KeyData!=Keys.F5&&key.KeyData!=Keys.F6&&key.KeyData!=Keys.F7)||!tree.Enabled||!tree.Visible)return;
@@ -857,7 +859,7 @@ internal sealed partial class StartWindow : Form
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
-            if(e.Node!=pulseInputsGroup && e.Node!=analogInputsGroup && e.Node!=inputsGroup && e.Node!=userTablesGroup && e.Node!=scriptsGroup && e.Node!=mathGroup && e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics && e.Node!=tuningGroup) return;
+            if(e.Node!=pulseInputsGroup && e.Node!=analogInputsGroup && e.Node!=inputsGroup && e.Node!=userTablesGroup && e.Node!=scriptsGroup && e.Node!=mathGroup && e.Node!=internalGroup && e.Node!=transmissionGroup && e.Node!=canGroup && e.Node!=advancedGroup && e.Node!=config && e.Node!=limits && e.Node!=fuelGroup && e.Node!=ignition && e.Node!=idleGroup && e.Node!=boostGroup && e.Node!=motorsport && e.Node!=speedGroup && e.Node!=outputs && e.Node!=diagnostics && e.Node!=tuningGroup && e.Node!=extraFuelGroup) return;
             e.Cancel=true;
             e.Node!.Toggle();
         };
@@ -887,14 +889,15 @@ internal sealed partial class StartWindow : Form
             }
             scopeHost.Visible=viewingScope;
             if(!viewingScope&&scopeHost.Controls.Count>0)scopeHost.Controls[0].Dispose();
+            int extraFuelIndex=tree.SelectedNode?.Parent==extraFuelGroup?tree.SelectedNode.Index+1:0;
             bool viewingLambda=tree.SelectedNode==lambdaTableNode;
             bool viewingIgnition=tree.SelectedNode==ignitionTableNode;
-            bool viewingFuelTable=tree.SelectedNode==fuelTableNode||viewingLambda||viewingIgnition;
-            if(fuelTableHost.Controls.Count>0&&fuelTableHost.Controls[0].Name!=(viewingLambda?"lambdaTablePage":viewingIgnition?"ignitionTablePage":"fuelTablePage"))
+            bool viewingFuelTable=tree.SelectedNode==fuelTableNode||extraFuelIndex>0||viewingLambda||viewingIgnition;
+            if(fuelTableHost.Controls.Count>0&&fuelTableHost.Controls[0].Name!=(extraFuelIndex>0?"extraFuelPage"+extraFuelIndex:viewingLambda?"lambdaTablePage":viewingIgnition?"ignitionTablePage":"fuelTablePage"))
                 fuelTableHost.Controls[0].Dispose();
             if(viewingFuelTable&&fuelTableHost.Controls.Count==0){
                 bool dualBank=((ComboBox)injectionPage.Controls.Find("inj2",true).Single()).SelectedIndex==1;
-                var fuelEditor=viewingLambda?OpenBoostPage(lambdaTable:true):viewingIgnition?OpenBoostPage(ignitionTable:true):OpenBoostPage(fuelTable:true,dualVe:dualBank);
+                var fuelEditor=extraFuelIndex>0?OpenBoostPage(extraFuel:extraFuelIndex):viewingLambda?OpenBoostPage(lambdaTable:true):viewingIgnition?OpenBoostPage(ignitionTable:true):OpenBoostPage(fuelTable:true,dualVe:dualBank);
                 fuelTableHost.Controls.Add(fuelEditor);fuelEditor.Visible=true;
             }
             fuelTableHost.Visible=viewingFuelTable;
