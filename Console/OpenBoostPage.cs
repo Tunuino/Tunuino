@@ -168,6 +168,14 @@ internal sealed partial class StartWindow
             box.Bind(options,(int)Read(key,0,0,options.Length-1),index=>{data[key]=index;Save();});
             row.Controls.Add(box);return box;
         }
+        static void SearchOnFocus(ComboBox selector){
+            void Activate(object? sender,EventArgs args){
+                selector.Enter-=Activate;
+                selector.AutoCompleteSource=AutoCompleteSource.ListItems;
+                selector.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+            }
+            selector.Enter+=Activate;
+        }
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
             var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
             c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
@@ -184,9 +192,10 @@ internal sealed partial class StartWindow
         
         var groups=new List<(Panel box,List<(Panel field,Func<bool> show)> fields)>();
         var conditions=new Dictionary<Panel,Func<bool>>();
+        bool arranging=false,ready=false;
         void Section(string text,Func<bool>? condition=null){
             var box=Group(text);
-            box.SuspendLayout();
+            if(!ready)box.SuspendLayout();
             conditions[box]=condition??(()=>true);
             groups.Add((box,new()));
         }
@@ -210,7 +219,6 @@ internal sealed partial class StartWindow
             groups[^1].fields.Add((t,show??(()=>true)));
             return t;
         }
-        bool arranging=false,ready=false;
         // Keep row models available to persistence and keyboard navigation. Limit
         // native controls to the viewport plus a margin for tab and wheel movement.
         var buildRows=new Dictionary<Panel,Action>();
@@ -238,8 +246,10 @@ internal sealed partial class StartWindow
                 }
             }finally{updatingRows=false;}
         }
+        Size arrangedSize=Size.Empty;
         void Arrange(){
             if(!ready||arranging)return;
+            arrangedSize=scroll.ClientSize;
             arranging=true;
             try{
                 int top=scroll.AutoScrollPosition.Y+4;
@@ -890,8 +900,7 @@ internal sealed partial class StartWindow
                 var box=Pick(r,key,0,list);
                 box.Width=410;
                 box.DropDownWidth=Math.Max(410,list.Max(s=>OptionWidth(s,box.Font))+32);
-                box.AutoCompleteSource=AutoCompleteSource.ListItems;
-                box.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+                SearchOnFocus(box);
                 if(digital)AiButton(r,"Help",615,()=>OpenDocumentation(HelpTopic.AnalogInputs)).Width=60;
                 return box;
             }
@@ -1018,8 +1027,7 @@ internal sealed partial class StartWindow
             };
             function.Width=380;
             function.DropDownWidth=Math.Max(380,PulseFunctions.Max(s=>OptionWidth(s,function.Font))+32);
-            function.AutoCompleteSource=AutoCompleteSource.ListItems;
-            function.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+            SearchOnFocus(function);
             var pulseHelp=new Button{Text="Help",Name="pulseHelp",Left=593,Width=66,Height=23,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
             pulseHelp.Click+=(_,_)=>OpenDocumentation(function.Text=="Starter motor input"?HelpTopic.StarterMotor:function.Text=="Ignition key"?HelpTopic.PowerHold:function.Text=="BMW BSD bus 1 Input"?HelpTopic.Bsd:HelpTopic.PulseInputs);
             functionRow.Controls.Add(pulseHelp);
@@ -1099,8 +1107,7 @@ internal sealed partial class StartWindow
                 choice.Width=width;
                 choice.DropDownWidth=Math.Max(width,options.Max(s=>OptionWidth(s,choice.Font))+32);
                 if(options.Length>15){
-                    choice.AutoCompleteSource=AutoCompleteSource.ListItems;
-                    choice.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+                    SearchOnFocus(choice);
                 }
                 choice.SelectedIndexChanged+=(_,_)=>Arrange();
                 return choice;
@@ -1554,8 +1561,7 @@ internal sealed partial class StartWindow
                 ..Enumerable.Range(1,10).Where(n=>n!=canOutput).Select(n=>$"Compound message, after CAN Output {n}")];
             var rateBox=Pick(Row("Message rate"),"coRate",2,rates);
             rateBox.Width=300;
-            rateBox.AutoCompleteSource=AutoCompleteSource.ListItems;
-            rateBox.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+            SearchOnFocus(rateBox);
             OutputSource(Row("Trigger RT-value","",()=>rateBox.SelectedIndex is >=7 and <=14),"coTrigger","TPS input voltage");
             string[] formats=["Variable - signed 8 bit","Variable - unsigned 8 bit","Variable - signed 16 bit","Variable - unsigned 16 bit","Variable - signed 32 bit","Variable - unsigned 32 bit","Fixed value - signed 8 bit","Fixed value - unsigned 8 bit","Fixed value - signed 16 bit","Fixed value - unsigned 16 bit","Fixed value - signed 32 bit","Fixed value - unsigned 32 bit"];
             int builtValues=0;
@@ -1572,13 +1578,19 @@ internal sealed partial class StartWindow
                 biasRow.Controls.Add(Caption("Output = (Indata*Multiplier/Divider) + Offset",310,0,355,23));
                 Cell(Row("Multiplier","",Variable),prefix+"Multiplier",1,0,int.MinValue,int.MaxValue);
                 Cell(Row("Divider","",Variable),prefix+"Divider",1,0,1,int.MaxValue);
-                for(int f=0;f<6;f++){
-                    int formatIndex=f+6;
-                    int bits=8<<(f/2);
-                    long half=1L<<(bits-1);
-                    Cell(Row("Value","",()=>kind.SelectedIndex==formatIndex),prefix+"Fixed"+f,0,0,f%2==0?-half:0,f%2==0?half-1:2*half-1,width:140);
+                var fixedRow=Row("Value","",()=>!Variable());
+                var fixedFields=new Dictionary<int,NumericUpDown>();
+                void DisplayFormat(){
+                    int f=kind.SelectedIndex-6;
+                    if(f>=0&&!fixedFields.ContainsKey(f)){
+                        int bits=8<<(f/2);
+                        long half=1L<<(bits-1);
+                        fixedFields.Add(f,Cell(fixedRow,prefix+"Fixed"+f,0,0,f%2==0?-half:0,f%2==0?half-1:2*half-1,width:140));
+                    }
+                    foreach(var pair in fixedFields)pair.Value.Visible=pair.Key==f;
                 }
-                kind.SelectedIndexChanged+=(_,_)=>Arrange();
+                DisplayFormat();
+                kind.SelectedIndexChanged+=(_,_)=>{DisplayFormat();Arrange();};
             }
             void EnsureValues(){
                 while(builtValues<=countBox.SelectedIndex)AddValue(++builtValues);
@@ -2457,8 +2469,12 @@ internal sealed partial class StartWindow
                 foreach(var (field,_) in fields)field.Visible=false;
             }
         }
-        page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
-        scroll.Resize+=(_,_)=>Arrange();
+        void FitEditor(){
+            if(arrangedSize!=scroll.ClientSize)Arrange();
+            else if(windowRows)RevealRows();
+        }
+        page.VisibleChanged+=(_,_)=>{if(page.Visible)FitEditor();};
+        scroll.Resize+=(_,_)=>FitEditor();
         // Size and style the detached editor before adding it to a visible host.
         if(workspace.IsHandleCreated && workspace.ClientSize.Width>0){
             page.Bounds=workspace.ClientRectangle;
