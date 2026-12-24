@@ -12,6 +12,17 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Prepare Tunuino artwork
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $logo = [Drawing.Bitmap]::new("$pwd/Console/Assets/tunuino.png")
+          $bmp = [Drawing.Bitmap]::new(64,64)
+          $graphics = [Drawing.Graphics]::FromImage($bmp)
+          $graphics.DrawImage($logo,0,20,64,24)
+          $icon = [Drawing.Icon]::FromHandle($bmp.GetHicon())
+          $stream = [IO.File]::Create("$pwd/Console/Assets/tunuino.ico")
+          $icon.Save($stream)
+          $stream.Dispose()
       - name: Compile
         shell: pwsh
         run: |
@@ -22,6 +33,16 @@ jobs:
       - name: Verify offline
         run: |
           $p = Start-Process ./Console/bin/Release/net462/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
+          Write-Host "Exit $($p.ExitCode)"
+          if ($p.ExitCode) { Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -MaxEvents 2 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Message }
           if (Test-Path verify-error.txt) { Get-Content verify-error.txt }
           if ($p.ExitCode -or (Get-ChildItem screens/*.png).Count -ne 295) { throw 'Offline checks failed' }
           Get-Content screens/navigation.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tunuino-Framework-verification
+          path: |
+            Console/bin/Release/net462/*.exe
+            Console/bin/Release/net462/*.config
+            Console/bin/Release/net462/*.dll
+          retention-days: 2
