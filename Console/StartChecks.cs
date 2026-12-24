@@ -2136,7 +2136,14 @@ internal static class StartChecks
                     if(ciChoice.Items.Count!=(ciIndex<=12?4:2)||ciChoice.SelectedIndex!=0)throw new InvalidOperationException("CAN input modes");
                     SelectSetting("ciEnable",1);Application.DoEvents();
                     if((form.Controls.Find("ciMask",true).Length!=0)!=(ciIndex<=12)||Find("ciName").Text!="")throw new InvalidOperationException("CAN mask");
+                    if(Find("ciId").Text!=(ciIndex<=12?"0x7B":"0x0"))throw new InvalidOperationException("CAN input ID isolation");
+                    Find("ciName").Text="Channel "+ciIndex;
                     if(ciIndex==13)Capture(form,Path.Combine(directory,"can-input13.png"));
+                }
+                foreach(int ciIndex in new[]{13,36,12}){
+                    tree.SelectedNode=ciGroup.Nodes[ciIndex-1];Application.DoEvents();
+                    if(Find("ciName").Text!="Channel "+ciIndex||!Find("ciId").Visible)
+                        throw new InvalidOperationException("CAN input restore "+ciIndex);
                 }
                 tree.SelectedNode=ciGroup.Nodes[0];Application.DoEvents();
                 if(Find("ciName").Text!="Test"||!Find("ciExt").Visible)throw new InvalidOperationException("CAN input persistence");

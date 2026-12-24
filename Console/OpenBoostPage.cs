@@ -184,7 +184,7 @@ internal sealed partial class StartWindow
             return data[key]=n;
         }
         bool bindingChannel=false;
-        var reloadFields=canOutput>0||analogInput>0||canTool>0||internalIndex is >=1 and <=24?new List<Action>():null;
+        var reloadFields=canInput>0||canOutput>0||analogInput>0||canTool>0||internalIndex is >=1 and <=24?new List<Action>():null;
         ChannelSelector ChannelPick(Panel row,string key,string[] options){
             var box=new ChannelSelector{Name=key,DropDownStyle=ComboBoxStyle.DropDownList,
                 Left=scriptPage==2?244:200,Width=415};
@@ -1756,6 +1756,7 @@ internal sealed partial class StartWindow
         }else if(canInput>0){
             bool full=canInput<=12;
             Section(heading);
+            var canInputTitle=groups[^1].box.Controls.OfType<Label>().First();
             var enableInput=Pick(Row("Enable"),"ciEnable",0,full
                 ?new[]{"Disabled","Enable, CAN Message Input","Enable, OBD2 Input (mode 01)","Enable, OBD2 Input (mode 22)"}
                 :new[]{"Disabled","Enable, CAN Message Input"});
@@ -1768,6 +1769,10 @@ internal sealed partial class StartWindow
                 string Display()=>hex?$"0x{current:X}":current.ToString();
                 var edit=new TextBox{Name=id,Left=200,Width=102,Text=Display()};
                 row.Controls.Add(edit);
+                reloadFields!.Add(()=>{
+                    current=(long)Read(id,initial,0,max);
+                    edit.Text=Display();
+                });
                 void ApplyNumber(){
                     string value=edit.Text.Trim();
                     bool prefixed=value.StartsWith("0x",StringComparison.OrdinalIgnoreCase);
@@ -1807,7 +1812,7 @@ internal sealed partial class StartWindow
                 Number("Byte Offset",$"ciByte{j}",0,163,false,Used,true);
                 Number("Mask Value",$"ciMask{j}",0,65535,true,Used);
                 Number("Match Value",$"ciValue{j}",0,65535,true,Used);
-                filter.SelectedIndexChanged+=(_,_)=>Arrange();
+                filter.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel)Arrange();};
             }
             Section("Data",Active);
             Number("Byte/Bit Offset","ciOffset",0,163,false,offset:true);
@@ -1826,7 +1831,8 @@ internal sealed partial class StartWindow
             foreach(string caption in new[]{"Name","Unit"}){
                 string key="ci"+caption;
                 var entry=new TextBox{Name=key,Left=200,Width=220,Text=model.Labels.GetValueOrDefault(key,"")};
-                entry.TextChanged+=(_,_)=>{model.Labels[key]=entry.Text;Save();};
+                reloadFields!.Add(()=>entry.Text=model.Labels.GetValueOrDefault(key,""));
+                entry.TextChanged+=(_,_)=>{if(bindingChannel)return;model.Labels[key]=entry.Text;Save();};
                 Row(caption).Controls.Add(entry);
             }
             void Channel(string label,string key,string[] choices){
@@ -1840,8 +1846,14 @@ internal sealed partial class StartWindow
                 Pick(Row($"Mode {j}"),$"ciMode{j}",0,"Momentary","Inverted Momentary","Latching","Latching, keep state at power off").Width=265;
                 Channel($"Input function {j}",$"ciFunction{j}",CanDigitalFunctions);
             }
-            enableInput.SelectedIndexChanged+=(_,_)=>Arrange();
-            timeoutInput.SelectedIndexChanged+=(_,_)=>Arrange();
+            enableInput.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel)Arrange();};
+            timeoutInput.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel)Arrange();};
+            BindChannels(canInput,"can-input",next=>{
+                canInput=next;
+                page.Text=title.Text=canInputTitle.Text=$"CAN input value {next}";
+                foreach(var reload in reloadFields!)reload();
+                Arrange();
+            });
         }else if(canTool>=0){
             void ToolPanel(Panel panel){
                 groups[^1].box.Controls.Add(panel);

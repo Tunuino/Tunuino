@@ -475,23 +475,21 @@ internal sealed partial class StartWindow : Form
             else if(selected==canOutputsNode){canOutputsNode.Expand();tool=firstOutput;}
             else if(selected?.Parent==canOutputsNode)tool=firstOutput+selected.Index;
             if(tool==activeTool)return;
-            if(activeTool is >=1 and <=4 && tool is >=1 and <=4 && toolsHost.Controls[0].Tag is Action<int> bindTest){
-                bindTest(tool);
+            // The first twelve CAN inputs have OBD and mask controls. Never
+            // restore a page with the other input schema.
+            int ToolKey(int id)=>id>=firstOutput?firstOutput:id>=17?17:id>=5?5:id>=1?1:id;
+            int Channel(int id)=>id>=firstOutput?id-firstOutput+1:id>=5?id-4:id;
+            if(tool>0&&ToolKey(activeTool)==ToolKey(tool)&&toolsHost.Controls[0].Tag is Action<int> bind){
+                bind(Channel(tool));
                 activeTool=tool;
                 return;
             }
-            if(activeTool>=firstOutput&&tool>=firstOutput&&toolsHost.Controls[0].Tag is Action<int> bindOutput){
-                bindOutput(tool-firstOutput+1);
-                activeTool=tool;
-                return;
-            }
-            recentEditors.Park(toolsHost,activeTool is >=1 and <=4?1:Math.Min(activeTool,firstOutput));
+            recentEditors.Park(toolsHost,ToolKey(activeTool));
             activeTool=tool;
             ShowPage(toolsHost,tool>=0);
             if(tool<0)return;
-            if(recentEditors.Restore(toolsHost,tool is >=1 and <=4?1:Math.Min(tool,firstOutput))){
-                if(tool is >=1 and <=4&&toolsHost.Controls[0].Tag is Action<int> restoreTest)restoreTest(tool);
-                if(tool>=firstOutput&&toolsHost.Controls[0].Tag is Action<int> restore)restore(tool-firstOutput+1);
+            if(recentEditors.Restore(toolsHost,ToolKey(tool))){
+                if(tool>0&&toolsHost.Controls[0].Tag is Action<int> restore)restore(Channel(tool));
                 return;
             }
             var content=tool>=firstOutput?OpenBoostPage(canOutput:tool-firstOutput+1):tool>=5?OpenBoostPage(canInput:tool-4):OpenBoostPage(canTool:tool);
