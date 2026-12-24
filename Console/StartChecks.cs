@@ -196,6 +196,16 @@ internal static class StartChecks
                     }
                     if(choice==0)Capture(form,Path.Combine(directory,"cylinder-shutoff.png"));
                 }
+                tree.SelectedNode=tree.Nodes[13].Nodes[3];Application.DoEvents();
+                var resistances=(DataGridView)Find("injectorResistanceResults");
+                if(!resistances.Visible||!resistances.ReadOnly||resistances.Rows.Count!=16||resistances.Columns.Count!=2||
+                    resistances.Columns[0].HeaderText!="Output"||resistances.Columns[1].HeaderText!="Resistance"||
+                    Find("measureInjectors").Enabled||!Find("measureInjectors").Visible)
+                    throw new InvalidOperationException("Offline injector resistance");
+                for(int ir=0;ir<16;ir++)
+                    if(resistances[0,ir].Value?.ToString()!=$"INJ {ir+1}"||resistances[1,ir].Value!=null)
+                        throw new InvalidOperationException("Unexpected injector reading");
+                Capture(form,Path.Combine(directory,"injector-resistance.png"));
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 tree.Nodes[13].Collapse();
             }
@@ -2715,7 +2725,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[13].Nodes[3] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[13].Nodes[4] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=tree.Nodes[13].Nodes[0];Application.DoEvents();

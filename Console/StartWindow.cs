@@ -475,6 +475,8 @@ internal sealed partial class StartWindow : Form
         var outputTestHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var shutoffNode=diagnostics.Nodes.Add("Temporary cylinder shutoff");
         var shutoffHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var resistanceNode=diagnostics.Nodes.Add("Injector resistance");
+        var resistanceHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
             diagnostics.Expand();
@@ -829,6 +831,14 @@ internal sealed partial class StartWindow : Form
             advancedPage.Visible=tree.SelectedNode==advanced;
             injectionPage.Visible=tree.SelectedNode==injectionNode;
             celPage.Visible=tree.SelectedNode==celNode;
+            bool viewResistance=tree.SelectedNode==resistanceNode;
+            if(viewResistance&&resistanceHost.Controls.Count==0){
+                var resistancePage=OpenBoostPage(injectorResistance:true);
+                resistanceHost.Controls.Add(resistancePage);
+                resistancePage.Visible=true;
+            }
+            resistanceHost.Visible=viewResistance;
+            if(!viewResistance&&resistanceHost.Controls.Count>0)resistanceHost.Controls[0].Dispose();
             bool viewShutoff=tree.SelectedNode==shutoffNode;
             if(viewShutoff&&shutoffHost.Controls.Count==0){
                 int cylinders=((ComboBox)editor.Controls.Find("count",true).Single()).SelectedIndex+1;
@@ -1000,6 +1010,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(celPage);
         Controls.Add(outputTestHost);
         Controls.Add(shutoffHost);
+        Controls.Add(resistanceHost);
         Controls.Add(problemsPage);
         Controls.Add(accPage);
         Controls.Add(baroPage);
