@@ -169,7 +169,7 @@ internal sealed partial class StartWindow
             row.Controls.Add(box);return box;
         }
         bool bindingChannel=false;
-        var reloadFields=canOutput>0||analogInput>0?new List<Action>():null;
+        var reloadFields=canOutput>0||analogInput>0||canTool>0?new List<Action>():null;
         void BindChannels(int current,string prefix,Action<int> update){
             var cache=new Dictionary<int,(OpenBoostData settings,bool enabled,string message)>();
             page.Tag=(Action<int>)(next=>{
@@ -217,7 +217,7 @@ internal sealed partial class StartWindow
             var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
                 Left=(triggerHome||sensorSetup||speedGear||power||waterpump||speedometer)&&x==200&&y==0?244:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
-            reloadFields?.Add(()=>n.Value=Read(key,initial,min,max));
+            reloadFields?.Add(()=>n.Value=Read(key,key=="ctLength"?(canTool==1?8:1):initial,min,max));
             n.ValueChanged+=(_,_)=>{if(bindingChannel)return;data[key]=n.Value;Save();};
             owner.Controls.Add(n);return n;
         }
@@ -1817,6 +1817,7 @@ internal sealed partial class StartWindow
                 container.Resize+=(_,_)=>monitor.Width=Math.Max(690,container.Width-20);
             }else{
                 Section($"CAN Test Output package {canTool}");
+                var packageTitle=groups[^1].box.Controls.OfType<Label>().First();
                 var frequency=Pick(Row("Auto send"),"ctRate",0,"Manual","1Hz","5Hz","10Hz","20Hz","50Hz","100Hz","200Hz");
                 Pick(Row("CAN Bus"),"ctBus",0,"CAN 1","CAN 2");
                 var format=Pick(Row("CAN Message ID Type"),"ctType",0,"Standard","Extended");
@@ -1832,13 +1833,17 @@ internal sealed partial class StartWindow
                         }
                         input.Text=$"0x{value:X}";
                     }
+                    reloadFields!.Add(()=>{
+                        value=(int)Read(key,key=="ctId"?canTool:initial,0,max());
+                        input.Text=$"0x{value:X}";
+                    });
                     input.Leave+=(_,_)=>Commit();
                     input.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){Commit();e.SuppressKeyPress=true;}};
                     return input;
                 }
                 Hex(Row("CAN Message ID"),"ctId",canTool,()=>format.SelectedIndex==0?0x7ff:0x1fffffff);
                 format.SelectedIndexChanged+=(_,_)=>{
-                    if(format.SelectedIndex==0&&data.GetValueOrDefault("ctId")>0x7ff)format.SelectedIndex=1;
+                    if(!bindingChannel&&format.SelectedIndex==0&&data.GetValueOrDefault("ctId")>0x7ff)format.SelectedIndex=1;
                 };
                 Section("Data");
                 var length=Cell(Row("Length"),"ctLength",canTool==1?8:1,0,1,8);
@@ -1850,8 +1855,15 @@ internal sealed partial class StartWindow
                 var actions=new Panel{Left=16,Width=180,Height=30};
                 actions.Controls.Add(new CanToolButton{Name="ctSend",Text="Send package",Width=140,Height=26,Enabled=false,FlatStyle=FlatStyle.Flat});
                 ToolPanel(actions);
-                frequency.SelectedIndexChanged+=(_,_)=>Arrange();
-                length.ValueChanged+=(_,_)=>Arrange();
+                frequency.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel)Arrange();};
+                length.ValueChanged+=(_,_)=>{if(!bindingChannel)Arrange();};
+                BindChannels(canTool,"can-tool",next=>{
+                    canTool=next;
+                    page.Text=title.Text=$"CAN Test Output {next}";
+                    packageTitle.Text=$"CAN Test Output package {next}";
+                    foreach(var reload in reloadFields!)reload();
+                    Arrange();
+                });
             }
         }else if(obdInput){
             Section("Read engine data from OBD2");

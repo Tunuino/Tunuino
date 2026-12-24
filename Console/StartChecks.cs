@@ -2103,13 +2103,17 @@ internal static class StartChecks
                 for(int pkg=1;pkg<=4;pkg++){
                     tree.SelectedNode=canTools.Nodes[pkg];Application.DoEvents();
                     if(Find("ctId").Text!="0x"+pkg||TargetValue("ctLength")!=(pkg==1?8:1)||Find("ctD7").Visible!=(pkg==1)||!Find("ctSend").Visible||Find("ctSend").Enabled)throw new InvalidOperationException("Test package "+pkg);
+                    if(Find("ctD0").Text!="0x0")throw new InvalidOperationException("CAN test byte isolation");
+                    Find("ctD0").Text="0xA"+pkg;
+                    Find("ctD0").Focus();
+                    Find("ctId").Focus();
                     if(pkg==1||pkg==4)Capture(form,Path.Combine(directory,"can-test"+pkg+".png"));
                     SelectSetting("ctRate",1);
                     ((NumericUpDown)Find("ctLength")).Value=3;Application.DoEvents();
                     if(Find("ctSend").Visible||!Find("ctD2").Visible||Find("ctD3").Visible)throw new InvalidOperationException("CAN length");
                 }
                 tree.SelectedNode=canTools.Nodes[1];Application.DoEvents();
-                if(TargetValue("ctLength")!=3||Find("ctSend").Visible)throw new InvalidOperationException("CAN persistence");
+                if(Find("ctD0").Text!="0xA1"||TargetValue("ctLength")!=3||Find("ctSend").Visible)throw new InvalidOperationException("CAN persistence");
                 var ciGroup=canBusGroup.Nodes[5];
                 if(ciGroup.Nodes.Count!=36)throw new InvalidOperationException("CAN input count");
                 tree.SelectedNode=ciGroup;Application.DoEvents();

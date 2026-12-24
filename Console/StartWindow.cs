@@ -466,16 +466,22 @@ internal sealed partial class StartWindow : Form
             else if(selected==canOutputsNode){canOutputsNode.Expand();tool=firstOutput;}
             else if(selected?.Parent==canOutputsNode)tool=firstOutput+selected.Index;
             if(tool==activeTool)return;
+            if(activeTool is >=1 and <=4 && tool is >=1 and <=4 && toolsHost.Controls[0].Tag is Action<int> bindTest){
+                bindTest(tool);
+                activeTool=tool;
+                return;
+            }
             if(activeTool>=firstOutput&&tool>=firstOutput&&toolsHost.Controls[0].Tag is Action<int> bindOutput){
                 bindOutput(tool-firstOutput+1);
                 activeTool=tool;
                 return;
             }
-            recentEditors.Park(toolsHost,Math.Min(activeTool,firstOutput));
+            recentEditors.Park(toolsHost,activeTool is >=1 and <=4?1:Math.Min(activeTool,firstOutput));
             activeTool=tool;
             ShowPage(toolsHost,tool>=0);
             if(tool<0)return;
-            if(recentEditors.Restore(toolsHost,Math.Min(tool,firstOutput))){
+            if(recentEditors.Restore(toolsHost,tool is >=1 and <=4?1:Math.Min(tool,firstOutput))){
+                if(tool is >=1 and <=4&&toolsHost.Controls[0].Tag is Action<int> restoreTest)restoreTest(tool);
                 if(tool>=firstOutput&&toolsHost.Controls[0].Tag is Action<int> restore)restore(tool-firstOutput+1);
                 return;
             }
@@ -1081,13 +1087,15 @@ internal sealed partial class StartWindow : Form
             currentPage=nextPage;
             var measure=nextPage==stagedPage&&RecordStagedSwitch!=null?System.Diagnostics.Stopwatch.StartNew():null;
             int layoutsBefore=StagedLayouts;
-            if(previous!=null&&previous!=nextPage)ShowPage(previous,false);
             if(direct){
-                long hide=measure?.ElapsedMilliseconds??0;
+                // Keep the previous surface in place while the new page creates its children.
                 ShowPage(nextPage!,true);
-                if(measure!=null)RecordStagedSwitch?.Invoke(hide,measure.ElapsedMilliseconds-hide,StagedLayouts-layoutsBefore);
+                long show=measure?.ElapsedMilliseconds??0;
+                if(previous!=nextPage)ShowPage(previous!,false);
+                if(measure!=null)RecordStagedSwitch?.Invoke(measure.ElapsedMilliseconds-show,show,StagedLayouts-layoutsBefore);
                 return;
             }
+            if(previous!=null)ShowPage(previous,false);
             bool viewingScope=tree.SelectedNode==scopeNode;
             if(viewingScope&&scopeHost.Controls.Count==0){
                 var scopePage=TriggerScopePage(scopeSelection);
