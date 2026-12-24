@@ -43,9 +43,14 @@ internal sealed partial class StartWindow
             VisibleChanged+=(_,_)=>{if(!Visible && current!=null)CloseEditor();};
         }
         
+        SourceGrid.Grid? surface;
+        int columns;
         internal Rectangle DisplayBounds(NumericUpDown item){
             if(item is not MatrixNumber cell || cell.Column==null)return item.Bounds;
-            return new Rectangle(cell.Column.Left,cell.Top,cell.Column.Width,cell.Height);
+            int index=points.IndexOf(cell);
+            if(surface==null||index<0)return item.Bounds;
+            return new Rectangle(cell.Column.Left,surface.Top+cell.Top-points[0].Top,
+                cell.Column.Width,surface.Rows[index/columns].Height);
         }
         internal void Prepare(NumericUpDown[] cells,NumericUpDown[] x){
             if(cells.Length==0){edit.Dispose();return;}
@@ -53,11 +58,14 @@ internal sealed partial class StartWindow
             try{
                 int width=x.Length,height=cells.Length/width;
                 var table=new SourceGrid.Grid{Name=Name+"SourceGrid",BorderStyle=BorderStyle.None,TabStop=false};
+                surface=table;
+                columns=width;
                 SourceGrid.GridVirtual grid=table;
                 table.Redim(height,width);
                 void Place(){
                     var first=x[0];var end=x[width-1];
-                    table.SetBounds(first.Left,cells[0].Top,end.Right-first.Left,x[0].Top-cells[0].Top);
+                    int bottom=x[0].Top;
+                    table.SetBounds(first.Left,cells[0].Top,end.Right-first.Left,bottom-cells[0].Top);
                     for(int i=0;i<width;i++)table.Columns[i].Width=x[i].Width;
                     for(int i=0;i<height;i++)table.Rows[i].Height=(i+1<height?cells[(i+1)*width].Top:x[0].Top)-cells[i*width].Top;
                 }
@@ -89,6 +97,7 @@ internal sealed partial class StartWindow
                     };
                 }
                 Controls.Add(grid);
+                grid.SendToBack();
                 Place();
                 x[0].SizeChanged+=(_,_)=>{if(!table.IsDisposed)Place();};
                 grid.MouseDown+=(_,e)=>ActivatePoint(new Point(grid.Left+e.X,grid.Top+e.Y),e.Button);
@@ -106,7 +115,10 @@ internal sealed partial class StartWindow
             edit.Tag=null;
         }
         internal void ActivatePoint(Point at,MouseButtons button){
-            var cell=points.Find(p=>DisplayBounds(p).Contains(at));
+            if(surface==null||!surface.Bounds.Contains(at))return;
+            var position=surface.PositionAtPoint(new Point(at.X-surface.Left,at.Y-surface.Top));
+            if(position.Row<0||position.Column<0||position.Row>=points.Count/columns||position.Column>=columns)return;
+            var cell=points[position.Row*columns+position.Column];
             if(cell==null||!cell.Enabled)return;
             if(current!=cell){
                 CloseEditor();

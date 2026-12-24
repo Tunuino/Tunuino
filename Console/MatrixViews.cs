@@ -5,6 +5,8 @@ internal sealed partial class StartWindow
         NumericUpDown[] matrix,NumericUpDown[] revBreaks,NumericUpDown[] throttleAxis,
         Func<string> title,Func<string> horizontal,Func<string> vertical,Action LayoutRows)
     {
+        var canvas=(MatrixCanvas)grid;
+        canvas.Prepare(matrix,revBreaks);
         var surface=(SurfacePanel)graph;
         var info=new GroupBox{Name=prefix+"Selected",Text="Selected cell",Left=10,Width=448,Height=46,ForeColor=Color.White};
         var value=Caption("",7,16,430,23);

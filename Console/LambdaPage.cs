@@ -77,7 +77,7 @@ internal sealed partial class StartWindow
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=254,int y=0,int width=100){
-            var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
+            var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:.001m,Value=Read(key,initial,min,max),
                 Left=x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
@@ -155,7 +155,7 @@ internal sealed partial class StartWindow
         Section("Regulator correction range");
         void Map(string key,bool negative){
             var frame=Table(negative?"Max negative correction":"Max positive correction",240);
-            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=488,Height=208};
+            var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=17,Width=488,Height=208};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
             Center(grid,"lambda fuel correction (%)",92,0,378);Center(grid,"RPM (rpm)",92,184,378);

@@ -400,14 +400,14 @@ internal sealed partial class StartWindow
             int nx=m.Columns.Length,ny=m.Rows.Length;
             int cw=FrameworkApi.Clamp((host.Width-130)/nx,54,80);
             bool surface=nx>1&&ny>1;
-            var grid=new Panel{Name=prefix+"Grid",AutoScroll=true,Top=34,Left=6,Height=Math.Min(320,ny*25+84)};
+            var grid=new MatrixCanvas{Name=prefix+"Grid",AutoScroll=true,Top=34,Left=6,Height=Math.Min(320,ny*25+84)};
             if(id=="acc"&&!surface&&m.Layers.Length==1)grid.Top=1;
             if(mapHelp!=null&&!surface&&m.Layers.Length==1)grid.Top=22;
             var graph=new SurfacePanel{Name=prefix+"Graph",Visible=false};
             panel.Controls.Add(grid);
             var fixedLabels=new List<(Control,Point,bool)>();
             NumericUpDown Number(string name,decimal value,int x,int y,int digits,decimal min,decimal max){
-                var n=new NumericUpDown{Name=prefix+name,Minimum=min,Maximum=max,DecimalPlaces=digits,
+                var n=new MatrixNumber{Name=prefix+name,Minimum=min,Maximum=max,DecimalPlaces=digits,
                     Increment=1m/(decimal)Math.Pow(10,digits),Value=value,Width=x>=94?cw:80,Left=x,Top=y,
                     BorderStyle=BorderStyle.FixedSingle,TextAlign=HorizontalAlignment.Center};
                 grid.Controls.Add(n);return n;
@@ -515,6 +515,7 @@ internal sealed partial class StartWindow
                 layout();
             }
             panel.Resize+=(_,_)=>grid.Width=Math.Max(300,panel.Width-14);
+            if(!surface && xs.Length>0)grid.Prepare(cells,xs);
             if(surface){
                 panel.Controls.Add(graph);
                 MatrixViews(prefix,panel,grid,graph,cells,xs,ys,()=>m.Unit,()=>m.X,()=>m.Y,Fit);

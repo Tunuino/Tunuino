@@ -72,7 +72,7 @@ internal sealed partial class StartWindow
                 status.Text=L("revError");scroll.Enabled=false;v=value;
             }
             data[key]=v;
-            var n=new NumericUpDown {Name=key,AccessibleName=key,Left=x,Top=top,Width=73,
+            var n=new MatrixNumber {Name=key,AccessibleName=key,Left=x,Top=top,Width=73,
                 BorderStyle=BorderStyle.FixedSingle,Minimum=lo,Maximum=hi,DecimalPlaces=digits,
                 Increment=digits==3?0.001m:digits==0?1:0.1m,Value=v,ForeColor=Color.Black};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;UpdateCells(true);};
@@ -94,7 +94,7 @@ internal sealed partial class StartWindow
             frame.Attach(owner,Caption(W(id),12,0,180,18),20);
             Panel p=frame;
             if(temps!=null){
-                p=new Panel{Name="aseGrid",Top=17,Left=5,Width=530};
+                p=new MatrixCanvas{Name="aseGrid",Top=17,Left=5,Width=530};
                 frame.Controls.Add(p);
             }
             Help(p,9,temps==null?17:0);

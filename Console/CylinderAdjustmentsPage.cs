@@ -82,7 +82,7 @@ internal sealed partial class StartWindow
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
-            var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
+            var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
                 Left=knock?240:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
@@ -140,7 +140,7 @@ internal sealed partial class StartWindow
                 int cellWidth=Math.Max(54,TextRenderer.MeasureText(digits==3?"180.000":"50000",Font).Width+6);
                 int width=cellWidth*columns,bottom=23+23*rows;
                 var frame=Table(name,bottom+72);
-                var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=width+90,Height=bottom+49};
+                var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=17,Width=width+90,Height=bottom+49};
                 frame.Controls.Add(grid);
                 if(!trim)Help(grid,3,0);
                 Center(grid,unit,90,0,width);Center(grid,"RPM (rpm)",90,bottom+24,width);
@@ -186,7 +186,7 @@ internal sealed partial class StartWindow
             var tables=Pick(Row("Sensitivity tables"),"knMode",0,"Single table","Per cylinder tables");
             const string key="cyKnock",unit="(knock intensity)";
             var frame=Table("Sensitivity",233,()=>tables.SelectedIndex==0);
-            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=490,Height=210};
+            var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=17,Width=490,Height=210};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false,KnockPalette=true};
             frame.Controls.AddRange([grid,graph]);
             Help(grid,3,0);
@@ -288,7 +288,7 @@ internal sealed partial class StartWindow
             Section(ignitionTrim?$"Cylinder {cylinder} Offset":$"Cylinder {cylinder} adjustment",()=>adjustments.SelectedIndex==2&&cylinder<=Cylinders());
             string unit=ignitionTrim?"+/- degrees BTDC":"% +/-";
             var frame=Table(ignitionTrim?"Cylinder ignition angle adjustment":"Cylinder fuel adjustment",142);
-            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=435,Height=118};
+            var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=17,Width=435,Height=118};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false,ZeroSurfaceColor=ignitionTrim?Color.LightBlue:null};
             frame.Controls.AddRange([grid,graph]);
             Help(grid,3,0);

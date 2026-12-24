@@ -91,7 +91,7 @@ internal sealed partial class StartWindow
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
-            var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
+            var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
                 Left=idle&&x==200?247:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
@@ -236,7 +236,7 @@ internal sealed partial class StartWindow
 
             const string mapKey="iscAfter";
             var mapFrame=Table("After start idle duty",210,()=>Normal()&&!FixedStart());
-            var dutyGrid=new Panel{Name=mapKey+"Grid",Left=7,Top=17,Width=438,Height=187};
+            var dutyGrid=new MatrixCanvas{Name=mapKey+"Grid",Left=7,Top=17,Width=438,Height=187};
             var dutyGraph=new SurfacePanel{Name=mapKey+"Graph",Visible=false};
             mapFrame.Controls.AddRange([dutyGrid,dutyGraph]);
             Center(dutyGrid,"(idle duty %)",90,0,348);
@@ -324,7 +324,7 @@ internal sealed partial class StartWindow
             Cell(Row("Decay rate","degrees/event",enabled),"igAccDecay",1,1,0,180);
             const string key="igAcc";
             var frame=Table("Acceleration correction",256,enabled);
-            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=435,Height=233};
+            var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=17,Width=435,Height=233};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
             Help(grid,3,0);
@@ -416,7 +416,7 @@ internal sealed partial class StartWindow
         void DwellTable(){
             const string key="igDwell";
             var frame=Table("Dwell",210,()=>mode.SelectedIndex==1);
-            var grid=new Panel{Name=key+"Grid",Left=7,Top=17,Width=435,Height=187};
+            var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=17,Width=435,Height=187};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
             Help(grid,3,0);

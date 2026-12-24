@@ -127,7 +127,7 @@ internal sealed partial class StartWindow
         }
         NumericUpDown Field(int i,int min,int max,int scale=1)
         {
-            var n=new NumericUpDown {Name="revValue"+i,Minimum=(decimal)min/scale,Maximum=(decimal)max/scale,
+            var n=new MatrixNumber {Name="revValue"+i,Minimum=(decimal)min/scale,Maximum=(decimal)max/scale,
                 Width=112,Increment=1m/scale,DecimalPlaces=scale==1?0:scale==10?1:3,
                 BorderStyle=BorderStyle.FixedSingle,BackColor=Color.WhiteSmoke};
             checks.Add(()=>values[i]>=min && values[i]<=max);
@@ -160,7 +160,7 @@ internal sealed partial class StartWindow
         sections[^1].rows.Add(([frame],()=>true));
         outer.Resize+=(_,_)=>frame.Width=Math.Max(606,outer.Width-24);
         var legend=Caption(L("revTab"),12,0,180,18);legend.AutoSize=true;
-        var grid=new Panel{Name="revGrid",Left=7,Top=18,Width=448,Height=186};
+        var grid=new MatrixCanvas{Name="revGrid",Left=7,Top=18,Width=448,Height=186};
         var graph=new SurfacePanel{Name="revGraph",Visible=false};
         frame.Controls.AddRange([legend,grid,graph]);
         var qTable=Caption("?",5,0,18,19);qTable.ForeColor=Color.DeepSkyBlue;BindHelp(qTable,HelpTopic.Rev);

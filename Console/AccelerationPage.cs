@@ -87,7 +87,7 @@ internal sealed partial class StartWindow
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,int min,int max,int x=226,int y=0,int width=100){
-            var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
+            var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:.001m,Value=Read(key,initial,min,max),
                 Left=x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
@@ -102,7 +102,7 @@ internal sealed partial class StartWindow
         Cell(Row("Min TPS rate","%/sec (to trigger acc enrichment)"),"accMin",25,1,0,50000);
         var frame=new TableFrame();
         frame.Attach(table,Caption("Acceleration fuel table",12,0,200,18),22);
-        var grid=new Panel{Name="accGrid",Left=7,Top=17,Width=488,Height=208};
+        var grid=new MatrixCanvas{Name="accGrid",Left=7,Top=17,Width=488,Height=208};
         var graph=new SurfacePanel{Name="accGraph",Visible=false};
         frame.Controls.AddRange([grid,graph]);Help(grid,3,0);
         Center(grid,"% fuel added (of base fuel)",92,0,378);

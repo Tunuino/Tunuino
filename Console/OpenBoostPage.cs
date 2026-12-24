@@ -232,7 +232,6 @@ internal sealed partial class StartWindow
             var cells=values.Select((v,i)=>Cell(grid,key+"Value"+i,v,digits,min,max,90+cw*(i%nx),23+23*(i/nx),cw)).ToArray();
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
             ShadeCells(cells);
-            grid.Prepare(cells,x);
             if((power||fuelTable||lambdaTable||ignitionTable)&&nx>13){
                 grid.AutoScroll=true;
                 grid.Height+=SystemInformation.HorizontalScrollBarHeight+2;
@@ -268,7 +267,6 @@ internal sealed partial class StartWindow
             }).ToArray();
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
             ShadeCells(cells);
-            grid.Prepare(cells,x);
             MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
             grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
             grid.Top=39;

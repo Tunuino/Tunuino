@@ -353,6 +353,18 @@ internal static class StartChecks
                 if(!Find("lambdaMinValue").Visible||((NumericUpDown)Find("lambdaMinValue")).Value!=.812m)throw new InvalidOperationException("Lambda persistence");
                 ((NumericUpDown)Find("lambdaMinValue")).Value=.8m;
                 SelectSetting("lambdaTargetLimits",0);
+                foreach(var (group,index,label) in new[]{(2,0,"Rev limit"),(2,1,"Boost cut"),(2,6,"Oil pressure"),(3,1,"Start warmup"),(3,0,"Fuel general")}){
+                    var targetPage=tree.Nodes[group].Nodes[index];
+                    var timing=System.Diagnostics.Stopwatch.StartNew();
+                    tree.SelectedNode=targetPage; Application.DoEvents();
+                    long firstElapsed=timing.ElapsedMilliseconds;
+                    CheckTuningKey(Keys.F6);
+                    timing.Restart();
+                    tree.SelectedNode=targetPage; Application.DoEvents();
+                    if(tree.SelectedNode!=targetPage)throw new InvalidOperationException("Navigation "+label);
+                    File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"{label}: {firstElapsed} ms then {timing.ElapsedMilliseconds} ms\n");
+                }
+                CheckTuningKey(Keys.F6);
                 tree.Nodes[14].Collapse();
                 var efGroup=tree.Nodes[14].Nodes[3];
                 if(efGroup.Nodes.Count!=9)throw new InvalidOperationException("Extra fuel group");
@@ -3103,6 +3115,16 @@ internal static class StartChecks
             foreach(Control child in parent.Controls)CheckNumbers(child);
         }
         CheckNumbers(form);
+        void CheckGrids(Control node){
+            if(!node.Visible)return;
+            if(node is StartWindow.MatrixCanvas canvas){
+                var data=canvas.Controls.OfType<SourceGrid.GridVirtual>().SingleOrDefault();
+                if(data!=null && (data.GetCell(0,0)==null || data.Width<1 || data.Height<1))
+                    throw new InvalidOperationException("Matrix geometry "+canvas.Name+" "+path);
+            }
+            foreach(Control c in node.Controls)CheckGrids(c);
+        }
+        CheckGrids(form);
         using var bitmap = new Bitmap(form.Width, form.Height);
         form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
         bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);

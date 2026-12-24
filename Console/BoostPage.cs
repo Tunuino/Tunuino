@@ -118,7 +118,7 @@ internal sealed partial class StartWindow
         }
         var frame=new TableFrame {Name="bcFrame",Left=10,Top=22,Width=606,Height=208};
         table.Controls.Add(frame);
-        var grid=new Panel{Name="bcGrid",Left=7,Top=18,Width=448,Height=186};
+        var grid=new MatrixCanvas{Name="bcGrid",Left=7,Top=18,Width=448,Height=186};
         var graph=new SurfacePanel{Name="bcGraph",Visible=false};
         var caption=Caption(L("bcTable"),12,0,200,18);caption.AutoSize=true;
         frame.Controls.AddRange([caption,grid,graph]);
@@ -199,7 +199,7 @@ internal sealed partial class StartWindow
         }
         NumericUpDown Number(int i)
         {
-            var n=new NumericUpDown {Name="bcValue"+i,Width=i<7?112:78,BackColor=Color.WhiteSmoke,
+            var n=new MatrixNumber {Name="bcValue"+i,Width=i<7?112:78,BackColor=Color.WhiteSmoke,
                 BorderStyle=BorderStyle.FixedSingle,TextAlign=i<7?HorizontalAlignment.Left:HorizontalAlignment.Center};
             numbers.Add(i,n);
             n.ValueChanged+=(_,_)=>{
