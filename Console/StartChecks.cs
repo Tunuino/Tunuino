@@ -161,7 +161,27 @@ internal static class StartChecks
             Control Find(string name)=>form.Controls.Find(name,true).SingleOrDefault()??throw new InvalidOperationException("Missing control "+name);
             if(!Find("count").Visible || Find("angle1").Visible || ((ComboBox)Find("fire1")).SelectedIndex!=2)
                 throw new InvalidOperationException("Engine defaults");
-            if(code=="en") Capture(form,Path.Combine(directory,"engine.png"));
+            if(code=="en"){
+                Capture(form,Path.Combine(directory,"engine.png"));
+                var beforeOutputTest=tree.SelectedNode;
+                tree.SelectedNode=tree.Nodes[13].Nodes[1];Application.DoEvents();
+                var testMode=(ComboBox)Find("iotMode");
+                if(testMode.Items.Count!=6||testMode.SelectedIndex!=0||((NumericUpDown)Find("iotHz")).Value!=10||
+                    ((NumericUpDown)Find("iotWidth")).Value!=5||((NumericUpDown)Find("iotDwell")).Value!=3||
+                    HelpIcons(Find("injectionTestPage")).Count()!=4)throw new InvalidOperationException("Output test defaults");
+                for(int modeIndex=0;modeIndex<6;modeIndex++){
+                    testMode.SelectedIndex=modeIndex;Application.DoEvents();
+                    if(Find("iotHz").Visible!=(modeIndex!=1)||Find("iotStart").Visible!=(modeIndex!=1)||Find("iotStart").Enabled||
+                        !Find("iotWidth").Visible||!Find("iotDwell").Visible)throw new InvalidOperationException("Test sequence fields");
+                    foreach(string testBank in new[]{"INJ","IGN"}){
+                        if(Find("iotSelect"+testBank+"1").Visible!=(modeIndex==0)||Find("iotPulse"+testBank+"1").Visible!=(modeIndex==1)||
+                            Find("iotPulse"+testBank+"1").Enabled)throw new InvalidOperationException("Test bank "+testBank);
+                    }
+                    if(modeIndex<2)Capture(form,Path.Combine(directory,$"output-test-{modeIndex}.png"));
+                }
+                tree.SelectedNode=beforeOutputTest;Application.DoEvents();
+                tree.Nodes[13].Collapse();
+            }
             ((ComboBox)Find("count")).SelectedIndex=5;
             ((ComboBox)Find("angleMode")).SelectedIndex=1;
             ((ComboBox)Find("fire0")).SelectedIndex=4;
@@ -2691,21 +2711,7 @@ internal static class StartChecks
                 if(!celList.Columns.Cast<DataGridViewColumn>().Select(c=>c.HeaderText).SequenceEqual(new[]{"#","State","Description","Help"}))
                     throw new InvalidOperationException("CEL headers");
                 Capture(form,Path.Combine(directory,"error-codes.png"));
-                tree.SelectedNode=tree.Nodes[13].Nodes[1];Application.DoEvents();
-                var testMode=(ComboBox)Find("iotMode");
-                if(testMode.Items.Count!=6||testMode.SelectedIndex!=0||((NumericUpDown)Find("iotHz")).Value!=10||
-                    ((NumericUpDown)Find("iotWidth")).Value!=5||((NumericUpDown)Find("iotDwell")).Value!=3||
-                    HelpIcons(Find("injectionTestPage")).Count()!=4)throw new InvalidOperationException("Output test defaults");
-                for(int modeIndex=0;modeIndex<6;modeIndex++){
-                    testMode.SelectedIndex=modeIndex;Application.DoEvents();
-                    if(Find("iotHz").Visible!=(modeIndex!=1)||Find("iotStart").Visible!=(modeIndex!=1)||Find("iotStart").Enabled||
-                        !Find("iotWidth").Visible||!Find("iotDwell").Visible)throw new InvalidOperationException("Test sequence fields");
-                    foreach(string testBank in new[]{"INJ","IGN"}){
-                        if(Find("iotSelect"+testBank+"1").Visible!=(modeIndex==0)||Find("iotPulse"+testBank+"1").Visible!=(modeIndex==1)||
-                            Find("iotPulse"+testBank+"1").Enabled)throw new InvalidOperationException("Test bank "+testBank);
-                    }
-                    if(modeIndex<2)Capture(form,Path.Combine(directory,$"output-test-{modeIndex}.png"));
-                }
+
             }
             tree.SelectedNode=fuelNodes[1];
             SelectSetting("sec_inj54",2);

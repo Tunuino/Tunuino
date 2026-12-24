@@ -327,13 +327,21 @@ internal sealed partial class StartWindow
                 Section(kind+" outputs to test",()=>sequence.SelectedIndex<2);
                 for(int n=1;n<=Math.Min(testCylinders,inj?16:12);n++){
                     string id=bank+n,label=$"{kind} output/cylinder {n}";
-                    var check=TestRow(label,()=>sequence.SelectedIndex==0);
+                    var check=TestRow(label);
                     check.Height=22;
                     check.Controls.Add(new CheckBox{Name="iotSelect"+id,Left=200,Top=4,AutoSize=true,
                         AccessibleName=label,Enabled=outputAssignments.GetValueOrDefault(id)==kind+" output"});
-                    var pulse=TestRow(label,()=>sequence.SelectedIndex==1);
+                    var pulse=check;
                     OfflineButton(pulse,"Pulse output","iotPulse"+id,200,112);
                     if(n<=9)pulse.Controls.Add(Caption($"({(inj?"ctrl":"alt")}+{n})",320,0,100,23));
+                    void ModeChanged(){
+                        bool single=sequence.SelectedIndex==1;
+                        check.Height=single?25:22;
+                        foreach(Control item in check.Controls)
+                            if(item.Left>=200)item.Visible=item is CheckBox?!single:single;
+                    }
+                    ModeChanged();
+                    sequence.SelectedIndexChanged+=(_,_)=>ModeChanged();
                 }
             }
             sequence.SelectedIndexChanged+=(_,_)=>Arrange();
