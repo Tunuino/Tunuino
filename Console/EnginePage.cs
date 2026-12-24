@@ -133,13 +133,11 @@ internal sealed partial class StartWindow
         void RefreshRows()
         {
             bool manual=mode.SelectedIndex==1;
-            for(int i=0;i<12;i++)
-            {
-                foreach(Control c in timing.Controls)
-                    if(c.Tag is int row && row==i) c.Visible=manual && i<N();
-                foreach(Control c in firing.Controls)
-                    if(c.Tag is int row && row==i) c.Visible=i<N();
-            }
+            int countVisible=N();
+            foreach(Control c in timing.Controls)
+                if(c.Tag is int angleRow)c.Visible=manual&&angleRow<countVisible;
+            foreach(Control c in firing.Controls)
+                if(c.Tag is int firingRow)c.Visible=firingRow<countVisible;
             error.Top=page.LogicalToDeviceUnits(52+28*N());
             error.Visible=manual && !ValidAngles(angles.Take(N()).Select(a=>a.Value).ToArray(),Cycle());
             LayoutSections();
@@ -185,7 +183,7 @@ internal sealed partial class StartWindow
                 if(other!=null) other.SelectedIndex=old;
             };
         }
-        foreach(var angle in angles) angle.ValueChanged += (_,_) => RefreshRows();
+        foreach(var angle in angles) angle.ValueChanged += (_,_) => {if(!resetting)RefreshRows();};
         count.SelectedIndexChanged += (_,_)=>ResetOrder();
         type.SelectedIndexChanged += (_,_)=>RefreshRows();
         mode.SelectedIndexChanged += (_,_)=>RefreshRows();

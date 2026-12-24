@@ -153,7 +153,7 @@ internal static class StartChecks
                 }
                 form.RecordPreparation=null;
                 form.ContinuePreparation();
-                if(prepared.Count!=6)throw new InvalidOperationException("Missing startup editor");
+                if(prepared.Count!=8)throw new InvalidOperationException("Missing startup editor");
                 foreach(var entry in prepared)File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared editor {entry.Key} {entry.Value} ms\n");
                 foreach(var name in new[]{"openBoostPage","powerPage","stagedPage"}){
                     var target=viewport.Controls.Find(name,true).Single();
@@ -203,6 +203,7 @@ internal static class StartChecks
                 int start0=0,start2=0;
                 tree.BeforeSelect+=(_,e)=>{
                     if(e.Cancel)return;
+                    form.MonitorSwitch=true;
                     start0=GC.CollectionCount(0);start2=GC.CollectionCount(2);
                     switching.Restart();
                 };
@@ -216,6 +217,7 @@ internal static class StartChecks
                             throw new InvalidOperationException("Viewport update "+pathName);
                         displayed.Add((pathName,switching.ElapsedTicks,GC.CollectionCount(0)-start0,GC.CollectionCount(2)-start2));
                     }
+                    form.MonitorSwitch=false;
                 };
             }
             tree.Nodes[1].Expand();
@@ -3132,6 +3134,7 @@ internal static class StartChecks
                 var results=$"First selections {ordered.Length}, median {ordered[ordered.Length/2].ms} ms, p95 {ordered[(ordered.Length-1)*95/100].ms} ms, USER {form.UserObjects}\n";
                 var paints=displayed.OrderBy(p=>p.ticks).ToArray();
                 double Milliseconds(long ticks)=>ticks*1000d/System.Diagnostics.Stopwatch.Frequency;
+                results+=$"Empty viewport paints during navigation {form.EmptyPaints}\n";
                 results+=$"Under 30 ms selection {ordered.Count(p=>p.ms<30)}/{ordered.Length} paint {paints.Count(p=>Milliseconds(p.ticks)<30)}/{paints.Length}, median {Milliseconds(paints[paints.Length/2].ticks):F1} ms, p95 {Milliseconds(paints[(paints.Length-1)*95/100].ticks):F1} ms\n";
                 foreach(var item in paints.AsEnumerable().Reverse())results+=$"Paint completed {Milliseconds(item.ticks):F1} ms {item.path} GC0={item.gen0} GC2={item.gen2}\n";
                 foreach(var visit in ordered.Where(v=>v.path.EndsWith("Open loop Boost")||v.path.EndsWith("Power management")||v.path.EndsWith("Staged injection")))

@@ -8,13 +8,22 @@ internal sealed partial class StartWindow : Form
     private sealed class PageViewport : Panel
     {
         public PageViewport(){DoubleBuffered=true;}
+        internal bool MonitorSwitch;
+        internal int EmptyPaints;
+        protected override void OnPaintBackground(PaintEventArgs e){
+            if(MonitorSwitch&&!Controls.Cast<Control>().Any(c=>c.Visible&&c.Bounds.IntersectsWith(ClientRectangle)))
+                EmptyPaints++;
+            base.OnPaintBackground(e);
+        }
     }
     private readonly PageViewport workspace=new(){Dock=DockStyle.Fill,Name="pageViewport"};
+    internal bool MonitorSwitch {set=>workspace.MonitorSwitch=value;}
+    internal int EmptyPaints=>workspace.EmptyPaints;
     private Action<int>? warmTable;
     internal Action<string,long>? RecordPreparation;
     internal Action<long,long,int>? RecordStagedSwitch;
     internal static int StartupPage(int tick)=>tick switch{
-        2=>0,6=>1,10=>2,14=>3,18=>4,22=>5,_=>-1
+        2=>0,6=>1,10=>2,14=>3,18=>4,22=>5,23=>6,24=>7,_=>-1
     };
     internal void WarmTable(int index)=>warmTable?.Invoke(index);
     int tableHits;
@@ -978,12 +987,12 @@ internal sealed partial class StartWindow : Form
         }
         warmTable=index=>{
             if(IsDisposed || !page.Visible || tree.SelectedNode!=home || RecentEditors.Objects(1)>7300 || RecentEditors.Objects(0)>7300)return;
-            // The six persistent editors are sized and mounted while the launch
+            // The persistent editors are sized and mounted while the launch
             // panel covers the window. Do not select nodes or change availability.
-            if(index<0||index>5)return;
+            if(index<0||index>7)return;
             var timing=System.Diagnostics.Stopwatch.StartNew();
             if(index<3)EnsureTable(index);
-            Control host=index switch{3=>openBoost,4=>powerHost,5=>stagedPage,_=>mainTables[index]};
+            Control host=index switch{3=>openBoost,4=>powerHost,5=>stagedPage,6=>editor,7=>igPage,_=>mainTables[index]};
             host.Bounds=workspace.ClientRectangle;
             preparingHost=true;
             try{host.Visible=true;}
@@ -991,7 +1000,7 @@ internal sealed partial class StartWindow : Form
                 try{host.Visible=false;}
                 finally{preparingHost=false;}
             }
-            RecordPreparation?.Invoke(index switch{3=>"Open loop Boost",4=>"Power management",5=>"Staged injection",_=>"Main "+index},timing.ElapsedMilliseconds);
+            RecordPreparation?.Invoke(index switch{3=>"Open loop Boost",4=>"Power management",5=>"Staged injection",6=>"Engine settings",7=>"Ignition settings",_=>"Main "+index},timing.ElapsedMilliseconds);
         };
         int tableKey=0, pumpKey=0;
         void ShowPage(Control panel,bool show){
