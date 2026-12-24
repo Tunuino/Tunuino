@@ -20,7 +20,7 @@ internal sealed partial class StartWindow
 
         internal PagePreparation(Panel viewport,Dictionary<TreeNode,Control> routes,params TreeNode[] initial){
             this.viewport=viewport;this.routes=routes;
-            foreach(var node in initial.Reverse())pending.Push(node);
+            for(int i=initial.Length-1;i>=0;i--)pending.Push(initial[i]);
             timer.Tick+=(_,_)=>Run(3);
         }
 
