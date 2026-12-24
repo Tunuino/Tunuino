@@ -164,43 +164,44 @@ internal sealed partial class StartWindow : Form
         angleMode.SelectedIndexChanged+=(_,_)=>UpdateIdleMenu();
         UpdateIdleMenu();
         var boostGroup=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Controlo de pressão","de"=>"Ladedruckregelung","fr"=>"Contrôle de suralimentation",_=>"Boost control"});
+        Disposed+=(_,_)=>recentEditors.Dispose();
         var openBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var openNode=new TreeNode(OpenBoostTitle());
         openBoost.VisibleChanged+=(_,_)=>{
             if(openBoost.Visible){
-                if(openBoost.Controls.Count==0){
+                if(openBoost.Controls.Count==0 && !recentEditors.Restore(openBoost)){
                     var editorPage=OpenBoostPage();
                     openBoost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(openBoost.Controls.Count>0)openBoost.Controls[0].Dispose();
+            }else if(openBoost.Controls.Count>0)recentEditors.Park(openBoost);
         };
         var pidBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var pidNode=new TreeNode(PidBoostTitle());
         pidBoost.VisibleChanged+=(_,_)=>{
             if(pidBoost.Visible){
-                if(pidBoost.Controls.Count==0){
+                if(pidBoost.Controls.Count==0 && !recentEditors.Restore(pidBoost)){
                     var editorPage=OpenBoostPage(pid:true);
                     pidBoost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(pidBoost.Controls.Count>0)pidBoost.Controls[0].Dispose();
+            }else if(pidBoost.Controls.Count>0)recentEditors.Park(pidBoost);
         };
         var targetsBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var boostTargetsNode=new TreeNode(BoostTargetsTitle());
         targetsBoost.VisibleChanged+=(_,_)=>{
             if(targetsBoost.Visible){
-                if(targetsBoost.Controls.Count==0){
+                if(targetsBoost.Controls.Count==0 && !recentEditors.Restore(targetsBoost)){
                     var editorPage=OpenBoostPage(targetMode:true);
                     targetsBoost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(targetsBoost.Controls.Count>0)targetsBoost.Controls[0].Dispose();
+            }else if(targetsBoost.Controls.Count>0)recentEditors.Park(targetsBoost);
         };
-        // As with the PID editor, release native handles while the page is inactive.
+        // Keep a bounded set of recently used editors.
         Panel TransientEditor(Func<Panel> create){
             var host=new Panel{Dock=DockStyle.Fill,Visible=false};
-            // Build once for startup help indexing. Rebuild only after navigation away.
+            // Build once for startup help indexing.
             void Populate(){
                 var child=create();
                 host.Controls.Add(child);
@@ -211,8 +212,8 @@ internal sealed partial class StartWindow : Form
             host.VisibleChanged+=(_,_)=>{
                 if(host.Visible){
                     visited=true;
-                    if(host.Controls.Count==0)Populate();
-                }else if(visited && host.Controls.Count>0)host.Controls[0].Dispose();
+                    if(host.Controls.Count==0 && !recentEditors.Restore(host))Populate();
+                }else if(visited && host.Controls.Count>0)recentEditors.Park(host);
             };
             return host;
         }
@@ -223,36 +224,36 @@ internal sealed partial class StartWindow : Form
         var antiLagNode=motorsport.Nodes.Add("Anti-lag");
         antiLagHost.VisibleChanged+=(_,_)=>{
             if(antiLagHost.Visible){
-                if(antiLagHost.Controls.Count==0){
+                if(antiLagHost.Controls.Count==0 && !recentEditors.Restore(antiLagHost)){
                     var editorPage=OpenBoostPage(antiLag:true);
                     antiLagHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(antiLagHost.Controls.Count>0)antiLagHost.Controls[0].Dispose();
+            }else if(antiLagHost.Controls.Count>0)recentEditors.Park(antiLagHost);
         };
 
         var launchHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var launchNode=motorsport.Nodes.Add("Launch control");
         launchHost.VisibleChanged+=(_,_)=>{
             if(launchHost.Visible){
-                if(launchHost.Controls.Count==0){
+                if(launchHost.Controls.Count==0 && !recentEditors.Restore(launchHost)){
                     var editorPage=OpenBoostPage(launch:true);
                     launchHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(launchHost.Controls.Count>0)launchHost.Controls[0].Dispose();
+            }else if(launchHost.Controls.Count>0)recentEditors.Park(launchHost);
         };
 
         var rollingHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var rollingNode=motorsport.Nodes.Add("Rolling Launch Ctrl");
         rollingHost.VisibleChanged+=(_,_)=>{
             if(rollingHost.Visible){
-                if(rollingHost.Controls.Count==0){
+                if(rollingHost.Controls.Count==0 && !recentEditors.Restore(rollingHost)){
                     var editorPage=OpenBoostPage(rolling:true);
                     rollingHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(rollingHost.Controls.Count>0)rollingHost.Controls[0].Dispose();
+            }else if(rollingHost.Controls.Count>0)recentEditors.Park(rollingHost);
         };
 
         var speedGearHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -275,138 +276,138 @@ internal sealed partial class StartWindow : Form
         var powerNode=motorsport.Nodes.Add("Power management");
         powerHost.VisibleChanged+=(_,_)=>{
             if(powerHost.Visible){
-                if(powerHost.Controls.Count==0){
+                if(powerHost.Controls.Count==0 && !recentEditors.Restore(powerHost)){
                     var editorPage=OpenBoostPage(power:true);
                     powerHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(powerHost.Controls.Count>0)powerHost.Controls[0].Dispose();
+            }else if(powerHost.Controls.Count>0)recentEditors.Park(powerHost);
         };
         speedGearHost.VisibleChanged+=(_,_)=>{
             if(speedGearHost.Visible){
-                if(speedGearHost.Controls.Count==0){
+                if(speedGearHost.Controls.Count==0 && !recentEditors.Restore(speedGearHost)){
                     var editorPage=OpenBoostPage(speedGear:true);
                     speedGearHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(speedGearHost.Controls.Count>0)speedGearHost.Controls[0].Dispose();
+            }else if(speedGearHost.Controls.Count>0)recentEditors.Park(speedGearHost);
         };
         wheelSetupHost.VisibleChanged+=(_,_)=>{
             if(wheelSetupHost.Visible){
-                if(wheelSetupHost.Controls.Count==0){
+                if(wheelSetupHost.Controls.Count==0 && !recentEditors.Restore(wheelSetupHost)){
                     var editorPage=OpenBoostPage(wheelSetup:true);
                     wheelSetupHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(wheelSetupHost.Controls.Count>0)wheelSetupHost.Controls[0].Dispose();
+            }else if(wheelSetupHost.Controls.Count>0)recentEditors.Park(wheelSetupHost);
         };
         sensorSetupHost.VisibleChanged+=(_,_)=>{
             if(sensorSetupHost.Visible){
-                if(sensorSetupHost.Controls.Count==0){
+                if(sensorSetupHost.Controls.Count==0 && !recentEditors.Restore(sensorSetupHost)){
                     var editorPage=OpenBoostPage(sensorSetup:true);
                     sensorSetupHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(sensorSetupHost.Controls.Count>0)sensorSetupHost.Controls[0].Dispose();
+            }else if(sensorSetupHost.Controls.Count>0)recentEditors.Park(sensorSetupHost);
         };
         speedLimitHost.VisibleChanged+=(_,_)=>{
             if(speedLimitHost.Visible){
-                if(speedLimitHost.Controls.Count==0){
+                if(speedLimitHost.Controls.Count==0 && !recentEditors.Restore(speedLimitHost)){
                     var editorPage=OpenBoostPage(speedLimit:true);
                     speedLimitHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(speedLimitHost.Controls.Count>0)speedLimitHost.Controls[0].Dispose();
+            }else if(speedLimitHost.Controls.Count>0)recentEditors.Park(speedLimitHost);
         };
         distanceCountersHost.VisibleChanged+=(_,_)=>{
             if(distanceCountersHost.Visible){
-                if(distanceCountersHost.Controls.Count==0){
+                if(distanceCountersHost.Controls.Count==0 && !recentEditors.Restore(distanceCountersHost)){
                     var editorPage=OpenBoostPage(distanceCounters:true);
                     distanceCountersHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(distanceCountersHost.Controls.Count>0)distanceCountersHost.Controls[0].Dispose();
+            }else if(distanceCountersHost.Controls.Count>0)recentEditors.Park(distanceCountersHost);
         };
         tractionSetupHost.VisibleChanged+=(_,_)=>{
             if(tractionSetupHost.Visible){
-                if(tractionSetupHost.Controls.Count==0){
+                if(tractionSetupHost.Controls.Count==0 && !recentEditors.Restore(tractionSetupHost)){
                     var editorPage=OpenBoostPage(tractionSetup:true);
                     tractionSetupHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(tractionSetupHost.Controls.Count>0)tractionSetupHost.Controls[0].Dispose();
+            }else if(tractionSetupHost.Controls.Count>0)recentEditors.Park(tractionSetupHost);
         };
         targetSlipHost.VisibleChanged+=(_,_)=>{
             if(targetSlipHost.Visible){
-                if(targetSlipHost.Controls.Count==0){
+                if(targetSlipHost.Controls.Count==0 && !recentEditors.Restore(targetSlipHost)){
                     var editorPage=OpenBoostPage(targetSlip:true);
                     targetSlipHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(targetSlipHost.Controls.Count>0)targetSlipHost.Controls[0].Dispose();
+            }else if(targetSlipHost.Controls.Count>0)recentEditors.Park(targetSlipHost);
         };
         canSettingsHost.VisibleChanged+=(_,_)=>{
             if(canSettingsHost.Visible){
-                if(canSettingsHost.Controls.Count==0){
+                if(canSettingsHost.Controls.Count==0 && !recentEditors.Restore(canSettingsHost)){
                     var editorPage=OpenBoostPage(canSettings:true);
                     canSettingsHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(canSettingsHost.Controls.Count>0)canSettingsHost.Controls[0].Dispose();
+            }else if(canSettingsHost.Controls.Count>0)recentEditors.Park(canSettingsHost);
         };
         obdInputHost.VisibleChanged+=(_,_)=>{
             if(obdInputHost.Visible){
-                if(obdInputHost.Controls.Count==0){
+                if(obdInputHost.Controls.Count==0 && !recentEditors.Restore(obdInputHost)){
                     var editorPage=OpenBoostPage(obdInput:true);
                     obdInputHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(obdInputHost.Controls.Count>0)obdInputHost.Controls[0].Dispose();
+            }else if(obdInputHost.Controls.Count>0)recentEditors.Park(obdInputHost);
         };
         sensorCalibrationHost.VisibleChanged+=(_,_)=>{
             if(sensorCalibrationHost.Visible){
-                if(sensorCalibrationHost.Controls.Count==0){
+                if(sensorCalibrationHost.Controls.Count==0 && !recentEditors.Restore(sensorCalibrationHost)){
                     var editorPage=OpenBoostPage(sensorCalibration:true);
                     sensorCalibrationHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(sensorCalibrationHost.Controls.Count>0)sensorCalibrationHost.Controls[0].Dispose();
+            }else if(sensorCalibrationHost.Controls.Count>0)recentEditors.Park(sensorCalibrationHost);
         };
         engineCountersHost.VisibleChanged+=(_,_)=>{
             if(engineCountersHost.Visible){
-                if(engineCountersHost.Controls.Count==0){
+                if(engineCountersHost.Controls.Count==0 && !recentEditors.Restore(engineCountersHost)){
                     var editorPage=OpenBoostPage(engineCounters:true);
                     engineCountersHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(engineCountersHost.Controls.Count>0)engineCountersHost.Controls[0].Dispose();
+            }else if(engineCountersHost.Controls.Count>0)recentEditors.Park(engineCountersHost);
         };
         filterCodesHost.VisibleChanged+=(_,_)=>{
             if(filterCodesHost.Visible){
-                if(filterCodesHost.Controls.Count==0){
+                if(filterCodesHost.Controls.Count==0 && !recentEditors.Restore(filterCodesHost)){
                     var editorPage=OpenBoostPage(filterCodes:true);
                     filterCodesHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(filterCodesHost.Controls.Count>0)filterCodesHost.Controls[0].Dispose();
+            }else if(filterCodesHost.Controls.Count>0)recentEditors.Park(filterCodesHost);
         };
         blipHost.VisibleChanged+=(_,_)=>{
             if(blipHost.Visible){
-                if(blipHost.Controls.Count==0){
+                if(blipHost.Controls.Count==0 && !recentEditors.Restore(blipHost)){
                     var editorPage=OpenBoostPage(blip:true);
                     blipHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(blipHost.Controls.Count>0)blipHost.Controls[0].Dispose();
+            }else if(blipHost.Controls.Count>0)recentEditors.Park(blipHost);
         };
         shiftcutHost.VisibleChanged+=(_,_)=>{
             if(shiftcutHost.Visible){
-                if(shiftcutHost.Controls.Count==0){
+                if(shiftcutHost.Controls.Count==0 && !recentEditors.Restore(shiftcutHost)){
                     var editorPage=OpenBoostPage(shiftcut:true);
                     shiftcutHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(shiftcutHost.Controls.Count>0)shiftcutHost.Controls[0].Dispose();
+            }else if(shiftcutHost.Controls.Count>0)recentEditors.Park(shiftcutHost);
         };
         var speedGroup=tree.Nodes.Add("Speed/Gear");
         var speedGearNode=speedGroup.Nodes.Add("Speed/Gear");
@@ -449,10 +450,10 @@ internal sealed partial class StartWindow : Form
             else if(selected==canOutputsNode){canOutputsNode.Expand();tool=firstOutput;}
             else if(selected?.Parent==canOutputsNode)tool=firstOutput+selected.Index;
             if(tool==activeTool)return;
+            recentEditors.Park(toolsHost,activeTool);
             activeTool=tool;
-            if(toolsHost.Controls.Count>0)toolsHost.Controls[0].Dispose();
             toolsHost.Visible=tool>=0;
-            if(tool<0)return;
+            if(tool<0 || recentEditors.Restore(toolsHost,tool))return;
             var content=tool>=firstOutput?OpenBoostPage(canOutput:tool-firstOutput+1):tool>=5?OpenBoostPage(canInput:tool-4):OpenBoostPage(canTool:tool);
             toolsHost.Controls.Add(content);
             content.Visible=true;
@@ -766,10 +767,10 @@ internal sealed partial class StartWindow : Form
         void SelectInternal(){
             int next=tree.SelectedNode?.Parent==internalGroup?tree.SelectedNode.Index+1:0;
             if(next==currentInternal)return;
-            if(internalHost.Controls.Count>0)internalHost.Controls[0].Dispose();
+            recentEditors.Park(internalHost,currentInternal);
             currentInternal=next;
             internalHost.Visible=next!=0;
-            if(next==0)return;
+            if(next==0 || recentEditors.Restore(internalHost,next))return;
             var content=OpenBoostPage(internalIndex:next);
             internalHost.Controls.Add(content);
             content.Visible=true;
@@ -782,10 +783,10 @@ internal sealed partial class StartWindow : Form
         void SelectMath(){
             int next=tree.SelectedNode?.Parent==mathGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedMath)return;
-            if(mathHost.Controls.Count>0)mathHost.Controls[0].Dispose();
+            recentEditors.Park(mathHost,selectedMath);
             selectedMath=next;
             mathHost.Visible=next!=0;
-            if(next==0)return;
+            if(next==0 || recentEditors.Restore(mathHost,next))return;
             var content=OpenBoostPage(mathIndex:next);
             mathHost.Controls.Add(content);
             content.Visible=true;
@@ -797,10 +798,10 @@ internal sealed partial class StartWindow : Form
         void SelectScriptPage(){
             int next=tree.SelectedNode?.Parent==scriptsGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedScriptPage)return;
-            if(scriptsHost.Controls.Count>0)scriptsHost.Controls[0].Dispose();
+            recentEditors.Park(scriptsHost,selectedScriptPage);
             selectedScriptPage=next;
             scriptsHost.Visible=next!=0;
-            if(next==0)return;
+            if(next==0 || recentEditors.Restore(scriptsHost,next))return;
             var content=OpenBoostPage(scriptPage:next);
             scriptsHost.Controls.Add(content);
             content.Visible=true;
@@ -812,10 +813,10 @@ internal sealed partial class StartWindow : Form
         void SelectUserTable(){
             int next=tree.SelectedNode?.Parent==userTablesGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedUserTable)return;
-            if(userTablesHost.Controls.Count>0)userTablesHost.Controls[0].Dispose();
+            recentEditors.Park(userTablesHost,selectedUserTable);
             selectedUserTable=next;
             userTablesHost.Visible=next!=0;
-            if(next==0)return;
+            if(next==0 || recentEditors.Restore(userTablesHost,next))return;
             var content=OpenBoostPage(userTable:next);
             userTablesHost.Controls.Add(content);
             content.Visible=true;
@@ -838,10 +839,10 @@ internal sealed partial class StartWindow : Form
         void SelectPulseInput(){
             int next=tree.SelectedNode?.Parent==pulseInputsGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedPulseInput)return;
-            if(pulseInputsHost.Controls.Count>0)pulseInputsHost.Controls[0].Dispose();
+            recentEditors.Park(pulseInputsHost,selectedPulseInput);
             selectedPulseInput=next;
             pulseInputsHost.Visible=next!=0;
-            if(next==0)return;
+            if(next==0 || recentEditors.Restore(pulseInputsHost,next))return;
             var content=OpenBoostPage(pulseInput:next,pulseChanged:UpdatePulseMenus);
             pulseInputsHost.Controls.Add(content);
             content.Visible=true;
@@ -853,10 +854,10 @@ internal sealed partial class StartWindow : Form
         void SelectAnalogInput(){
             int next=tree.SelectedNode?.Parent==analogInputsGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedAnalogInput)return;
-            if(analogInputsHost.Controls.Count>0)analogInputsHost.Controls[0].Dispose();
+            recentEditors.Park(analogInputsHost,selectedAnalogInput);
             selectedAnalogInput=next;
             analogInputsHost.Visible=next!=0;
-            if(next==0)return;
+            if(next==0 || recentEditors.Restore(analogInputsHost,next))return;
             var content=OpenBoostPage(analogInput:next);
             var modeA=(ComboBox)content.Controls.Find("aiMode",true).Single();
             var funcA=(ComboBox)content.Controls.Find("aiFunction",true).Single();
@@ -884,7 +885,10 @@ internal sealed partial class StartWindow : Form
             e.Cancel=true;
             e.Node!.Toggle();
         };
+        int tableKey=0, pumpKey=0;
         tree.AfterSelect += (_,_) => {
+            SuspendLayout();
+            try{
             page.Visible = tree.SelectedNode == home;
             editor.Visible = tree.SelectedNode == engine;
             logger.Visible = tree.SelectedNode == logging;
@@ -915,15 +919,21 @@ internal sealed partial class StartWindow : Form
             bool viewingLambda=tree.SelectedNode==lambdaTableNode;
             bool viewingIgnition=tree.SelectedNode==ignitionTableNode;
             bool viewingFuelTable=tree.SelectedNode==fuelTableNode||extraIgnitionIndex>0||extraFuelIndex>0||viewingLambda||viewingIgnition;
-            if(fuelTableHost.Controls.Count>0&&fuelTableHost.Controls[0].Name!=(extraIgnitionIndex>0?"extraIgnitionPage"+extraIgnitionIndex:extraFuelIndex>0?"extraFuelPage"+extraFuelIndex:viewingLambda?"lambdaTablePage":viewingIgnition?"ignitionTablePage":"fuelTablePage"))
-                fuelTableHost.Controls[0].Dispose();
-            if(viewingFuelTable&&fuelTableHost.Controls.Count==0){
-                bool dualBank=((ComboBox)injectionPage.Controls.Find("inj2",true).Single()).SelectedIndex==1;
+            bool dualBank=tree.SelectedNode==fuelTableNode && ((ComboBox)injectionPage.Controls.Find("inj2",true).Single()).SelectedIndex==1;
+            int nextTable=!viewingFuelTable?0:extraIgnitionIndex>0?200+extraIgnitionIndex:extraFuelIndex>0?100+extraFuelIndex:viewingLambda?3:viewingIgnition?2:dualBank?4:1;
+            if(tableKey!=nextTable){
+                recentEditors.Park(fuelTableHost,tableKey);
+                tableKey=nextTable;
+                if(tableKey is 1 or 4)recentEditors.Forget(fuelTableHost,5-tableKey);
+            }
+
+            if(viewingFuelTable&&fuelTableHost.Controls.Count==0 && !recentEditors.Restore(fuelTableHost,tableKey)){
+
                 var fuelEditor=extraIgnitionIndex>0?OpenBoostPage(extraIgnition:extraIgnitionIndex):extraFuelIndex>0?OpenBoostPage(extraFuel:extraFuelIndex):viewingLambda?OpenBoostPage(lambdaTable:true):viewingIgnition?OpenBoostPage(ignitionTable:true):OpenBoostPage(fuelTable:true,dualVe:dualBank);
                 fuelTableHost.Controls.Add(fuelEditor);fuelEditor.Visible=true;
             }
             fuelTableHost.Visible=viewingFuelTable;
-            if(!viewingFuelTable&&fuelTableHost.Controls.Count>0)fuelTableHost.Controls[0].Dispose();
+
             bool viewResistance=tree.SelectedNode==resistanceNode;
             if(viewResistance&&resistanceHost.Controls.Count==0){
                 var resistancePage=OpenBoostPage(injectorResistance:true);
@@ -1011,29 +1021,32 @@ internal sealed partial class StartWindow : Form
             airConPage.Visible=tree.SelectedNode==airConNode;
             void DisplayBsd(TreeNode node,Panel host,bool pump){
                 bool selected=tree.SelectedNode==node;
-                if(selected&&host.Controls.Count==0){
+                int key=!selected||!pump?0:PumpPwmAssigned()?2:PumpRelayAssigned()?1:0;
+                if(selected&&pump)for(int mode=0;mode<3;mode++)if(mode!=key)recentEditors.Forget(host,mode);
+                if(selected&&host.Controls.Count==0 && !recentEditors.Restore(host,key)){
                     var editor=OpenBoostPage(bsd:!pump,waterpump:pump,pumpRelay:pump&&PumpRelayAssigned()&&!PumpPwmAssigned(),pumpPwm:pump&&PumpPwmAssigned(),pumpChanged:on=>{pumpEnabled=on;RefreshBsd();});
                     host.Controls.Add(editor);
                     editor.Visible=true;
                 }
                 host.Visible=selected;
-                if(!selected&&host.Controls.Count!=0)host.Controls[0].Dispose();
+                if(!selected&&host.Controls.Count!=0)recentEditors.Park(host,pump?pumpKey:0);
+                if(pump)pumpKey=key;
             }
             DisplayBsd(bsdNode,bsdHost,false);
             DisplayBsd(pumpNode,pumpHost,true);
             bool viewingHold=tree.SelectedNode==holdNode;
-            if(viewingHold&&holdHost.Controls.Count==0){
+            if(viewingHold&&holdHost.Controls.Count==0 && !recentEditors.Restore(holdHost)){
                 var editorPage=OpenBoostPage(powerHold:true);
                 holdHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
             holdHost.Visible=viewingHold;
-            if(!viewingHold&&holdHost.Controls.Count!=0)holdHost.Controls[0].Dispose();
+            if(!viewingHold&&holdHost.Controls.Count!=0)recentEditors.Park(holdHost);
             int nextSyncPulse=Array.IndexOf(syncPulseNodes,tree.SelectedNode)+1;
             if(nextSyncPulse!=currentSyncPulse){
-                if(syncPulseHost.Controls.Count!=0)syncPulseHost.Controls[0].Dispose();
+                if(syncPulseHost.Controls.Count!=0)recentEditors.Park(syncPulseHost,currentSyncPulse);
                 currentSyncPulse=nextSyncPulse;
-                if(currentSyncPulse>0){
+                if(currentSyncPulse>0 && !recentEditors.Restore(syncPulseHost,currentSyncPulse)){
                     var editorPage=OpenBoostPage(syncNumber:currentSyncPulse);
                     syncPulseHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
@@ -1041,50 +1054,54 @@ internal sealed partial class StartWindow : Form
             }
             syncPulseHost.Visible=currentSyncPulse>0;
             bool viewingTdcPulse=tree.SelectedNode==tdcPulseNode;
-            if(viewingTdcPulse&&tdcPulseHost.Controls.Count==0){
+            if(viewingTdcPulse&&tdcPulseHost.Controls.Count==0 && !recentEditors.Restore(tdcPulseHost)){
                 var editorPage=OpenBoostPage(tdcPulse:true);
                 tdcPulseHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
             tdcPulseHost.Visible=viewingTdcPulse;
-            if(!viewingTdcPulse&&tdcPulseHost.Controls.Count!=0)tdcPulseHost.Controls[0].Dispose();
+            if(!viewingTdcPulse&&tdcPulseHost.Controls.Count!=0)recentEditors.Park(tdcPulseHost);
             bool viewingWaterMeth=tree.SelectedNode==waterMethNode;
-            if(viewingWaterMeth&&waterMethHost.Controls.Count==0){
+            if(viewingWaterMeth&&waterMethHost.Controls.Count==0 && !recentEditors.Restore(waterMethHost)){
                 var editorPage=OpenBoostPage(waterMeth:true);
                 waterMethHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
             waterMethHost.Visible=viewingWaterMeth;
-            if(!viewingWaterMeth&&waterMethHost.Controls.Count!=0)waterMethHost.Controls[0].Dispose();
+            if(!viewingWaterMeth&&waterMethHost.Controls.Count!=0)recentEditors.Park(waterMethHost);
             bool viewingSpeedometer=tree.SelectedNode==speedometerNode;
-            if(viewingSpeedometer&&speedometerHost.Controls.Count==0){
+            if(viewingSpeedometer&&speedometerHost.Controls.Count==0 && !recentEditors.Restore(speedometerHost)){
                 var editorPage=OpenBoostPage(speedometer:true);
                 speedometerHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
             speedometerHost.Visible=viewingSpeedometer;
-            if(!viewingSpeedometer&&speedometerHost.Controls.Count!=0)speedometerHost.Controls[0].Dispose();
+            if(!viewingSpeedometer&&speedometerHost.Controls.Count!=0)recentEditors.Park(speedometerHost);
             bool viewingStarter=tree.SelectedNode==starterNode;
-            if(viewingStarter&&starterHost.Controls.Count==0){
+            if(viewingStarter&&starterHost.Controls.Count==0 && !recentEditors.Restore(starterHost)){
                 var editorPage=OpenBoostPage(starterMotor:true);
                 starterHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
             starterHost.Visible=viewingStarter;
-            if(!viewingStarter&&starterHost.Controls.Count!=0)starterHost.Controls[0].Dispose();
+            if(!viewingStarter&&starterHost.Controls.Count!=0)recentEditors.Park(starterHost);
             bool viewingAlternator=tree.SelectedNode==alternatorNode;
-            if(viewingAlternator&&alternatorHost.Controls.Count==0){
+            if(viewingAlternator&&alternatorHost.Controls.Count==0 && !recentEditors.Restore(alternatorHost)){
                 var editorPage=OpenBoostPage(alternator:true);
                 alternatorHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
             alternatorHost.Visible=viewingAlternator;
-            if(!viewingAlternator&&alternatorHost.Controls.Count!=0)alternatorHost.Controls[0].Dispose();
+            if(!viewingAlternator&&alternatorHost.Controls.Count!=0)recentEditors.Park(alternatorHost);
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
             stagedPage.Visible=tree.SelectedNode==stagedNode;
             oilCutPage.Visible=tree.SelectedNode==oilCut;
+            }finally{
+                ResumeLayout(true);
+                recentEditors.Trim();
+            }
             tree.Invalidate();
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node!=null && tree.SelectedNode?.Parent==e.Node) tree.SelectedNode = home; };

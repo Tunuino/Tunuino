@@ -307,7 +307,15 @@ internal static class StartChecks
                     throw new InvalidOperationException("Lambda limits");
                 Capture(form,Path.Combine(directory,"lambda-target.png"));
                 ((NumericUpDown)Find("lambdaMinValue")).Value=.812m;
-                CheckTuningKey(Keys.F5);CheckTuningKey(Keys.F6);
+                int previousHits=form.NavigationHits;
+                var navWatch=System.Diagnostics.Stopwatch.StartNew();
+                for(int pass=0;pass<4;pass++){
+                    CheckTuningKey(Keys.F5);CheckTuningKey(Keys.F6);
+                }
+                navWatch.Stop();
+                int reused=form.NavigationHits-previousHits;
+                File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"{code} F5/F6: {navWatch.ElapsedMilliseconds} ms, {reused}/8 reused\n");
+                if(reused==0)throw new InvalidOperationException("No table reuse");
                 if(!Find("lambdaMinValue").Visible||((NumericUpDown)Find("lambdaMinValue")).Value!=.812m)throw new InvalidOperationException("Lambda persistence");
                 ((NumericUpDown)Find("lambdaMinValue")).Value=.8m;
                 SelectSetting("lambdaTargetLimits",0);
