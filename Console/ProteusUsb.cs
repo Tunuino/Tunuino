@@ -93,6 +93,7 @@ internal sealed partial class ProteusUsb
     readonly object gate=new();
     State Poll()
     {
+        if(paused)return new("offlineUsb");
         var names=Ports();
         if(names.Length!=1)
         {
@@ -155,7 +156,7 @@ internal sealed partial class ProteusUsb
                 if(cancel.IsCancellationRequested) break;
                 display(state);
                 }
-                await Task.Delay(port==null?900:PollInterval,cancel);
+                await wake.WaitAsync(port==null?900:PollInterval,cancel);
             }
         }
         catch(OperationCanceledException) when(cancel.IsCancellationRequested) {}

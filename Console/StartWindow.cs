@@ -13,7 +13,7 @@ internal sealed partial class StartWindow : Form
     internal ComboBox Ecu { get; } = Selector();
     internal ComboBox Features { get; } = Selector();
 
-    internal StartWindow(XElement start, string locale,Preferences? initial=null,string? storage=null)
+    internal StartWindow(XElement start, string locale,Preferences? initial=null,string? storage=null,bool offlineCopy=false)
     {
         prefs=initial??new Preferences();
         preferenceFile=storage;
@@ -1187,10 +1187,17 @@ internal sealed partial class StartWindow : Form
         Controls.Add(header);
         UsePlainNumbers(this);
         BindTdc(triggerHomePage,tunePulse,editor,language.Attribute("id")!.Value);
+        InstallBar(header,start,locale,()=>{
+            diagnostics.Expand();
+            tree.SelectedNode=triggerLogNode;
+            triggerLogNode.EnsureVisible();
+            ((Button)triggerLogPage.Controls.Find("triggerOpen",true).Single()).PerformClick();
+        },offlineCopy);
         DisplayUsb = state => {
             var board=state.Board;
             if(board==null || board!=target) ShowWarnings(null);
             target=board;
+            toolbarState(board!=null);
             lockState(state);
             notesState(state.Access is {Open:false} p && (p.Mask&4)!=0 ? state with { Info=null } : state);
             firmwarePage.Controls.Find("ecuManualAction",true).Single().Enabled=!Flashing && CanInstall(board);
