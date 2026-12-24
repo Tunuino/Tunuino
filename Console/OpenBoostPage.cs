@@ -74,6 +74,12 @@ internal sealed partial class StartWindow
             Items.Add(options[selected]);SelectedIndex=0;
             SelectedIndexChanged+=(_,_)=>{if(choices==null && SelectedIndex>=0)changed(SelectedIndex);};
         }
+        internal void SelectSaved(int index){
+            if(choices==null){SelectedIndex=index;return;}
+            saved=index;
+            Items[0]=choices[index];
+            SelectedIndex=0;
+        }
         internal void LoadChoices(){
             if(choices is not {} options)return;
             BeginUpdate();
@@ -162,14 +168,15 @@ internal sealed partial class StartWindow
             if(n<min||n>max){scroll.Enabled=false;status.Text=L("revError");return initial;}
             return data[key]=n;
         }
+        bool bindingChannel=false;
+        var reloadFields=canOutput>0||analogInput>0||canTool>0||internalIndex is >=1 and <=24?new List<Action>():null;
         ChannelSelector ChannelPick(Panel row,string key,string[] options){
             var box=new ChannelSelector{Name=key,DropDownStyle=ComboBoxStyle.DropDownList,
                 Left=scriptPage==2?244:200,Width=415};
-            box.Bind(options,(int)Read(key,0,0,options.Length-1),index=>{data[key]=index;Save();});
+            box.Bind(options,(int)Read(key,0,0,options.Length-1),index=>{if(bindingChannel)return;data[key]=index;Save();});
+            reloadFields?.Add(()=>box.SelectSaved((int)Read(key,0,0,options.Length-1)));
             row.Controls.Add(box);return box;
         }
-        bool bindingChannel=false;
-        var reloadFields=canOutput>0||analogInput>0||canTool>0?new List<Action>():null;
         void BindChannels(int current,string prefix,Action<int> update){
             var cache=new Dictionary<int,(OpenBoostData settings,bool enabled,string message)>();
             page.Tag=(Action<int>)(next=>{
@@ -210,14 +217,14 @@ internal sealed partial class StartWindow
             var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
             c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
             c.SelectedIndexChanged+=(_,_)=>{if(bindingChannel)return;data[key]=c.SelectedIndex;Save();};
-            reloadFields?.Add(()=>c.SelectedIndex=(int)Read(key,initial,0,items.Length-1));
+            reloadFields?.Add(()=>c.SelectedIndex=(int)Read(key,key=="ioAOperator"?(internalIndex<=6?2:0):initial,0,c.Items.Count-1));
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
             var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
                 Left=(triggerHome||sensorSetup||speedGear||power||waterpump||speedometer)&&x==200&&y==0?244:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
-            reloadFields?.Add(()=>n.Value=Read(key,key=="ctLength"?(canTool==1?8:1):initial,min,max));
+            reloadFields?.Add(()=>n.Value=Read(key,key=="ctLength"?(canTool==1?8:1):key=="ioAValue"?(internalIndex==1?2000:0):initial,min,max));
             n.ValueChanged+=(_,_)=>{if(bindingChannel)return;data[key]=n.Value;Save();};
             owner.Controls.Add(n);return n;
         }
@@ -1459,7 +1466,8 @@ internal sealed partial class StartWindow
             }else{
                 void InternalText(Panel row,string id){
                     var field=new TextBox{Name=id,Left=200,Width=300,Text=model.Labels.GetValueOrDefault(id,"")};
-                    field.TextChanged+=(_,_)=>{model.Labels[id]=field.Text;Save();};
+                    reloadFields!.Add(()=>field.Text=model.Labels.GetValueOrDefault(id,""));
+                    field.TextChanged+=(_,_)=>{if(bindingChannel)return;model.Labels[id]=field.Text;Save();};
                     row.Controls.Add(field);
                 }
                 TextBox ChannelField(Panel row,string id,string initial,int x,int width){
@@ -1472,6 +1480,7 @@ internal sealed partial class StartWindow
                             Save();
                         }
                     };
+                    reloadFields!.Add(()=>display.Text=model.Labels.GetValueOrDefault(id,id=="ioASource"?(internalIndex<=6?"RPM":"TPS input voltage"):initial));
                     row.Controls.AddRange([display,browse]);
                     return display;
                 }
@@ -1516,7 +1525,7 @@ internal sealed partial class StartWindow
                         unit.Text=hystUnit.Text=name=="RPM"?"rpm":name.EndsWith("voltage",StringComparison.OrdinalIgnoreCase)?"V":
                             pos>=0&&name.EndsWith(")")?name[(pos+1)..^1]:"";
                         value.DecimalPlaces=hyst.DecimalPlaces=unit.Text=="rpm"?0:3;
-                        if(!buildingConditions)Arrange();
+                        if(!buildingConditions&&!bindingChannel)Arrange();
                     }
                     comparison.SelectedIndexChanged+=(_,_)=>RefreshCondition();
                     channel.TextChanged+=(_,_)=>RefreshCondition();
@@ -1540,7 +1549,7 @@ internal sealed partial class StartWindow
                 Section("Output configuration");
                 logic=Pick(Row("Output function"),"ioLogic",0,internalIndex<=5?functions:functions.Take(17).ToArray());
                 logic.Width=265;
-                logic.SelectedIndexChanged+=(_,_)=>EnsureConditions();
+                logic.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel)EnsureConditions();};
                 InternalText(Row("Expression","",()=>logic.SelectedIndex>=17),"ioExpression");
                 Cell(Row("Turn on delay","s"),"ioOn",0,1,0,65535);
                 Cell(Row("Turn off delay","s"),"ioOff",0,1,0,65535);
@@ -1551,6 +1560,19 @@ internal sealed partial class StartWindow
                 Section("Additional input to control");
                 InputAction("ioAdditional");
                 EnsureConditions();
+                BindChannels(internalIndex,"internal-output",next=>{
+                    internalIndex=next;
+                    page.Text=title.Text=$"Internal output {next}";
+                    if(logic.Items.Count!=(next<=5?functions.Length:17)){
+                        logic.BeginUpdate();
+                        try{
+                            logic.Items.Clear();
+                            logic.Items.AddRange(next<=5?functions:functions.Take(17).ToArray());
+                        }finally{logic.EndUpdate();}
+                    }
+                    foreach(var reload in reloadFields!)reload();
+                    EnsureConditions();
+                });
             }
         }else if(filterCodes){
             Section("Filters/error codes");

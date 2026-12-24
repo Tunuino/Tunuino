@@ -809,10 +809,19 @@ internal sealed partial class StartWindow : Form
         void SelectInternal(){
             int next=tree.SelectedNode?.Parent==internalGroup?tree.SelectedNode.Index+1:0;
             if(next==currentInternal)return;
-            recentEditors.Park(internalHost,currentInternal);
+            if(currentInternal is >=1 and <=24 && next is >=1 and <=24 && internalHost.Controls[0].Tag is Action<int> bind){
+                bind(next);
+                currentInternal=next;
+                return;
+            }
+            recentEditors.Park(internalHost,currentInternal==25?25:1);
             currentInternal=next;
             ShowPage(internalHost,next!=0);
-            if(next==0 || recentEditors.Restore(internalHost,next))return;
+            if(next==0)return;
+            if(recentEditors.Restore(internalHost,next==25?25:1)){
+                if(next!=25&&internalHost.Controls[0].Tag is Action<int> restore)restore(next);
+                return;
+            }
             var content=OpenBoostPage(internalIndex:next);
             internalHost.Controls.Add(content);
             content.Visible=true;

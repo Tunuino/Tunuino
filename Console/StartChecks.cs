@@ -2233,12 +2233,18 @@ internal static class StartChecks
                 if(!Find("ioESource").Visible||!Find("ioExpression").Visible||!Find("ioAHyst").Visible||
                     !Find("ioAOther").Visible||Find("ioAValue").Visible)throw new InvalidOperationException("Output conditions");
                 Capture(form,Path.Combine(directory,"internal-output.png"));
+                FilterPick("ioAdditional").SelectedIndex=3;
                 VisitOutput(5);
+                if(FilterPick("ioAdditional").SelectedIndex!=0||((NumericUpDown)Find("ioAValue")).Value!=0)
+                    throw new InvalidOperationException("Internal channel data leaked");
                 if(FilterPick("ioLogic").Items.Count!=21||Find("ioExpression").Visible)throw new InvalidOperationException("Output 5");
                 VisitOutput(6);
                 if(FilterPick("ioLogic").Items.Count!=17)throw new InvalidOperationException("Output 6");
                 VisitOutput(24);
                 if(Find("ioASource").Text!="TPS input voltage"||FilterPick("ioLogic").SelectedIndex!=0)throw new InvalidOperationException("Output isolation");
+                VisitOutput(1);
+                if(FilterPick("ioAdditional").SelectedIndex!=3||((NumericUpDown)Find("ioAValue")).Value!=2000)
+                    throw new InvalidOperationException("Internal channel restoration");
                 VisitOutput(25);
                 if(Find("viAction6").Visible||FilterPick("viSource6").Items.Count!=11)throw new InvalidOperationException("Virtual defaults");
                 FilterPick("viSource6").SelectedIndex=10;Application.DoEvents();
