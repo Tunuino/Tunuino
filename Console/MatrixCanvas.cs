@@ -48,41 +48,54 @@ internal sealed partial class StartWindow
             return new Rectangle(cell.Column.Left,cell.Top,cell.Column.Width,cell.Height);
         }
         internal void Prepare(NumericUpDown[] cells,NumericUpDown[] x){
-            if(cells.Length<36){edit.Dispose();return;}
+            if(cells.Length==0){edit.Dispose();return;}
             SuspendLayout();
             try{
+                int width=x.Length,height=cells.Length/width;
+                var table=new SourceGrid.Grid{Name=Name+"SourceGrid",BorderStyle=BorderStyle.None,TabStop=false};
+                SourceGrid.GridVirtual grid=table;
+                table.Redim(height,width);
+                void Place(){
+                    var first=x[0];var end=x[width-1];
+                    table.SetBounds(first.Left,cells[0].Top,end.Right-first.Left,x[0].Top-cells[0].Top);
+                    for(int i=0;i<width;i++)table.Columns[i].Width=x[i].Width;
+                    for(int i=0;i<height;i++)table.Rows[i].Height=(i+1<height?cells[(i+1)*width].Top:x[0].Top)-cells[i*width].Top;
+                }
                 foreach(MatrixNumber point in cells){
+                    int row=points.Count/width,col=points.Count%width;
+                    var style=new SourceGrid.Cells.Views.Cell{TextAlignment=DevAge.Drawing.ContentAlignment.MiddleCenter};
+                    var item=new SourceGrid.Cells.Cell();
+                    item.View=style;
+                    table[row,col]=item;
+                    void UpdatePoint(){
+                        style.BackColor=point.BackColor;
+                        style.ForeColor=point.ForeColor;
+                        var text=point.Value.ToString("F"+point.DecimalPlaces);
+                        if(!Equals(item.Value,text))item.Value=text;
+                        grid.Invalidate(new Rectangle(col*point.Width,row*point.Height,point.Width,point.Height));
+                    }
+                    UpdatePoint();
                     point.Column=x[points.Count%x.Length];
                     points.Add(point);
                     point.Visible=false;
                     point.ValueChanged+=(_,_)=>{
                         if(current==point && !loading && edit.Value!=point.Value)edit.Value=point.Value;
-                        Invalidate(DisplayBounds(point));
+                        UpdatePoint();
                     };
-                    point.BackColorChanged+=(_,_)=>Invalidate(DisplayBounds(point));
+                    point.BackColorChanged+=(_,_)=>UpdatePoint();
                     point.ForeColorChanged+=(_,_)=>{
                         if(current==point){edit.ForeColor=point.ForeColor;edit.ReadOnly=point.ReadOnly;}
-                        Invalidate(DisplayBounds(point));
+                        UpdatePoint();
                     };
                 }
+                Controls.Add(grid);
+                Place();
+                x[0].SizeChanged+=(_,_)=>{if(!table.IsDisposed)Place();};
+                grid.MouseDown+=(_,e)=>ActivatePoint(new Point(grid.Left+e.X,grid.Top+e.Y),e.Button);
                 Controls.Add(edit);
                 edit.BringToFront();
                 edit.MouseWheel+=(_,e)=>{if(edit.ReadOnly && e is HandledMouseEventArgs h)h.Handled=true;};
             }finally{ResumeLayout(true);}
-        }
-        protected override void OnPaint(PaintEventArgs e){
-            base.OnPaint(e);
-            using var brush=new SolidBrush(Color.White);
-            foreach(var p in points){
-                var r=DisplayBounds(p);
-                if(!r.IntersectsWith(e.ClipRectangle))continue;
-                brush.Color=p.BackColor;
-                e.Graphics.FillRectangle(brush,r);
-                e.Graphics.DrawRectangle(Pens.DarkGray,r.X,r.Y,r.Width-1,r.Height-1);
-                TextRenderer.DrawText(e.Graphics,p.Value.ToString("F"+p.DecimalPlaces),p.Font,r,p.ForeColor,
-                    TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|
-                    TextFormatFlags.SingleLine|TextFormatFlags.PreserveGraphicsClipping);
-            }
         }
         void CloseEditor(){
             if(current==null)return;

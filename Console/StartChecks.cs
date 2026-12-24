@@ -262,6 +262,7 @@ internal static class StartChecks
                 var veGrid=Find("fuelVEGrid");
                 var veCells=veGrid.Controls.OfType<NumericUpDown>().Where(n=>n.Name.StartsWith("fuelVEValue")).ToArray();
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"First F5 {firstTableWatch.ElapsedMilliseconds} ms, {veCells.Length} cells, {veCells.Count(n=>n.IsHandleCreated)} native data fields\n");
+                if(veGrid.Controls.OfType<SourceGrid.GridVirtual>().Single().GetCell(0,0)==null)throw new InvalidOperationException("VE SourceGrid");
                 if(veCells.Length<36||veCells.Any(n=>n.IsHandleCreated))throw new InvalidOperationException("VE virtualization");
                 if(!f5Event.Handled||!Find("fuelVEGrid").Visible||((NumericUpDown)Find("fuelVEValue160")).Value!=28||((NumericUpDown)Find("fuelVEY10")).Value!=199.9m||form.Controls.Find("fuelBank2Value",true).Length!=0)throw new InvalidOperationException("F5 VE defaults");
                 Capture(form,Path.Combine(directory,"fuel-ve.png"));

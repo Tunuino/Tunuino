@@ -5,6 +5,7 @@ namespace Tunuino;
 
 internal static class FrameworkApi
 {
+    internal static HashSet<T> ToHashSet<T>(this IEnumerable<T> items,IEqualityComparer<T>? comparer=null)=>new(items,comparer);
     internal static T Clamp<T>(T value,T min,T max) where T:IComparable<T>{
         if(min.CompareTo(max)>0) throw new ArgumentException();
         return value.CompareTo(min)<0?min:value.CompareTo(max)>0?max:value;
