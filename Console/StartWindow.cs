@@ -478,6 +478,8 @@ internal sealed partial class StartWindow : Form
         bool stagedEnabled=false;
         var airConNode=new TreeNode("AirCon Control");
         var airConPage=OpenBoostPage(airCon:true);
+        var speedometerNode=new TreeNode("Speedometer output");
+        var speedometerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var starterNode=new TreeNode("Starter motor control");
         var starterHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var alternatorNode=new TreeNode("Alternator control");
@@ -514,6 +516,12 @@ internal sealed partial class StartWindow : Form
         }
         void RefreshOutputMenus(){
             RefreshBsd();
+            bool showSpeedometer=outputAssignments.Values.Contains("Speedometer output");
+            if(showSpeedometer&&speedometerNode.Parent==null)outputs.Nodes.Add(speedometerNode);
+            if(!showSpeedometer&&speedometerNode.Parent!=null){
+                if(tree.SelectedNode==speedometerNode)tree.SelectedNode=outputs.Nodes[0];
+                speedometerNode.Remove();
+            }
             bool showStarter=outputAssignments.Values.Contains("Engine starter motor");
             if(showStarter&&starterNode.Parent==null)outputs.Nodes.Add(starterNode);
             if(!showStarter&&starterNode.Parent!=null){
@@ -862,6 +870,14 @@ internal sealed partial class StartWindow : Form
             }
             holdHost.Visible=viewingHold;
             if(!viewingHold&&holdHost.Controls.Count!=0)holdHost.Controls[0].Dispose();
+            bool viewingSpeedometer=tree.SelectedNode==speedometerNode;
+            if(viewingSpeedometer&&speedometerHost.Controls.Count==0){
+                var editorPage=OpenBoostPage(speedometer:true);
+                speedometerHost.Controls.Add(editorPage);
+                editorPage.Visible=true;
+            }
+            speedometerHost.Visible=viewingSpeedometer;
+            if(!viewingSpeedometer&&speedometerHost.Controls.Count!=0)speedometerHost.Controls[0].Dispose();
             bool viewingStarter=tree.SelectedNode==starterNode;
             if(viewingStarter&&starterHost.Controls.Count==0){
                 var editorPage=OpenBoostPage(starterMotor:true);
@@ -959,6 +975,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(airConPage);
         Controls.Add(holdHost);
         Controls.Add(bsdHost);Controls.Add(pumpHost);
+        Controls.Add(speedometerHost);
         Controls.Add(starterHost);
         Controls.Add(alternatorHost);
         Controls.Add(iatPage);

@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -947,6 +947,46 @@ internal static class StartChecks
                 if(!Find("starterDuration").Visible||((NumericUpDown)Find("starterDuration")).Value!=4)throw new InvalidOperationException("Starter duration");
                 form.AssignOutput("GP1","Disabled");Application.DoEvents();
                 if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Starter removal");
+                form.AssignOutput("GP1","Speedometer output");
+                if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="Speedometer output"||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.Speedometer)
+                    throw new InvalidOperationException("Speedometer assignment");
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                var speedoEnable=(ComboBox)Find("speedoMode");
+                if(speedoEnable.Text!="Disabled"||Find("speedoPulses").Visible||Find("speedoSweep").Visible)throw new InvalidOperationException("Speedometer disabled");
+                speedoEnable.SelectedIndex=1;Application.DoEvents();
+                if(((NumericUpDown)Find("speedoPulses")).Value!=1000||Find("speedoMultiplier").Text!="1x"||
+                    !Find("speedoFixed").Visible||Find("speedoTest").Visible||Find("speedoMax").Visible||Find("speedoShow1Hold").Visible)
+                    throw new InvalidOperationException("Speedometer defaults");
+                Capture(form,Path.Combine(directory,"speedometer.png"));
+                speedoEnable.SelectedIndex=2;
+                ((ComboBox)Find("speedoMultiplier")).SelectedIndex=1;
+                ((ComboBox)Find("speedoCalibration")).SelectedIndex=1;
+                for(int delayIndex=1;delayIndex<=4;delayIndex++){
+                    ((ComboBox)Find("speedoSweep")).SelectedIndex=delayIndex;Application.DoEvents();
+                    if(!Find("speedoMax").Visible)throw new InvalidOperationException("Speedometer sweep");
+                }
+                for(int displayIndex=1;displayIndex<=3;displayIndex++){
+                    var displayKey="speedoShow"+displayIndex;
+                    ((ComboBox)Find(displayKey)).SelectedIndex=displayIndex==2?2:1;Application.DoEvents();
+                    if(!Find(displayKey+"Hold").Visible||Find(displayKey+"Source").Text!="Tune Selector"||((NumericUpDown)Find(displayKey+"High")).Value!=100)
+                        throw new InvalidOperationException("Speedometer presentation");
+                }
+                var speedoCell=(NumericUpDown)Find("speedoAdjustExtraValue0");
+                if(!speedoCell.Visible||speedoCell.Value!=0||speedoCell.DecimalPlaces!=1||speedoCell.ContextMenuStrip==null||
+                    Find("speedoFixed").Visible||!Find("speedoTest").Visible)throw new InvalidOperationException("Speedometer table");
+                Capture(form,Path.Combine(directory,"speedometer-test.png"));
+                ((StartWindow.AxisButton)Find("speedoAdjustExtraExpandedXSlot")).AddSource("RPM");
+                ((StartWindow.AxisButton)Find("speedoAdjustExtraExpandedYSlot")).AddSource("Throttle position (%)");
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("speedoAdjustExtraView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("speedoAdjustExtraGraph").Visible!=(view!=0))throw new InvalidOperationException("Speedometer view");
+                }
+                tree.SelectedNode=outputTree.Nodes[0];Application.DoEvents();
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                if(Find("speedoMultiplier").Text!="10x"||Find("speedoMode").Text!="Test mode"||!Find("speedoShow3Hold").Visible)
+                    throw new InvalidOperationException("Speedometer persistence");
+                form.AssignOutput("GP1","Disabled");Application.DoEvents();
+                if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Speedometer removal");
                 form.AssignOutput("GP1","AC magnetic clutch");
                 if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="AirCon Control")throw new InvalidOperationException("AirCon assignment");
                 tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();

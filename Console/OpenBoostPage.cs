@@ -13,21 +13,21 @@ internal sealed partial class StartWindow
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
     private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
     private string BoostTargetsTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, objetivos","de"=>"Ladedruckregelung, Sollwerte","fr"=>"Pression en boucle fermée, consignes",_=>"Closed Loop Boost, Targets"};
-    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0,int canOutput=0,bool sensorCalibration=false,bool engineCounters=false,bool filterCodes=false,int internalIndex=0,int mathIndex=0,int scriptPage=0,int userTable=0,bool ecuSupply=false,bool triggerHome=false,ComboBox? lambdaCount=null,int pulseInput=0,int analogInput=0,bool accelerometer=false,bool egtSensors=false,bool airCon=false,bool alternator=false,bool bsd=false,bool starterMotor=false,bool powerHold=false,bool pumpPwm=false,bool pumpRelay=false,bool waterpump=false,Action<int,string>? pulseChanged=null,Action<bool>? pumpChanged=null){
+    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0,int canOutput=0,bool sensorCalibration=false,bool engineCounters=false,bool filterCodes=false,int internalIndex=0,int mathIndex=0,int scriptPage=0,int userTable=0,bool ecuSupply=false,bool triggerHome=false,ComboBox? lambdaCount=null,int pulseInput=0,int analogInput=0,bool accelerometer=false,bool egtSensors=false,bool airCon=false,bool alternator=false,bool bsd=false,bool speedometer=false,bool starterMotor=false,bool powerHold=false,bool pumpPwm=false,bool pumpRelay=false,bool waterpump=false,Action<int,string>? pulseChanged=null,Action<bool>? pumpChanged=null){
         bool lambdaSensors=lambdaCount!=null;
         string lang=language.Attribute("id")!.Value;
         bool modules=moduleTree!=null,protocols=protocolTree!=null;
-        string heading=starterMotor?"Starter motor control":powerHold?"Power hold":bsd?"BSD Protocol Input 1":waterpump?"Waterpump Control":alternator?"Alternator control":airCon?"AirCon Control":egtSensors?"EGT sensors":accelerometer?"Accelerometer":analogInput>0?$"AIN {analogInput}":pulseInput>0?$"Pulse {pulseInput}":lambdaSensors?"Lambda Sensors":triggerHome?"Trigger/Home inputs":ecuSupply?"ECU Supply":userTable>0?$"User table {userTable}":scriptPage>0?ScriptPages[scriptPage-1]:mathIndex>13?$"Rate of change {mathIndex-13}":mathIndex>10?$"Bit Builder {mathIndex-10}":mathIndex>0?$"Math channel {mathIndex}":internalIndex==25?"Virtual digital inputs":internalIndex>0?$"Internal output {internalIndex}":filterCodes?"Filters/error codes":engineCounters?"Engine counters":sensorCalibration?"Calibration":canOutput>0?$"CAN Output {canOutput}":canInput>0?$"CAN input value {canInput}":canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
-        var page=new Panel{Name=starterMotor?"starterMotorPage":powerHold?"powerHoldPage":bsd?"bsdPage":waterpump?"waterpumpPage":alternator?"alternatorPage":airCon?"airConPage":egtSensors?"egtSensorsPage":accelerometer?"accelerometerPage":analogInput>0?"analogInputPage":pulseInput>0?"pulseInputPage":lambdaSensors?"lambdaSensorsPage":triggerHome?"triggerHomePage":ecuSupply?"ecuSupplyPage":userTable>0?"userTablePage":scriptPage>0?"userScriptsPage":mathIndex>0?"mathPage":internalIndex>0?"internalOutputsPage":filterCodes?"filterCodesPage":engineCounters?"engineCountersPage":sensorCalibration?"sensorCalibrationPage":canOutput>0?"canOutputPage":canInput>0?"canInputPage":canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        string heading=speedometer?"Speedometer output":starterMotor?"Starter motor control":powerHold?"Power hold":bsd?"BSD Protocol Input 1":waterpump?"Waterpump Control":alternator?"Alternator control":airCon?"AirCon Control":egtSensors?"EGT sensors":accelerometer?"Accelerometer":analogInput>0?$"AIN {analogInput}":pulseInput>0?$"Pulse {pulseInput}":lambdaSensors?"Lambda Sensors":triggerHome?"Trigger/Home inputs":ecuSupply?"ECU Supply":userTable>0?$"User table {userTable}":scriptPage>0?ScriptPages[scriptPage-1]:mathIndex>13?$"Rate of change {mathIndex-13}":mathIndex>10?$"Bit Builder {mathIndex-10}":mathIndex>0?$"Math channel {mathIndex}":internalIndex==25?"Virtual digital inputs":internalIndex>0?$"Internal output {internalIndex}":filterCodes?"Filters/error codes":engineCounters?"Engine counters":sensorCalibration?"Calibration":canOutput>0?$"CAN Output {canOutput}":canInput>0?$"CAN input value {canInput}":canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
+        var page=new Panel{Name=speedometer?"speedometerPage":starterMotor?"starterMotorPage":powerHold?"powerHoldPage":bsd?"bsdPage":waterpump?"waterpumpPage":alternator?"alternatorPage":airCon?"airConPage":egtSensors?"egtSensorsPage":accelerometer?"accelerometerPage":analogInput>0?"analogInputPage":pulseInput>0?"pulseInputPage":lambdaSensors?"lambdaSensorsPage":triggerHome?"triggerHomePage":ecuSupply?"ecuSupplyPage":userTable>0?"userTablePage":scriptPage>0?"userScriptsPage":mathIndex>0?"mathPage":internalIndex>0?"internalOutputsPage":filterCodes?"filterCodesPage":engineCounters?"engineCountersPage":sensorCalibration?"sensorCalibrationPage":canOutput>0?"canOutputPage":canInput>0?"canInputPage":canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
-        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0||sensorCalibration||engineCounters||filterCodes||internalIndex>0||mathIndex>0||scriptPage>0||userTable>0||ecuSupply||triggerHome||lambdaSensors||pulseInput>0||analogInput>0||accelerometer||egtSensors||airCon||alternator||bsd||waterpump||powerHold||starterMotor)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0||sensorCalibration||engineCounters||filterCodes||internalIndex>0||mathIndex>0||scriptPage>0||userTable>0||ecuSupply||triggerHome||lambdaSensors||pulseInput>0||analogInput>0||accelerometer||egtSensors||airCon||alternator||bsd||waterpump||powerHold||starterMotor||speedometer)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
-        var file=engineCounters||preferenceFile==null?null:Path.ChangeExtension(preferenceFile,starterMotor?"starter-motor.json":powerHold?"power-hold.json":bsd?"bsd.json":waterpump?"waterpump.json":alternator?"alternator.json":airCon?"aircon.json":egtSensors?"egt-sensors.json":accelerometer?"accelerometer.json":analogInput>0?$"analog-input-{analogInput}.json":pulseInput>0?$"pulse-input-{pulseInput}.json":lambdaSensors?"lambda-sensors.json":triggerHome?"trigger-home.json":ecuSupply?"ecu-supply.json":userTable>0?$"user-table-{userTable}.json":scriptPage>0?$"user-scripts-{scriptPage}.json":mathIndex>0?$"math-channel-{mathIndex}.json":internalIndex>0?$"internal-output-{internalIndex}.json":filterCodes?"advanced-filters.json":sensorCalibration?"advanced-calibration.json":canOutput>0?$"can-output-{canOutput}.json":canInput>0?$"can-input-{canInput}.json":canTool>=0?$"can-tool-{canTool}.json":obdInput?"can-obd2-input.json":protocols?"can-protocols.json":modules?"can-modules.json":canSettings?"can-bus-settings.json":targetSlip?"target-slip.json":tractionSetup?"traction-control-setup.json":distanceCounters?"distance-counters.json":speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
+        var file=engineCounters||preferenceFile==null?null:Path.ChangeExtension(preferenceFile,speedometer?"speedometer.json":starterMotor?"starter-motor.json":powerHold?"power-hold.json":bsd?"bsd.json":waterpump?"waterpump.json":alternator?"alternator.json":airCon?"aircon.json":egtSensors?"egt-sensors.json":accelerometer?"accelerometer.json":analogInput>0?$"analog-input-{analogInput}.json":pulseInput>0?$"pulse-input-{pulseInput}.json":lambdaSensors?"lambda-sensors.json":triggerHome?"trigger-home.json":ecuSupply?"ecu-supply.json":userTable>0?$"user-table-{userTable}.json":scriptPage>0?$"user-scripts-{scriptPage}.json":mathIndex>0?$"math-channel-{mathIndex}.json":internalIndex>0?$"internal-output-{internalIndex}.json":filterCodes?"advanced-filters.json":sensorCalibration?"advanced-calibration.json":canOutput>0?$"can-output-{canOutput}.json":canInput>0?$"can-input-{canInput}.json":canTool>=0?$"can-tool-{canTool}.json":obdInput?"can-obd2-input.json":protocols?"can-protocols.json":modules?"can-modules.json":canSettings?"can-bus-settings.json":targetSlip?"target-slip.json":tractionSetup?"traction-control-setup.json":distanceCounters?"distance-counters.json":speedLimit?"speed-limiter.json":sensorSetup?"sensor-setup.json":wheelSetup?"wheel-setup.json":speedGear?"speed-gear.json":power?"power-management.json":blip?"throttle-blip.json":shiftcut?"shiftcut.json":rolling?"rolling-launch.json":launch?"launch.json":(power||antiLag)?"anti-lag.json":targetMode?"boost-targets.json":solenoids?"boost-solenoids.json":pid?"boost-pid.json":"boost-open.json");
         var model=new OpenBoostData();
         var source=file;
         if(source!=null && File.Exists(source)){
@@ -69,7 +69,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,starterMotor?HelpTopic.StarterMotor:pumpPwm?HelpTopic.PumpPwm:pumpRelay?HelpTopic.PumpRelay:powerHold?HelpTopic.PowerHold:bsd||waterpump?HelpTopic.Bsd:alternator?HelpTopic.Alternator:airCon?HelpTopic.AirCon:egtSensors?HelpTopic.EgtSensors:accelerometer?HelpTopic.Accelerometer:analogInput>0?HelpTopic.AnalogInputs:pulseInput>0?HelpTopic.PulseInputs:lambdaSensors?HelpTopic.LambdaSensors:triggerHome?HelpTopic.TriggerHome:userTable>0?HelpTopic.UserTables:scriptPage>0?ScriptHelp[scriptPage-1]:mathIndex>13?HelpTopic.RateChange:mathIndex>10?HelpTopic.BitBuilder:mathIndex>0?HelpTopic.MathChannels:internalIndex>0?HelpTopic.InternalOutputs:filterCodes?HelpTopic.FilterCodes:sensorCalibration?HelpTopic.SensorCalibration:canOutput>0?HelpTopic.CanOutput:canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,speedometer?HelpTopic.Speedometer:starterMotor?HelpTopic.StarterMotor:pumpPwm?HelpTopic.PumpPwm:pumpRelay?HelpTopic.PumpRelay:powerHold?HelpTopic.PowerHold:bsd||waterpump?HelpTopic.Bsd:alternator?HelpTopic.Alternator:airCon?HelpTopic.AirCon:egtSensors?HelpTopic.EgtSensors:accelerometer?HelpTopic.Accelerometer:analogInput>0?HelpTopic.AnalogInputs:pulseInput>0?HelpTopic.PulseInputs:lambdaSensors?HelpTopic.LambdaSensors:triggerHome?HelpTopic.TriggerHome:userTable>0?HelpTopic.UserTables:scriptPage>0?ScriptHelp[scriptPage-1]:mathIndex>13?HelpTopic.RateChange:mathIndex>10?HelpTopic.BitBuilder:mathIndex>0?HelpTopic.MathChannels:internalIndex>0?HelpTopic.InternalOutputs:filterCodes?HelpTopic.FilterCodes:sensorCalibration?HelpTopic.SensorCalibration:canOutput>0?HelpTopic.CanOutput:canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -81,7 +81,7 @@ internal sealed partial class StartWindow
             return data[key]=n;
         }
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
-            var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
+            var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
             c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
             c.SelectedIndexChanged+=(_,_)=>{data[key]=c.SelectedIndex;Save();};
             row.Controls.Add(c);return c;
@@ -89,7 +89,7 @@ internal sealed partial class StartWindow
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
             var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
-                Left=(triggerHome||sensorSetup||speedGear||power||waterpump)&&x==200&&y==0?244:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
+                Left=(triggerHome||sensorSetup||speedGear||power||waterpump||speedometer)&&x==200&&y==0?244:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
             owner.Controls.Add(n);return n;
         }
@@ -103,14 +103,14 @@ internal sealed partial class StartWindow
         }
         Panel Row(string text,string unit="",Func<bool>? show=null){
             var row=new Panel{Left=10,Width=680,Height=25};
-            if(!accelerometer||text.Length!=0)row.Controls.Add(Caption(text,0,0,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump)?218:174,23));if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump)?220:176,0);
+            if(!accelerometer||text.Length!=0)row.Controls.Add(Caption(text,0,0,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?218:174,23));if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?220:176,0);
             if(launch&&unit.Length>50){
                 row.Height=41;
                 var note=Caption(unit,306,0,370,40);
                 note.AutoEllipsis=false;
                 note.TextAlign=ContentAlignment.TopLeft;
                 row.Controls.Add(note);
-            }else if(unit!="")row.Controls.Add(Caption(unit,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump)?350:306,0,315,23));
+            }else if(unit!="")row.Controls.Add(Caption(unit,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?350:306,0,315,23));
             groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
         }
         TableFrame Table(string text,int height,Func<bool>? show=null){
@@ -294,7 +294,52 @@ internal sealed partial class StartWindow
             row.Controls.Add(button);
             button.BringToFront();
         }
-        if(starterMotor){
+        void OutputSource(Panel row,string key,string initial){
+            var display=new TextBox{Name=key,ReadOnly=true,Text=model.Labels.GetValueOrDefault(key,initial),Left=speedometer?244:200,Width=speedometer?190:260};
+            var choose=new Button{Name=key+"Pick",Left=speedometer?436:462,Width=32,Height=23,Text="...",FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
+            choose.Click+=(_,_)=>{
+                if(PickChannel() is string channel){
+                    display.Text=channel;model.Labels[key]=channel;Save();
+                }
+            };
+            row.Controls.AddRange([display,choose]);
+        }
+        if(speedometer){
+            Section("Speedometer output");
+            var speedoMode=Pick(Row("Enable Speedometer output"),"speedoMode",0,"Disabled","Enabled","Test mode");
+            bool SpeedoOn()=>speedoMode.SelectedIndex>0;
+            Cell(Row("Pulses per km","",SpeedoOn),"speedoPulses",1000,0,0,65535);
+            Pick(Row("Output frequency multiplier","",SpeedoOn),"speedoMultiplier",0,"1x","10x");
+            var speedoCalibration=Pick(Row("Calibration mode","",SpeedoOn),"speedoCalibration",0,"Single value","Table");
+            Cell(Row("Speedometer adjustment","+/- %",()=>SpeedoOn()&&speedoCalibration.SelectedIndex==0),"speedoFixed",0,1,-3276.8m,3276.7m);
+            var speedoTable=Table("Speedometer adjustment table",124,()=>SpeedoOn()&&speedoCalibration.SelectedIndex==1);
+            AttachAxes(speedoTable,"speedoAdjust",()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
+                Unit="(+/- %)",Digits=1,Min=-3276.8m,Max=3276.7m},Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.Speedometer);
+            Section("Speedometer Test",()=>speedoMode.SelectedIndex==2);
+            var speedoTestRow=Row("Output Speed","km/h");
+            speedoTestRow.Controls[1].Visible=false;
+            Cell(speedoTestRow,"speedoTest",0,1,0,6553.5m);
+            Section("Speedometer Sweep",SpeedoOn);
+            var speedoSweep=Pick(Row("Sweep Speedometer"),"speedoSweep",0,["Disabled","Enabled","Enabled with a 1.5 sec activation delay","Enabled with a 3 sec activation delay","Enabled with a 5 sec activation delay"]);
+            speedoSweep.Width=290;
+            Cell(Row("Sweep Max Speed","km/h",()=>speedoSweep.SelectedIndex!=0),"speedoMax",0,1,0,6553.5m);
+            Section("Speedometer Value Presentation",SpeedoOn);
+            var presentations=new List<ComboBox>();
+            for(int i=1;i<=3;i++)
+                presentations.Add(Pick(Row($"Value Presentation {i}"),$"speedoShow{i}",0,["Disabled","Enabled, by value change","Enabled, by digital input"]));
+            foreach(var selector in presentations){
+                var key=selector.Name;
+                Section("Speedometer Value Presentation "+key[^1],()=>SpeedoOn()&&selector.SelectedIndex!=0);
+                Cell(Row("Hold Time","sec"),key+"Hold",1,1,0,6553.5m);
+                OutputSource(Row("RealTime Data Value"),key+"Source","Tune Selector");
+                Cell(Row("Min RealTime Data Value"),key+"Min",1,0,int.MinValue,int.MaxValue);
+                Cell(Row("Max RealTime Data Value"),key+"Max",10,0,int.MinValue,int.MaxValue);
+                Cell(Row("Speed for MIN RealTime Data Value","km/h"),key+"Low",10,1,0,6553.5m);
+                Cell(Row("Speed for MAX RealTime Data Value","km/h"),key+"High",100,1,0,6553.5m);
+            }
+            foreach(var option in presentations.Append(speedoMode).Append(speedoCalibration).Append(speedoSweep))
+                option.SelectedIndexChanged+=(_,_)=>Arrange();
+        }else if(starterMotor){
             Section("Starter motor control");
             var starterMode=Pick(Row("Control mode"),"starterMode",1,"Manual starter control","Auto engine start button");
             starterMode.Width=220;
@@ -1123,16 +1168,6 @@ internal sealed partial class StartWindow
             rateBox.Width=300;
             rateBox.AutoCompleteSource=AutoCompleteSource.ListItems;
             rateBox.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
-            void OutputSource(Panel row,string key,string initial){
-                var display=new TextBox{Name=key,ReadOnly=true,Text=model.Labels.GetValueOrDefault(key,initial),Left=200,Width=260};
-                var choose=new Button{Name=key+"Pick",Left=462,Width=32,Height=23,Text="...",FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
-                choose.Click+=(_,_)=>{
-                    if(PickChannel() is string channel){
-                        display.Text=channel;model.Labels[key]=channel;Save();
-                    }
-                };
-                row.Controls.AddRange([display,choose]);
-            }
             OutputSource(Row("Trigger RT-value","",()=>rateBox.SelectedIndex is >=7 and <=14),"coTrigger","TPS input voltage");
             string[] formats=["Variable - signed 8 bit","Variable - unsigned 8 bit","Variable - signed 16 bit","Variable - unsigned 16 bit","Variable - signed 32 bit","Variable - unsigned 32 bit","Fixed value - signed 8 bit","Fixed value - unsigned 8 bit","Fixed value - signed 16 bit","Fixed value - unsigned 16 bit","Fixed value - signed 32 bit","Fixed value - unsigned 32 bit"];
             for(int j=1;j<=8;j++){
