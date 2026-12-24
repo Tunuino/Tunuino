@@ -1204,6 +1204,11 @@ internal static class StartChecks
                Find("outValueVirtual12").Text!="Disabled"||Find("outTestGP1").Enabled)throw new InvalidOperationException("Output banks");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"outputs.png"));
+                var outputScroll=(Panel)Find("outValueGP1").Parent!.Parent!.Parent!;
+                outputScroll.AutoScrollPosition=new Point(0,outputScroll.DisplayRectangle.Height);
+                if(!Find("outValueVirtual12").Visible)throw new InvalidOperationException("Output scroll to last row");
+                outputScroll.AutoScrollPosition=Point.Empty;
+                if(!Find("outValueGP1").Visible)throw new InvalidOperationException("Output scroll to first row");
                 var outputTree=tree.Nodes[12];
                 if(outputTree.Nodes.Count!=2)throw new InvalidOperationException("Unexpected default output pages");
                 form.AssignOutput("GP1","Electric waterpump control (on/off)");

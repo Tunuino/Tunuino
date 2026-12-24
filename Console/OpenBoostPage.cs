@@ -85,6 +85,10 @@ internal sealed partial class StartWindow
         bool syncPulse=syncNumber>0;
         string heading=extraIgnition>0?"Extra Ignition table "+extraIgnition:extraFuel>0?"Extra Fuel table "+extraFuel:lambdaTable?"Lambda table":ignitionTable?"Ignition angle table":fuelTable?"Fuel table":injectorResistance?"Injector resistance":shutoffCylinders>0?"Temporary cylinder shutoff":testCylinders>0?"Injection and ignition output test":waterMeth?"Water/Methanol Injection":tdcPulse?"TDC Pulse":syncPulse?$"Sync Pulse Out {syncNumber}":speedometer?"Speedometer output":starterMotor?"Starter motor control":powerHold?"Power hold":bsd?"BSD Protocol Input 1":waterpump?"Waterpump Control":alternator?"Alternator control":airCon?"AirCon Control":egtSensors?"EGT sensors":accelerometer?"Accelerometer":analogInput>0?$"AIN {analogInput}":pulseInput>0?$"Pulse {pulseInput}":lambdaSensors?"Lambda Sensors":triggerHome?"Trigger/Home inputs":ecuSupply?"ECU Supply":userTable>0?$"User table {userTable}":scriptPage>0?ScriptPages[scriptPage-1]:mathIndex>13?$"Rate of change {mathIndex-13}":mathIndex>10?$"Bit Builder {mathIndex-10}":mathIndex>0?$"Math channel {mathIndex}":internalIndex==25?"Virtual digital inputs":internalIndex>0?$"Internal output {internalIndex}":filterCodes?"Filters/error codes":engineCounters?"Engine counters":sensorCalibration?"Calibration":canOutput>0?$"CAN Output {canOutput}":canInput>0?$"CAN input value {canInput}":canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
         var page=new Panel{Name=extraIgnition>0?"extraIgnitionPage"+extraIgnition:extraFuel>0?"extraFuelPage"+extraFuel:lambdaTable?"lambdaTablePage":ignitionTable?"ignitionTablePage":fuelTable?"fuelTablePage":injectorResistance?"injectorResistancePage":shutoffCylinders>0?"cylinderShutoffPage":testCylinders>0?"injectionTestPage":waterMeth?"waterMethPage":tdcPulse?"tdcPulsePage":syncPulse?"syncPulsePage":speedometer?"speedometerPage":starterMotor?"starterMotorPage":powerHold?"powerHoldPage":bsd?"bsdPage":waterpump?"waterpumpPage":alternator?"alternatorPage":airCon?"airConPage":egtSensors?"egtSensorsPage":accelerometer?"accelerometerPage":analogInput>0?"analogInputPage":pulseInput>0?"pulseInputPage":lambdaSensors?"lambdaSensorsPage":triggerHome?"triggerHomePage":ecuSupply?"ecuSupplyPage":userTable>0?"userTablePage":scriptPage>0?"userScriptsPage":mathIndex>0?"mathPage":internalIndex>0?"internalOutputsPage":filterCodes?"filterCodesPage":engineCounters?"engineCountersPage":sensorCalibration?"sensorCalibrationPage":canOutput>0?"canOutputPage":canInput>0?"canInputPage":canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
+        // Keep inherited styles stable across attach, parking and restore.
+        page.Font=Font;
+        page.ForeColor=ForeColor;
+        page.BackColor=workspace.BackColor;
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
         scroll.SuspendLayout();
         var title=Caption(heading,0,0,500,26);
@@ -121,7 +125,7 @@ internal sealed partial class StartWindow
             finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
         Panel Group(string text){
-            var box=new Panel {BackColor=PanelColor,Width=710,Visible=false};
+            var box=new Panel {Font=Font,ForeColor=ForeColor,BackColor=PanelColor,Width=710,Visible=false};
             var label=Caption(text,10,0,500,18);
             label.AutoSize=true;label.Padding=new Padding(5,0,5,0);
             box.Controls.Add(label);
@@ -178,7 +182,7 @@ internal sealed partial class StartWindow
         Panel Row(string text,string unit="",Func<bool>? show=null){
             bool wide=triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer;
             bool multiline=launch&&unit.Length>50;
-            var row=new SettingRow(text,multiline?"":unit,wide){Left=10,Width=680,Height=25};
+            var row=new SettingRow(text,multiline?"":unit,wide){Font=Font,ForeColor=ForeColor,Left=10,Width=680,Height=25};
             if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,wide?220:176,0);
             if(multiline){
                 row.Height=41;

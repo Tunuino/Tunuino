@@ -159,13 +159,33 @@ internal sealed partial class StartWindow
             var caption=Caption(name,10,0,220,18);caption.AutoSize=true;caption.Padding=new Padding(5,0,5,0);box.Controls.Add(caption);
             box.Paint+=(_,e)=>{using var pen=new Pen(Accent,1.4f);e.Graphics.DrawRoundedRectangle(pen,new Rectangle(1,8,box.Width-3,box.Height-10),new Size(7,7));};
             box.Resize+=(_,_)=>box.Invalidate();
+            // Keep assignment models and scroll extents intact. Create child windows
+            // only as each four-row block approaches the visible region.
+            Panel block=null!;
             for(int i=1;i<=count;i++){
+                if((i-1)%4==0){
+                    var part=new Panel{Left=0,Top=22+(i-1)*26,Width=680,Height=26*Math.Min(4,count-i+1),Visible=false};
+                    block=part;
+                    box.Controls.Add(part);
+                    void Reveal(object? sender,EventArgs args){
+                        if(!scroll.Visible||part.Visible||part.IsDisposed)return;
+                        int y0=box.Top+part.Top;
+                        if(y0>=scroll.ClientSize.Height+26||y0+part.Height<=-26)return;
+                        box.LocationChanged-=Reveal;
+                        scroll.Resize-=Reveal;
+                        scroll.VisibleChanged-=Reveal;
+                        part.Visible=true;
+                    }
+                    box.LocationChanged+=Reveal;
+                    scroll.Resize+=Reveal;
+                    scroll.VisibleChanged+=Reveal;
+                }
                 string id=bank+i;
-                int y=22+(i-1)*26;
+                int y=((i-1)%4)*26;
                 string label=bank switch{"Virtual"=>$"Virtual Output {i} function","GP"=>$"GP Out {i}",_=>$"{bank} out {i}"};
-                box.Controls.Add(Caption(label,10,y,148,23));
+                block.Controls.Add(Caption(label,10,y,148,23));
                 if(bank!="Virtual"){
-                    var hint=Caption("?",160,y,18,23);hint.ForeColor=Color.DeepSkyBlue;BindHelp(hint,HelpTopic.OutputConfig);box.Controls.Add(hint);
+                    var hint=Caption("?",160,y,18,23);hint.ForeColor=Color.DeepSkyBlue;BindHelp(hint,HelpTopic.OutputConfig);block.Controls.Add(hint);
                 }
                 var value=Caption(initial,180,y,254,23);value.Name="outValue"+id;value.BackColor=Color.WhiteSmoke;value.ForeColor=Color.Black;
                 value.AutoEllipsis=true;value.Cursor=Cursors.Hand;
@@ -173,7 +193,7 @@ internal sealed partial class StartWindow
                 var select=Command("select...",461,y,70);select.Name="outSelect"+id;
                 var test=Command("Test",572,y,48);test.Name="outTest"+id;test.Enabled=false;
                 var help=Command("Help",624,y,49);
-                box.Controls.AddRange([value,clear,select,Caption("---",537,y,32,23),test,help]);
+                block.Controls.AddRange([value,clear,select,Caption("---",537,y,32,23),test,help]);
                 rows.Add(id,(bank,value,clear,test));outputAssignments.Add(id,initial);
                 void Pick(object? sender,EventArgs args){
                     using var dialog=new OutputPicker(bank,outputAssignments[id]);
