@@ -471,6 +471,8 @@ internal sealed partial class StartWindow : Form
         var diagnostics=tree.Nodes.Add(L("tp0"));
         var celPage=ErrorCodesPage(out var celTitle);
         var celNode=diagnostics.Nodes.Add(celTitle);
+        var outputTestNode=diagnostics.Nodes.Add("Injection and ignition output test");
+        var outputTestHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
             diagnostics.Expand();
@@ -825,6 +827,15 @@ internal sealed partial class StartWindow : Form
             advancedPage.Visible=tree.SelectedNode==advanced;
             injectionPage.Visible=tree.SelectedNode==injectionNode;
             celPage.Visible=tree.SelectedNode==celNode;
+            bool viewTest=tree.SelectedNode==outputTestNode;
+            if(viewTest&&outputTestHost.Controls.Count==0){
+                int testCount=((ComboBox)editor.Controls.Find("count",true).Single()).SelectedIndex+1;
+                var testPage=OpenBoostPage(testCylinders:Math.Max(1,testCount));
+                outputTestHost.Controls.Add(testPage);
+                testPage.Visible=true;
+            }
+            outputTestHost.Visible=viewTest;
+            if(!viewTest&&outputTestHost.Controls.Count>0)outputTestHost.Controls[0].Dispose();
             problemsPage.Visible=tree.SelectedNode==problemsNode;
             accPage.Visible=tree.SelectedNode==accNode;
             baroPage.Visible=tree.SelectedNode==baroNode;
@@ -976,6 +987,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(warningPage);
         Controls.Add(advancedPage);
         Controls.Add(celPage);
+        Controls.Add(outputTestHost);
         Controls.Add(problemsPage);
         Controls.Add(accPage);
         Controls.Add(baroPage);
