@@ -55,6 +55,7 @@ internal sealed partial class StartWindow
             recent.Add((host,index,child));
             Trim();
         }
+        internal bool Contains(Panel host,int index)=>recent.Exists(x=>x.host==host&&x.index==index&&!x.editor.IsDisposed);
         internal bool Restore(Panel host,int index=0){
             int pos=recent.FindIndex(x=>x.host==host && x.index==index);
             if(pos<0)return false;

@@ -2565,6 +2565,8 @@ internal static class StartChecks
                 analogNodes.Expand();
                 for(int channel=1;channel<=15;channel++){
                     tree.SelectedNode=analogNodes.Nodes[channel-1];Application.DoEvents();
+                    if(channel==1)Find("aiDescription").Text="AIN 1 only";
+                    if(channel>1&&Find("aiDescription").Text=="AIN 1 only")throw new InvalidOperationException("AIN description isolation");
                     if(FilterPick("aiPull").Enabled||FilterPick("aiPull").Text!=(channel>11?"Fixed 2.7k pullup":"No pullup resistor")||FilterPick("aiFunction").Items.Count!=76||FilterPick("aiSensor").Items.Count!=77||
                         FilterPick("aiDigital").Items.Count!=167||Find("aiSensor").Visible||!Find("aiFunction").Visible)
                         throw new InvalidOperationException("AIN "+channel);
@@ -2584,7 +2586,7 @@ internal static class StartChecks
                 FilterPick("aiLatch").SelectedIndex=3;
                 if(!Find("aiDigital2").Visible||Find("aiFunction").Visible)throw new InvalidOperationException("AIN latch");
                 tree.SelectedNode=analogNodes.Nodes[0];Application.DoEvents();
-                if(FilterPick("aiMode").SelectedIndex!=0)throw new InvalidOperationException("AIN isolation");
+                if(FilterPick("aiMode").SelectedIndex!=0||Find("aiDescription").Text!="AIN 1 only")throw new InvalidOperationException("AIN isolation");
                 tree.SelectedNode=analogNodes.Nodes[14];Application.DoEvents();
                 if(!Find("aiDigital2").Visible)throw new InvalidOperationException("AIN persistence");
                 analogNodes.Collapse();

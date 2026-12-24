@@ -898,15 +898,26 @@ internal sealed partial class StartWindow : Form
         void SelectAnalogInput(){
             int next=tree.SelectedNode?.Parent==analogInputsGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedAnalogInput)return;
-            recentEditors.Park(analogInputsHost,selectedAnalogInput);
+            var previous=selectedAnalogInput;
             selectedAnalogInput=next;
+            if(previous!=0&&next!=0&&!recentEditors.Contains(analogInputsHost,next)&&
+                analogInputsHost.Controls[0].Tag is Action<int> bind){
+                bind(next);
+                return;
+            }
+            if(previous!=0)recentEditors.Park(analogInputsHost,analogInputsHost.Controls[0].Tag is Action<int>?0:previous);
             ShowPage(analogInputsHost,next!=0);
-            if(next==0 || recentEditors.Restore(analogInputsHost,next))return;
+            if(next==0||recentEditors.Restore(analogInputsHost,next))return;
+            if(recentEditors.Restore(analogInputsHost,0)){
+                ((Action<int>)analogInputsHost.Controls[0].Tag!)(next);
+                return;
+            }
             var content=OpenBoostPage(analogInput:next);
             var modeA=(ComboBox)content.Controls.Find("aiMode",true).Single();
             var funcA=(ComboBox)content.Controls.Find("aiFunction",true).Single();
             void ReadAnalog(object? sender,EventArgs args){
-                tuneAnalog[next-1]=modeA.SelectedIndex==0&&funcA.SelectedIndex>0?funcA.Text:"";
+                if(selectedAnalogInput==0||content.Parent!=analogInputsHost)return;
+                tuneAnalog[selectedAnalogInput-1]=modeA.SelectedIndex==0&&funcA.SelectedIndex>0?funcA.Text:"";
                 ValidateTune();
             }
             modeA.SelectedIndexChanged+=ReadAnalog;funcA.SelectedIndexChanged+=ReadAnalog;

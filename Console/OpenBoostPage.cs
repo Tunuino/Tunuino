@@ -169,7 +169,7 @@ internal sealed partial class StartWindow
             row.Controls.Add(box);return box;
         }
         bool bindingChannel=false;
-        var reloadFields=canOutput>0?new List<Action>():null;
+        var reloadFields=canOutput>0||analogInput>0?new List<Action>():null;
         void BindChannels(int current,string prefix,Action<int> update){
             var cache=new Dictionary<int,(OpenBoostData settings,bool enabled,string message)>();
             page.Tag=(Action<int>)(next=>{
@@ -919,7 +919,8 @@ internal sealed partial class StartWindow
                 var r=Row(title,"",show);
                 r.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 var field=new TextBox{Name=key,Left=200,Width=155,Text=model.Labels.GetValueOrDefault(key,initial)};
-                field.TextChanged+=(_,_)=>{model.Labels[key]=field.Text;Save();};
+                reloadFields!.Add(()=>field.Text=model.Labels.GetValueOrDefault(key,initial));
+                field.TextChanged+=(_,_)=>{if(bindingChannel)return;model.Labels[key]=field.Text;Save();};
                 r.Controls.Add(field);
             }
             Button AiButton(Panel owner,string title,int x,Action? action){
@@ -939,6 +940,7 @@ internal sealed partial class StartWindow
             }
             var ainPin=AnalogPins[analogInput-1];
             Section($"Analog input {analogInput}     {ainPin}");
+            var inputTitle=groups[^1].box.Controls.OfType<Label>().First();
             AiText("Description","aiDescription","");
             var aiMode=Pick(Row("Use as"),"aiMode",0,["Analog input","Digital input"]);
             var fixedPull=new ComboBox{Name="aiPull",Left=200,Width=200,Enabled=false,DropDownStyle=ComboBoxStyle.DropDownList};
@@ -951,7 +953,7 @@ internal sealed partial class StartWindow
             bool second=data.GetValueOrDefault("aiLatch")==3;
             AiList("Function 2","aiDigital2",AnalogDigital,true,()=>second);
             var aiLatch=AiList("Latch","aiLatch",["None (active while the input is active)","Push: on, Push: off","Push: on, Long push: off","Push: on, Long push: function 2 on, Push: both off"]);
-            aiLatch.SelectedIndexChanged+=(_,_)=>{second=aiLatch.SelectedIndex==3;Arrange();};
+            aiLatch.SelectedIndexChanged+=(_,_)=>{second=aiLatch.SelectedIndex==3;if(!bindingChannel)Arrange();};
             Section("Analog input",()=>aiMode.SelectedIndex==0);
             var aiFunction=AiList("Function","aiFunction",AnalogFunctions);
             bool Assigned()=>aiMode.SelectedIndex==0&&aiFunction.SelectedIndex>0;
@@ -1016,9 +1018,13 @@ internal sealed partial class StartWindow
             var aiFail=Cell(aiFailRow,"aiFail",25,1,-3276.8m,3276.7m);
             var aiFailUnit=Caption(Units(),305,0,130,23);
             aiFailRow.Controls.Add(aiFailUnit);
-            void AiRefresh(){
+            void AiRefresh(bool loading=false){
+                if(bindingChannel&&!loading)return;
                 aiSuffix.Text=aiFailUnit.Text=Units();
                 if(Assigned()&&aiSensor.SelectedIndex==0){
+                    // Never rebind a live calibration grid to another pin.
+                    page.Tag=null;
+                    reloadFields=null;
                     if(Ntc())_=ntcCurve.Value;
                     else _=linearCurve.Value;
                 }
@@ -1030,6 +1036,7 @@ internal sealed partial class StartWindow
                 Arrange();
             }
             aiFunction.SelectedIndexChanged+=(_,_)=>{
+                if(bindingChannel)return;
                 int f=aiFunction.SelectedIndex;
                 aiSmooth.SelectedIndex=f==1?0:2;
                 aiUnit.SelectedIndex=f is 1 or 16 or 19 or (>=26 and <=34) or 36 or 37 or 44 or 48 or 70?1:0;
@@ -1037,6 +1044,16 @@ internal sealed partial class StartWindow
             };
             foreach(var field in new[]{aiMode,aiSensor,aiResolution,aiUnit,aiErrors})field.SelectedIndexChanged+=(_,_)=>AiRefresh();
             if(page.Controls.Find("aiCustomUnit",true).FirstOrDefault() is TextBox unitText)unitText.TextChanged+=(_,_)=>AiRefresh();
+            BindChannels(analogInput,"analog-input",next=>{
+                analogInput=next;
+                var pin=AnalogPins[next-1];
+                page.Text=title.Text=$"AIN {next}";
+                inputTitle.Text=$"Analog input {next}     {pin}";
+                fixedPull.Items[0]=pin.IsTemperature?"Fixed 2.7k pullup":"No pullup resistor";
+                fixedPull.SelectedIndex=0;
+                foreach(var reload in reloadFields!)reload();
+                AiRefresh(true);
+            });
             AiRefresh();
         }else if(pulseInput>0){
             var pulsePin=PulsePins[pulseInput-1];
