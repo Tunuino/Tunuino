@@ -482,7 +482,9 @@ internal sealed partial class StartWindow : Form
         int currentSyncPulse=0;
         var syncPulseHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var tdcPulseNode=new TreeNode("TDC Pulse");
+        var waterMethNode=new TreeNode("Water/Methanol Injection");
         var tdcPulseHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var waterMethHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var speedometerNode=new TreeNode("Speedometer output");
         var speedometerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var starterNode=new TreeNode("Starter motor control");
@@ -538,6 +540,12 @@ internal sealed partial class StartWindow : Form
             if(!showTdcPulse&&tdcPulseNode.Parent!=null){
                 if(tree.SelectedNode==tdcPulseNode)tree.SelectedNode=outputs.Nodes[0];
                 tdcPulseNode.Remove();
+            }
+            bool showWaterMeth=outputAssignments.Values.Contains("Water/Methanol injection system");
+            if(showWaterMeth&&waterMethNode.Parent==null)outputs.Nodes.Add(waterMethNode);
+            if(!showWaterMeth&&waterMethNode.Parent!=null){
+                if(tree.SelectedNode==waterMethNode)tree.SelectedNode=outputs.Nodes[0];
+                waterMethNode.Remove();
             }
             bool showSpeedometer=outputAssignments.Values.Contains("Speedometer output");
             if(showSpeedometer&&speedometerNode.Parent==null)outputs.Nodes.Add(speedometerNode);
@@ -912,6 +920,14 @@ internal sealed partial class StartWindow : Form
             }
             tdcPulseHost.Visible=viewingTdcPulse;
             if(!viewingTdcPulse&&tdcPulseHost.Controls.Count!=0)tdcPulseHost.Controls[0].Dispose();
+            bool viewingWaterMeth=tree.SelectedNode==waterMethNode;
+            if(viewingWaterMeth&&waterMethHost.Controls.Count==0){
+                var editorPage=OpenBoostPage(waterMeth:true);
+                waterMethHost.Controls.Add(editorPage);
+                editorPage.Visible=true;
+            }
+            waterMethHost.Visible=viewingWaterMeth;
+            if(!viewingWaterMeth&&waterMethHost.Controls.Count!=0)waterMethHost.Controls[0].Dispose();
             bool viewingSpeedometer=tree.SelectedNode==speedometerNode;
             if(viewingSpeedometer&&speedometerHost.Controls.Count==0){
                 var editorPage=OpenBoostPage(speedometer:true);
@@ -1019,6 +1035,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(bsdHost);Controls.Add(pumpHost);
         Controls.Add(syncPulseHost);
         Controls.Add(tdcPulseHost);
+        Controls.Add(waterMethHost);
         Controls.Add(speedometerHost);
         Controls.Add(starterHost);
         Controls.Add(alternatorHost);
