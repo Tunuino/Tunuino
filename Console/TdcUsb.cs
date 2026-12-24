@@ -89,6 +89,12 @@ internal sealed partial class StartWindow
                 (system==1 && h!=0))) throw new InvalidOperationException("Trigger/Home");
             return Request(p|(system==1?64:0),h,count,system==3?0:missing);
         }
+        // rusEFI-derived combined profiles store the cam track first.
+        // Keep the user's TRIGGER on the crank and CAM/HOME on the cam.
+        if(system is 4 or 41 or 81){
+            if(h==0) throw new InvalidOperationException("Pulse Inputs · Trigger, CAM/HOME sensor");
+            return system==4 ? Request(p,h,128,255) : Request(h,p,system==41?3:36,255);
+        }
         int id=system switch {
             27 when h==0=>46, 48=>121, 68=>112, 74=>26, 76 when h==0=>111,
             77=>110,83=>12,84=>23,86 when h==0=>95,
@@ -102,6 +108,24 @@ internal sealed partial class StartWindow
         string[] pins=new string[8];
         if(!TdcKey(0,0,0,60,2,4,pins).SequenceEqual(new byte[]{84,78,84,82,1,0,60,2}))throw new InvalidDataException();
         pins[1]="Trigger, CAM/HOME sensor";
+        foreach(var (system,id) in new[]{(4,128),(41,3),(81,36)}){
+            foreach(var pair in new[]{(1,2),(8,7),(3,6)}){
+                string[] inputs=new string[8];
+                inputs[pair.Item1-1]="Trigger, TRIGGER sensor";
+                void Reject(){
+                    try{TdcKey(system,0,0,60,2,4,inputs);}
+                    catch(InvalidOperationException){return;}
+                    throw new InvalidDataException("Trigger/Home routing");
+                }
+                Reject();
+                inputs[pair.Item2-1]="Trigger, CAM/HOME sensor";
+                var (a,b)=system==4?pair:(pair.Item2,pair.Item1);
+                if(!TdcKey(system,0,0,60,2,4,inputs).SequenceEqual(new byte[]{84,78,84,82,(byte)a,(byte)b,(byte)id,255}))
+                    throw new InvalidDataException("Trigger/Home packet");
+                inputs[3]="Trigger, CAM/HOME sensor";
+                Reject();
+            }
+        }
         var key=TdcKey(3,0,5,12,0,4,pins);
         if(!key.SequenceEqual(new byte[]{84,78,69,88,33,125,0,12}))throw new InvalidDataException();
         byte[] body=new byte[2056];
@@ -140,6 +164,7 @@ internal sealed partial class StartWindow
                 int Pick(string n)=>((ComboBox)Field(n)).SelectedIndex;
                 int Number(string n)=>(int)((NumericUpDown)Field(n)).Value;
                 int system=Pick("trDecoder");
+                if(system==4 && version<new Version(0,1,16))throw new InvalidOperationException("Alternating Trig/Home · 0.1.16");
                 if(system==3 && Pick("trMulti")==5 && version<new Version(0,1,15))throw new InvalidOperationException("CBR1000RR · 0.1.15");
                 byte[] Key()=>TdcKey(Pick("trDecoder"),Pick("trHome"),Pick("trMulti"),Number("trCount"),Number("trMissing"),
                     ((ComboBox)engine.Controls.Find("count",true).Single()).SelectedIndex+1,pins);
