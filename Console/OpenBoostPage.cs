@@ -13,7 +13,7 @@ internal sealed partial class StartWindow
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
     private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
     private string BoostTargetsTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, objetivos","de"=>"Ladedruckregelung, Sollwerte","fr"=>"Pression en boucle fermée, consignes",_=>"Closed Loop Boost, Targets"};
-    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0,int canOutput=0,bool sensorCalibration=false,bool engineCounters=false,bool filterCodes=false,int internalIndex=0,int mathIndex=0,int scriptPage=0,int userTable=0,bool ecuSupply=false,bool triggerHome=false,ComboBox? lambdaCount=null,int pulseInput=0,int analogInput=0,bool accelerometer=false,bool egtSensors=false,bool airCon=false,bool alternator=false,bool bsd=false,bool powerHold=false,bool waterpump=false,Action<int,string>? pulseChanged=null,Action<bool>? pumpChanged=null){
+    private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0,int canOutput=0,bool sensorCalibration=false,bool engineCounters=false,bool filterCodes=false,int internalIndex=0,int mathIndex=0,int scriptPage=0,int userTable=0,bool ecuSupply=false,bool triggerHome=false,ComboBox? lambdaCount=null,int pulseInput=0,int analogInput=0,bool accelerometer=false,bool egtSensors=false,bool airCon=false,bool alternator=false,bool bsd=false,bool powerHold=false,bool pumpRelay=false,bool waterpump=false,Action<int,string>? pulseChanged=null,Action<bool>? pumpChanged=null){
         bool lambdaSensors=lambdaCount!=null;
         string lang=language.Attribute("id")!.Value;
         bool modules=moduleTree!=null,protocols=protocolTree!=null;
@@ -69,7 +69,7 @@ internal sealed partial class StartWindow
         }
         void Help(Panel owner,int x,int y){
             var link=Caption("?",x,y,18,21);link.ForeColor=Color.DeepSkyBlue;
-            BindHelp(link,powerHold?HelpTopic.PowerHold:bsd||waterpump?HelpTopic.Bsd:alternator?HelpTopic.Alternator:airCon?HelpTopic.AirCon:egtSensors?HelpTopic.EgtSensors:accelerometer?HelpTopic.Accelerometer:analogInput>0?HelpTopic.AnalogInputs:pulseInput>0?HelpTopic.PulseInputs:lambdaSensors?HelpTopic.LambdaSensors:triggerHome?HelpTopic.TriggerHome:userTable>0?HelpTopic.UserTables:scriptPage>0?ScriptHelp[scriptPage-1]:mathIndex>13?HelpTopic.RateChange:mathIndex>10?HelpTopic.BitBuilder:mathIndex>0?HelpTopic.MathChannels:internalIndex>0?HelpTopic.InternalOutputs:filterCodes?HelpTopic.FilterCodes:sensorCalibration?HelpTopic.SensorCalibration:canOutput>0?HelpTopic.CanOutput:canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
+            BindHelp(link,pumpRelay?HelpTopic.PumpRelay:powerHold?HelpTopic.PowerHold:bsd||waterpump?HelpTopic.Bsd:alternator?HelpTopic.Alternator:airCon?HelpTopic.AirCon:egtSensors?HelpTopic.EgtSensors:accelerometer?HelpTopic.Accelerometer:analogInput>0?HelpTopic.AnalogInputs:pulseInput>0?HelpTopic.PulseInputs:lambdaSensors?HelpTopic.LambdaSensors:triggerHome?HelpTopic.TriggerHome:userTable>0?HelpTopic.UserTables:scriptPage>0?ScriptHelp[scriptPage-1]:mathIndex>13?HelpTopic.RateChange:mathIndex>10?HelpTopic.BitBuilder:mathIndex>0?HelpTopic.MathChannels:internalIndex>0?HelpTopic.InternalOutputs:filterCodes?HelpTopic.FilterCodes:sensorCalibration?HelpTopic.SensorCalibration:canOutput>0?HelpTopic.CanOutput:canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost);owner.Controls.Add(link);
         }
         Label Center(Panel owner,string text,int x,int y,int width){
             var label=Caption(text,x,y,width,20);label.TextAlign=ContentAlignment.MiddleCenter;
@@ -81,7 +81,7 @@ internal sealed partial class StartWindow
             return data[key]=n;
         }
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
-            var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
+            var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
             c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
             c.SelectedIndexChanged+=(_,_)=>{data[key]=c.SelectedIndex;Save();};
             row.Controls.Add(c);return c;
@@ -89,7 +89,7 @@ internal sealed partial class StartWindow
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
             var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
-                Left=(triggerHome||sensorSetup||speedGear||power)&&x==200&&y==0?244:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
+                Left=(triggerHome||sensorSetup||speedGear||power||waterpump)&&x==200&&y==0?244:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
             owner.Controls.Add(n);return n;
         }
@@ -103,14 +103,14 @@ internal sealed partial class StartWindow
         }
         Panel Row(string text,string unit="",Func<bool>? show=null){
             var row=new Panel{Left=10,Width=680,Height=25};
-            if(!accelerometer||text.Length!=0)row.Controls.Add(Caption(text,0,0,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold)?218:174,23));if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold)?220:176,0);
+            if(!accelerometer||text.Length!=0)row.Controls.Add(Caption(text,0,0,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump)?218:174,23));if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump)?220:176,0);
             if(launch&&unit.Length>50){
                 row.Height=41;
                 var note=Caption(unit,306,0,370,40);
                 note.AutoEllipsis=false;
                 note.TextAlign=ContentAlignment.TopLeft;
                 row.Controls.Add(note);
-            }else if(unit!="")row.Controls.Add(Caption(unit,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold)?350:306,0,315,23));
+            }else if(unit!="")row.Controls.Add(Caption(unit,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump)?350:306,0,315,23));
             groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
         }
         TableFrame Table(string text,int height,Func<bool>? show=null){
@@ -315,7 +315,7 @@ internal sealed partial class StartWindow
                 var frame=Table(label,124,()=>mode.SelectedIndex==1);
                 AttachAxes(frame,key,()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
                     Unit=bsd?"(V)":unit,Digits=digits,Min=bsd?0:-273.1m,Max=bsd?655.35m:3276.7m},
-                    Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.Bsd);
+                    Rectangle.Empty,Arrange,[],matrix:true,mapHelp:pumpRelay?HelpTopic.PumpRelay:HelpTopic.Bsd);
                 mode.SelectedIndexChanged+=(_,_)=>Arrange();
             }
             if(bsd){
@@ -331,15 +331,17 @@ internal sealed partial class StartWindow
                 Section("Waterpump Control");
                 BsdTarget("Target","Target temperature","pumpTarget","°C",80,1);
                 Cell(Row("Control band","+/- °C"),"pumpBand",3,1,0,3276.7m);
-                var pumpType=Pick(Row("PWM Output Type"),"pumpType",0,"Regular PWM","Pierburg CWA400","Pierburg CWA400 Inverted","BSD-bus control");
-                pumpType.Width=220;
-                Cell(Row("PWM Frequency","Hz",()=>pumpType.SelectedIndex==0),"pumpHz",150,0,1,65535);
-                pumpType.SelectedIndexChanged+=(_,_)=>Arrange();
-                Cell(Row("Min PWM duty","%"),"pumpMin",40,1,0,100);
-                Cell(Row("Max PWM duty","%"),"pumpMax",100,1,0,100);
+                if(!pumpRelay){
+                    var pumpType=Pick(Row("PWM Output Type"),"pumpType",0,"Regular PWM","Pierburg CWA400","Pierburg CWA400 Inverted","BSD-bus control");
+                    pumpType.Width=220;
+                    Cell(Row("PWM Frequency","Hz",()=>pumpType.SelectedIndex==0),"pumpHz",150,0,1,65535);
+                    pumpType.SelectedIndexChanged+=(_,_)=>Arrange();
+                    Cell(Row("Min PWM duty","%"),"pumpMin",40,1,0,100);
+                    Cell(Row("Max PWM duty","%"),"pumpMax",100,1,0,100);
+                }
                 Section("Warmup");
                 Pick(Row("Warmup method"),"pumpWarmup",0,"Pulse on/off","Constant duty");
-                Cell(Row("Warmup PWM duty","%"),"pumpDuty",60,1,0,100);
+                if(!pumpRelay)Cell(Row("Warmup PWM duty","%"),"pumpDuty",60,1,0,100);
                 Cell(Row("Off Below CLT","°C"),"pumpOff",0,1,-273.1m,3276.7m);
                 Cell(Row("Off Below CLT, engine not running","°C"),"pumpStopped",0,1,-273.1m,3276.7m);
                 Section("Bleeding");

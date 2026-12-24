@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -857,6 +857,39 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"outputs.png"));
                 var outputTree=tree.Nodes[12];
                 if(outputTree.Nodes.Count!=2)throw new InvalidOperationException("Unexpected default output pages");
+                form.AssignOutput("GP1","Electric waterpump control (on/off)");
+                if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="Waterpump Control"||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.PumpRelay)
+                    throw new InvalidOperationException("Relay pump navigation");
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                var relayMode=(ComboBox)Find("pumpTargetMode");
+                var relayWarmup=(ComboBox)Find("pumpWarmup");
+                var relayFixed=(NumericUpDown)Find("pumpTargetFixed");
+                if(relayMode.Text!="Fixed value"||relayWarmup.Text!="Pulse on/off"||relayFixed.Value!=80||
+                    ((NumericUpDown)Find("pumpBand")).Value!=3||((NumericUpDown)Find("pumpOff")).Value!=0||
+                    ((NumericUpDown)Find("pumpStopped")).Value!=0||Find("pumpStart").Enabled||Find("pumpStop").Enabled)
+                    throw new InvalidOperationException("Relay pump defaults");
+                Capture(form,Path.Combine(directory,"pump-relay.png"));
+                relayWarmup.SelectedIndex=1;relayMode.SelectedIndex=1;Application.DoEvents();
+                var relayCell=(NumericUpDown)Find("pumpTargetExtraValue0");
+                if(relayWarmup.Text!="Constant duty"||relayFixed.Visible||!relayCell.Visible||relayCell.Value!=0||
+                    relayCell.DecimalPlaces!=1||relayCell.ContextMenuStrip==null||
+                    new[]{"pumpType","pumpHz","pumpMin","pumpMax","pumpDuty"}.Any(k=>form.Controls.Find(k,true).Length!=0))
+                    throw new InvalidOperationException("Relay pump table");
+                Capture(form,Path.Combine(directory,"pump-relay-table.png"));
+                ((StartWindow.AxisButton)Find("pumpTargetExtraExpandedXSlot")).AddSource("RPM");
+                ((StartWindow.AxisButton)Find("pumpTargetExtraExpandedYSlot")).AddSource("Throttle position (%)");
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("pumpTargetExtraView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("pumpTargetExtraGraph").Visible!=(view!=0))throw new InvalidOperationException("Relay pump view");
+                }
+                relayMode.SelectedIndex=0;
+                tree.SelectedNode=outputTree.Nodes[0];Application.DoEvents();
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                if(Find("pumpWarmup").Text!="Constant duty"||((NumericUpDown)Find("pumpTargetFixed")).Value!=80)
+                    throw new InvalidOperationException("Relay pump persistence");
+                ((ComboBox)Find("pumpWarmup")).SelectedIndex=0;
+                form.AssignOutput("GP1","Disabled");Application.DoEvents();
+                if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Relay pump removal");
                 form.AssignOutput("GP1","AC magnetic clutch");
                 if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="AirCon Control")throw new InvalidOperationException("AirCon assignment");
                 tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
