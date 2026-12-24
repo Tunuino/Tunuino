@@ -4,6 +4,23 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
+    private sealed class ScriptValueRow : Panel
+    {
+        private readonly string caption;
+        public ScriptValueRow(int slot){
+            DoubleBuffered=true;
+            caption=$"RT-Val {slot} name";
+            AccessibleName=caption;
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            base.OnPaint(e);
+            void Draw(string value,int x,int width)=>TextRenderer.DrawText(e.Graphics,value,Font,
+                new Rectangle(x,0,width,23),ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix);
+            Draw(caption,0,115);
+            Draw("Unit:",251,41);
+            Draw("Scale:",405,45);
+        }
+    }
     private sealed class OpenBoostData
     {
         public Dictionary<string,decimal> Values {get;set;}=new();
@@ -1165,19 +1182,21 @@ internal sealed partial class StartWindow
                 string[] scales=["1 (-32768 to 32767)","0.1 (-3276.8 to 3276.7)","0.01 (-327.68 to 327.67)","0.001 (-32.768 to 32.767)"];
                 for(int i=1;i<=96;i++){
                     int slot=i;
-                    var row=new Panel{Left=10,Width=680,Height=25,Visible=false};
+                    var row=new ScriptValueRow(slot){Left=10,Width=680,Height=25,Visible=false};
                     groups[^1].box.Controls.Add(row);
                     groups[^1].fields.Add((row,()=>true));
                     buildRows.Add(row,()=>{
-                        row.Controls.Add(Caption($"RT-Val {slot} name",0,0,115,23));
+                        row.SuspendLayout();
+                        try{
                         Help(row,116,0);
                         ScriptField(row,"usName"+slot,137,100);
-                        row.Controls.Add(Caption("Unit:",251,0,41,23));
+                        
                         ScriptField(row,"usUnit"+slot,295,100);
-                        row.Controls.Add(Caption("Scale:",405,0,45,23));
+                        
                         Help(row,451,0);
                         var scale=Pick(row,"usScale"+slot,1,scales);
-                        scale.Left=470;scale.Width=205;
+                        scale.SetBounds(470,scale.Top,205,scale.Height);
+                        }finally{row.ResumeLayout(true);}
                     });
                 }
             }

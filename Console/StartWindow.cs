@@ -4,18 +4,10 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow : Form
 {
-    // Compose the content and its child windows together, leaving the tree,
-    // tool strip and floating windows on their normal paint paths.
+    // Buffer the workspace background without forcing a full descendant repaint.
     private sealed class PageViewport : Panel
     {
-        protected override CreateParams CreateParams{
-            get{
-                const int WS_EX_COMPOSITED=0x02000000;
-                var cp=base.CreateParams;
-                cp.ExStyle|=WS_EX_COMPOSITED;
-                return cp;
-            }
-        }
+        public PageViewport(){DoubleBuffered=true;}
     }
     private readonly PageViewport workspace=new(){Dock=DockStyle.Fill,Name="pageViewport"};
     private Action<int>? warmTable;
