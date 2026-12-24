@@ -6,6 +6,17 @@ internal sealed partial class StartWindow
 {
     // Fixed captions share the row's paint pass. Interactive help and editors
     // remain real child controls with their original keyboard and mouse events.
+    private readonly Dictionary<(Font font,string text),int> optionWidths=new();
+    private int OptionWidth(string text,Font font){
+        var key=(font,text);
+        if(!optionWidths.TryGetValue(key,out var width)){
+            width=TextRenderer.MeasureText(text,font).Width;
+            if(optionWidths.Count>=4096)optionWidths.Clear();
+            optionWidths[key]=width;
+        }
+        return width;
+    }
+
     private sealed class SettingRow : Panel
     {
         readonly string caption,unit;
@@ -878,7 +889,7 @@ internal sealed partial class StartWindow
                 var r=Row(title,"",show);
                 var box=Pick(r,key,0,list);
                 box.Width=410;
-                box.DropDownWidth=Math.Max(410,list.Max(s=>TextRenderer.MeasureText(s,box.Font).Width)+32);
+                box.DropDownWidth=Math.Max(410,list.Max(s=>OptionWidth(s,box.Font))+32);
                 box.AutoCompleteSource=AutoCompleteSource.ListItems;
                 box.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
                 if(digital)AiButton(r,"Help",615,()=>OpenDocumentation(HelpTopic.AnalogInputs)).Width=60;
@@ -924,13 +935,14 @@ internal sealed partial class StartWindow
             decimal[] temperatures=Enumerable.Range(0,18).Select(i=>10m*i-40).ToArray();
             decimal[] ohms=[100771,52561,28564,16110,9396,5658,3512,2240,1465,980,671,469,334,242,178,133,101,77];
             decimal[] volts=[4.795m,4.693m,4.524m,4.264m,3.897m,3.429m,2.895m,2.348m,1.840m,1.405m,1.057m,.790m,.590m,.442m,.333m,.253m,.195m,.150m];
+            var ntcFrame=Table("Sensor resistance table:",132,Ntc);
+            var linearFrame=Table("Sensor voltage to value table:",132,()=>!Ntc());
             (NumericUpDown[] x,NumericUpDown[] y,Label title) AiCurve(bool ntc){
                 string prefix=ntc?"aiNtc":"aiLinear";
-                var frame=Table(ntc?"Sensor resistance table:":"Sensor voltage to value table:",132,()=>Ntc()==ntc);
+                var frame=ntc?ntcFrame:linearFrame;
                 Help(frame,6,16);
                 var pane=new Panel{Left=26,Top=17,Height=110,AutoScroll=true};
-                frame.Controls.Add(pane);
-                frame.Resize+=(_,_)=>pane.Width=Math.Max(100,frame.ClientSize.Width-34);
+
                 const int w=72;
                 var title=Center(pane,ntc?"Resistance (ohm)":$"Value ({Units()})",w,0,w*18);
                 Center(pane,ntc?$"User AIN{analogInput} (°C)":$"USER AIN{analogInput} input voltage (V)",w,69,w*18);
@@ -943,12 +955,16 @@ internal sealed partial class StartWindow
                     foreach(ToolStripItem item in field.ContextMenuStrip!.Items)
                         item.Available=field==x[0]?item.Text is "Edit..." or "Rescale axis...":item.Text is "Interpolate horizontal ('H')" or "Load from file...";
                 }
+                pane.Width=Math.Max(100,frame.ClientSize.Width-34);
+                frame.Resize+=(_,_)=>pane.Width=Math.Max(100,frame.ClientSize.Width-34);
+                frame.Controls.Add(pane);
                 return (x,y,title);
             }
-            var ntcCurve=AiCurve(true);
-            var linearCurve=AiCurve(false);
-            AiButton(aiNtcRow,"NTC sensor setup",200,()=>AnalogFit(ntcCurve.x,ntcCurve.y,0));
-            foreach(int points in new[]{2,3})AiButton(aiLinearRow,$"{points} point calibration",200+160*(points-2),()=>AnalogFit(linearCurve.x,linearCurve.y,points));
+            // Only allocate the 36 backing fields and menus for a requested calibration.
+            var ntcCurve=new Lazy<(NumericUpDown[] x,NumericUpDown[] y,Label title)>(()=>AiCurve(true));
+            var linearCurve=new Lazy<(NumericUpDown[] x,NumericUpDown[] y,Label title)>(()=>AiCurve(false));
+            AiButton(aiNtcRow,"NTC sensor setup",200,()=>AnalogFit(ntcCurve.Value.x,ntcCurve.Value.y,0));
+            foreach(int points in new[]{2,3})AiButton(aiLinearRow,$"{points} point calibration",200+160*(points-2),()=>AnalogFit(linearCurve.Value.x,linearCurve.Value.y,points));
             Section("Error detection",Assigned);
             var aiErrors=Pick(Row("Error detection"),"aiError",0,["Disabled","Failsafe value","Set error code","Failsafe value+Error code"]);
             aiErrors.Width=235;
@@ -960,9 +976,13 @@ internal sealed partial class StartWindow
             aiFailRow.Controls.Add(aiFailUnit);
             void AiRefresh(){
                 aiSuffix.Text=aiFailUnit.Text=Units();
-                linearCurve.title.Text=$"Value ({Units()})";
+                if(Assigned()&&aiSensor.SelectedIndex==0){
+                    if(Ntc())_=ntcCurve.Value;
+                    else _=linearCurve.Value;
+                }
+                if(linearCurve.IsValueCreated)linearCurve.Value.title.Text=$"Value ({Units()})";
                 int digits=aiFunction.SelectedIndex==1?aiResolution.SelectedIndex:1;
-                foreach(var n in linearCurve.y.Append(aiOffset).Append(aiFail)){
+                foreach(var n in (linearCurve.IsValueCreated?linearCurve.Value.y:Array.Empty<NumericUpDown>()).Append(aiOffset).Append(aiFail)){
                     n.DecimalPlaces=digits;n.Increment=digits switch{0=>1,1=>.1m,2=>.01m,_=>.001m};
                 }
                 Arrange();
@@ -997,7 +1017,7 @@ internal sealed partial class StartWindow
                 Save();pulseChanged?.Invoke(pulseInput,selected);
             };
             function.Width=380;
-            function.DropDownWidth=Math.Max(380,PulseFunctions.Max(s=>TextRenderer.MeasureText(s,function.Font).Width)+32);
+            function.DropDownWidth=Math.Max(380,PulseFunctions.Max(s=>OptionWidth(s,function.Font))+32);
             function.AutoCompleteSource=AutoCompleteSource.ListItems;
             function.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
             var pulseHelp=new Button{Text="Help",Name="pulseHelp",Left=593,Width=66,Height=23,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
@@ -1016,7 +1036,7 @@ internal sealed partial class StartWindow
                 if(!help)row.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 var pick=Pick(row,id,initial,options);
                 pick.Width=width;
-                pick.DropDownWidth=Math.Max(width,options.Max(s=>TextRenderer.MeasureText(s,pick.Font).Width)+32);
+                pick.DropDownWidth=Math.Max(width,options.Max(s=>OptionWidth(s,pick.Font))+32);
                 pick.SelectedIndexChanged+=(_,_)=>Arrange();
                 return pick;
             }
@@ -1077,7 +1097,7 @@ internal sealed partial class StartWindow
             ComboBox TriggerChoice(string label,string id,int initial,string[] options,int width,Func<bool>? show=null){
                 var choice=Pick(Row(label,"",show),id,initial,options);
                 choice.Width=width;
-                choice.DropDownWidth=Math.Max(width,options.Max(s=>TextRenderer.MeasureText(s,choice.Font).Width)+32);
+                choice.DropDownWidth=Math.Max(width,options.Max(s=>OptionWidth(s,choice.Font))+32);
                 if(options.Length>15){
                     choice.AutoCompleteSource=AutoCompleteSource.ListItems;
                     choice.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
@@ -1746,7 +1766,7 @@ internal sealed partial class StartWindow
             ComboBox Protocol(string label,string id,int width,params string[] choices){
                 var choice=Pick(Row(label),id,0,choices);
                 choice.Width=width;
-                choice.DropDownWidth=Math.Max(width,choices.Max(t=>TextRenderer.MeasureText(t,choice.Font).Width)+42);
+                choice.DropDownWidth=Math.Max(width,choices.Max(t=>OptionWidth(t,choice.Font))+42);
                 return choice;
             }
             void Bus(string label,string id)=>Protocol($"CAN Bus ({label})",id,145,"CAN 1","CAN 2");
