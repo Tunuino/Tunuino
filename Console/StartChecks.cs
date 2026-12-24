@@ -890,7 +890,7 @@ internal static class StartChecks
                 }
                 Capture(form,Path.Combine(directory,"alternator-tables.png"));
                 foreach(string id in new[]{"altVoltage","altDuty"}){
-                    ((StartWindow.AxisButton)Find(id+"ExtraXSlot")).AddSource("RPM");
+                    ((StartWindow.AxisButton)Find(id+"ExtraExpandedXSlot")).AddSource("RPM");
                     ((StartWindow.AxisButton)Find(id+"ExtraExpandedYSlot")).AddSource("Throttle position (%)");
                     foreach(int view in new[]{1,2,0}){
                         ((Button)Find(id+"ExtraView"+view)).PerformClick();Application.DoEvents();
