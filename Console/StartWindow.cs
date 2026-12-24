@@ -4,7 +4,20 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow : Form
 {
-    private readonly Panel workspace=new(){Dock=DockStyle.Fill,Name="pageViewport"};
+    // Compose the content and its child windows together, leaving the tree,
+    // tool strip and floating windows on their normal paint paths.
+    private sealed class PageViewport : Panel
+    {
+        protected override CreateParams CreateParams{
+            get{
+                const int WS_EX_COMPOSITED=0x02000000;
+                var cp=base.CreateParams;
+                cp.ExStyle|=WS_EX_COMPOSITED;
+                return cp;
+            }
+        }
+    }
+    private readonly PageViewport workspace=new(){Dock=DockStyle.Fill,Name="pageViewport"};
     private Action<int>? warmTable;
     internal Action<string,long>? RecordPreparation;
     internal Action<long,long,int>? RecordStagedSwitch;

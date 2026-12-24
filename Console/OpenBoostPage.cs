@@ -47,6 +47,7 @@ internal sealed partial class StartWindow
         string heading=extraIgnition>0?"Extra Ignition table "+extraIgnition:extraFuel>0?"Extra Fuel table "+extraFuel:lambdaTable?"Lambda table":ignitionTable?"Ignition angle table":fuelTable?"Fuel table":injectorResistance?"Injector resistance":shutoffCylinders>0?"Temporary cylinder shutoff":testCylinders>0?"Injection and ignition output test":waterMeth?"Water/Methanol Injection":tdcPulse?"TDC Pulse":syncPulse?$"Sync Pulse Out {syncNumber}":speedometer?"Speedometer output":starterMotor?"Starter motor control":powerHold?"Power hold":bsd?"BSD Protocol Input 1":waterpump?"Waterpump Control":alternator?"Alternator control":airCon?"AirCon Control":egtSensors?"EGT sensors":accelerometer?"Accelerometer":analogInput>0?$"AIN {analogInput}":pulseInput>0?$"Pulse {pulseInput}":lambdaSensors?"Lambda Sensors":triggerHome?"Trigger/Home inputs":ecuSupply?"ECU Supply":userTable>0?$"User table {userTable}":scriptPage>0?ScriptPages[scriptPage-1]:mathIndex>13?$"Rate of change {mathIndex-13}":mathIndex>10?$"Bit Builder {mathIndex-10}":mathIndex>0?$"Math channel {mathIndex}":internalIndex==25?"Virtual digital inputs":internalIndex>0?$"Internal output {internalIndex}":filterCodes?"Filters/error codes":engineCounters?"Engine counters":sensorCalibration?"Calibration":canOutput>0?$"CAN Output {canOutput}":canInput>0?$"CAN input value {canInput}":canTool==0?"CAN Analyzer":canTool>0?$"CAN Test Output {canTool}":obdInput?"CAN OBD2 input":protocols?"CAN Protocols":modules?"CAN Modules":canSettings?"CAN Bus Settings":targetSlip?"Traction control Target Slip":tractionSetup?"Traction control setup":distanceCounters?"Distance counters":speedLimit?"Speed limiter":sensorSetup?"Sensor setup":wheelSetup?"Wheel setup":speedGear?"Speed/Gear":power?"Power management":blip?"Throttle Blip":shiftcut?"Shiftcut":rolling?"Rolling Launch Ctrl":launch?"Launch control":(power||antiLag)?"Anti-lag":targetMode?BoostTargetsTitle():solenoids?SolenoidTitle():pid?PidBoostTitle():OpenBoostTitle();
         var page=new Panel{Name=extraIgnition>0?"extraIgnitionPage"+extraIgnition:extraFuel>0?"extraFuelPage"+extraFuel:lambdaTable?"lambdaTablePage":ignitionTable?"ignitionTablePage":fuelTable?"fuelTablePage":injectorResistance?"injectorResistancePage":shutoffCylinders>0?"cylinderShutoffPage":testCylinders>0?"injectionTestPage":waterMeth?"waterMethPage":tdcPulse?"tdcPulsePage":syncPulse?"syncPulsePage":speedometer?"speedometerPage":starterMotor?"starterMotorPage":powerHold?"powerHoldPage":bsd?"bsdPage":waterpump?"waterpumpPage":alternator?"alternatorPage":airCon?"airConPage":egtSensors?"egtSensorsPage":accelerometer?"accelerometerPage":analogInput>0?"analogInputPage":pulseInput>0?"pulseInputPage":lambdaSensors?"lambdaSensorsPage":triggerHome?"triggerHomePage":ecuSupply?"ecuSupplyPage":userTable>0?"userTablePage":scriptPage>0?"userScriptsPage":mathIndex>0?"mathPage":internalIndex>0?"internalOutputsPage":filterCodes?"filterCodesPage":engineCounters?"engineCountersPage":sensorCalibration?"sensorCalibrationPage":canOutput>0?"canOutputPage":canInput>0?"canInputPage":canTool>=0?"canToolPage":obdInput?"obdInputPage":protocols?"canProtocolsPage":modules?"canModulesPage":canSettings?"canSettingsPage":targetSlip?"targetSlipPage":tractionSetup?"tractionSetupPage":distanceCounters?"distanceCountersPage":speedLimit?"speedLimitPage":sensorSetup?"sensorSetupPage":wheelSetup?"wheelSetupPage":speedGear?"speedGearPage":power?"powerPage":blip?"blipPage":shiftcut?"shiftcutPage":rolling?"rollingPage":launch?"launchPage":(power||antiLag)?"antiLagPage":targetMode?"boostTargetsPage":solenoids?"boostSolenoidsPage":pid?"pidBoostPage":"openBoostPage",Text=heading,Visible=false,Dock=DockStyle.Fill};
         var scroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
+        scroll.SuspendLayout();
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
         string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0||sensorCalibration||engineCounters||filterCodes||internalIndex>0||mathIndex>0||scriptPage>0||userTable>0||ecuSupply||triggerHome||lambdaSensors||pulseInput>0||analogInput>0||accelerometer||egtSensors||airCon||alternator||bsd||waterpump||powerHold||starterMotor||speedometer||syncPulse||extraIgnition>0||extraFuel>0||lambdaTable||ignitionTable||fuelTable||injectorResistance||shutoffCylinders>0||testCylinders>0||waterMeth||tdcPulse)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
@@ -186,8 +187,7 @@ internal sealed partial class StartWindow
             try{
                 int top=scroll.AutoScrollPosition.Y+4;
                 foreach(var (box,fields) in groups){
-                    bool visible=conditions[box]();
-                    box.Visible=visible;if(!visible)continue;
+                    if(!conditions[box]()){box.Visible=false;continue;}
                     int y=23;
                     foreach(var (field,show) in fields){
                         bool on=show();
@@ -196,6 +196,7 @@ internal sealed partial class StartWindow
                         field.Top=y;y+=field.Height+(field is TableFrame?8:1);
                     }
                     box.SetBounds(10+scroll.AutoScrollPosition.X,top,Math.Max(710,scroll.ClientSize.Width-28),y+7);
+                    box.Visible=true;
                     top=box.Bottom+5;
                 }
             }finally{arranging=false;}
@@ -2395,6 +2396,9 @@ internal sealed partial class StartWindow
             page.Bounds=workspace.ClientRectangle;
             UsePlainNumbers(page);
         }
-        ready=true;Arrange();return page;
+        ready=true;
+        try{Arrange();}
+        finally{scroll.ResumeLayout(true);}
+        return page;
     }
 }
