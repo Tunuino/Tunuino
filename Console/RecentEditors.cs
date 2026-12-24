@@ -10,6 +10,16 @@ internal sealed partial class StartWindow
         [DllImport("user32.dll")]
         static extern uint GetGuiResources(IntPtr process, uint flags);
         readonly List<(Panel host,int index,Control editor)> recent=new();
+        // Remove expired pages from lookup immediately. Dispose one between
+        // interactions, with a hard bound and immediate cleanup under pressure.
+        readonly Queue<Control> retired=new();
+        readonly System.Windows.Forms.Timer cleanup=new(){Interval=50};
+        internal RecentEditors(){
+            cleanup.Tick+=(_,_)=>{
+                if(retired.Count>0)retired.Dequeue().Dispose();
+                if(retired.Count==0)cleanup.Stop();
+            };
+        }
         bool closed;
         internal int Hits {get; private set;}
         internal static uint Objects(uint kind)=>GetGuiResources(new IntPtr(-1),kind);
@@ -21,12 +31,19 @@ internal sealed partial class StartWindow
             old.Dispose();
         }
         internal void Trim(){
-            if(recent.Count==0)return;
+            if(closed||recent.Count+retired.Count==0)return;
             uint users=Objects(1),gdi=Objects(0);
+            while(retired.Count>0&&(users>=8000||gdi>=8000)){
+                retired.Dequeue().Dispose();
+                users=Objects(1);gdi=Objects(0);
+            }
             while(recent.Count>0 && (recent.Count>10 || users>=8000 || gdi>=8000)){
                 var old=recent[0];
                 recent.RemoveAt(0);
-                old.editor.Dispose();
+                if(users<8000&&gdi<8000&&retired.Count<2){
+                    retired.Enqueue(old.editor);
+                    cleanup.Start();
+                }else old.editor.Dispose();
                 if(users>=8000 || gdi>=8000){users=Objects(1);gdi=Objects(0);}
             }
         }
@@ -50,7 +67,10 @@ internal sealed partial class StartWindow
             return true;
         }
         public void Dispose(){
+            if(closed)return;
             closed=true;
+            cleanup.Dispose();
+            while(retired.Count>0)retired.Dequeue().Dispose();
             foreach(var entry in recent)entry.editor.Dispose();
             recent.Clear();
         }

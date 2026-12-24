@@ -2229,7 +2229,7 @@ internal static class StartChecks
                     tree.SelectedNode=mathNodes.Nodes[index-1];Application.DoEvents();
                 }
                 VisitMath(1);
-                if(FilterPick("mcResolution").SelectedIndex!=1||FilterPick("mcFunction").Items.Count!=20||Find("mcCType").Visible||!Find("mcBType").Visible)
+                if(form.Controls.Find("mcScript",true).Length!=0||FilterPick("mcResolution").SelectedIndex!=1||FilterPick("mcFunction").Items.Count!=20||Find("mcCType").Visible||!Find("mcBType").Visible)
                     throw new InvalidOperationException("Math defaults");
                 Find("mcName").Text="Example";
                 for(int choice=2;choice<20;choice++){
@@ -2254,7 +2254,7 @@ internal static class StartChecks
                 if(!Find("mcResult").Text.StartsWith("Syntax checked"))throw new InvalidOperationException("Mini script syntax");
                 Capture(form,Path.Combine(directory,"mini-script.png"));
                 VisitMath(10);
-                if(Find("mcName").Text!=""||Find("mcScript").Visible)throw new InvalidOperationException("Math isolation");
+                if(Find("mcName").Text!=""||form.Controls.Find("mcScript",true).Length!=0)throw new InvalidOperationException("Math isolation");
                 VisitMath(11);
                 if(Find("bb0State").Visible)throw new InvalidOperationException("Disabled bits");
                 FilterPick("bbEnable").SelectedIndex=1;
@@ -3095,6 +3095,8 @@ internal static class StartChecks
                 var results=$"First selections {ordered.Length}, median {ordered[ordered.Length/2].ms} ms, p95 {ordered[(ordered.Length-1)*95/100].ms} ms, USER {form.UserObjects}\n";
                 foreach(var visit in ordered.Where(v=>v.path.EndsWith("Open loop Boost")||v.path.EndsWith("Power management")||v.path.EndsWith("Staged injection")))
                     results+=$"Target submenu {visit.ms} ms {visit.path}\n";
+                foreach(var visit in ordered.Where(v=>new[]{"Math channel 1","Internal output 1","Script RT-values","CAN Output 2","Launch control","Closed Loop Boost, Targets","Output Modes","Fuel general"}.Any(k=>v.path.EndsWith(k))))
+                    results+=$"First page {visit.ms} ms {visit.path}\n";
                 foreach(var visit in ordered.AsEnumerable().Reverse().Take(12))results+=$"Slowest submenu {visit.ms} ms {visit.path}\n";
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),results);
             }

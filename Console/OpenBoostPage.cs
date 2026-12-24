@@ -1205,14 +1205,18 @@ internal sealed partial class StartWindow
                 Cell(Row("Smoothing Alpha","%"),"mcAlpha",0,1,0,100);
                 string[] formulas=["Not used","Mini Scripts","A+B","A-B","A+B+C","A+B+C+D","A+B+C+D+E","(A*B)+C","(A*B)/C","(A-B)*C","(A+B)*C","(A*B*C)/D","(A+B)*C/D","(A*B)/(C*D)","((A*B)/C)+D","((A/B)+C)*D","(A*B+C)/D+E","(A+B)/(C*D)+E","((A*B)/(C*D))*E","A*B*C*D*E"];
                 var formula=Pick(Row("Function"),"mcFunction",0,formulas);
-                RefreshOnChange(formula);
                 Section("Mini Scripts",()=>formula.SelectedIndex==1);
                 var editor=new Panel{Left=12,Width=680,Height=445,BackColor=Color.FromArgb(43,43,48)};
                 var parentBox=groups[^1].box;
                 parentBox.Controls.Add(editor);
                 parentBox.Resize+=(_,_)=>editor.Width=Math.Max(650,parentBox.Width-24);
                 groups[^1].fields.Add((editor,()=>true));
-                BuildMathEditor(editor,model.Labels,Save,()=>status.Text==offline);
+                void EnsureScript(){
+                    if(formula.SelectedIndex==1&&!editor.HasChildren)
+                        BuildMathEditor(editor,model.Labels,Save,()=>status.Text==offline);
+                }
+                EnsureScript();
+                formula.SelectedIndexChanged+=(_,_)=>{EnsureScript();Arrange();};
                 void Term(char letter){
                     var key="mc"+letter;
                     Section("Term "+letter,()=>letter<='B'||formula.SelectedIndex==1||formulas[formula.SelectedIndex].Contains(letter));
