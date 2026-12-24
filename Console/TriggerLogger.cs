@@ -8,7 +8,9 @@ internal sealed partial class StartWindow
     {
         private (int Time,int Flag)[] samples=[];
         private int first,hover=-1,zero;
+        internal event Action? SamplesChanged;
         internal int Count=>samples.Length;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         internal int Offset {get=>first;set{first=Math.Clamp(value,0,Math.Max(0,Count-100));hover=-1;Invalidate();}}
         internal void LoadSamples(IEnumerable<string> lines){
             var data=new List<(int,int)>();
@@ -21,10 +23,10 @@ internal sealed partial class StartWindow
                 data.Add((time,flag));
             }
             if(data.Count==0)throw new InvalidDataException("Empty trigger log");
-            samples=data.ToArray();zero=0;Offset=Count;
+            samples=data.ToArray();zero=0;Offset=Count;SamplesChanged?.Invoke();
         }
         internal IEnumerable<string> Lines()=>samples.Select(s=>FormattableString.Invariant($"{s.Time}\t{s.Flag}"));
-        internal void ClearSamples(){samples=[];zero=0;Offset=0;}
+        internal void ClearSamples(){samples=[];zero=0;Offset=0;SamplesChanged?.Invoke();}
         internal TriggerPlot(){
             DoubleBuffered=true;ResizeRedraw=true;
             MouseMove+=(_,e)=>{int i=Hit(e.Location);if(i!=hover){hover=i;Invalidate();}};
@@ -102,7 +104,7 @@ internal sealed partial class StartWindow
         mode.Items.AddRange(new object[]{"Normal","Home/Cam","VVT Intake 1","VVT Exhaust 1","VVT Intake 2","VVT Exhaust 2"});
         mode.SelectedIndex=0;settings.Controls.Add(mode);
         var chart=new TriggerPlot{Name="triggerPlot",Left=18,Top=24};
-        var slider=new TrackBar{Name="triggerPosition",Left=18,Minimum=0,Maximum=0,TickStyle=TickStyle.Bottom,LargeChange=100};
+        var slider=new TrackBar{Name="triggerPosition",Left=18,Minimum=0,Maximum=0,TickStyle=TickStyle.BottomRight,LargeChange=100};
         results.Controls.Add(chart);results.Controls.Add(slider);
         void LayoutLog(){
             int width=Math.Max(570,scroll.ClientSize.Width-28);
@@ -124,18 +126,19 @@ internal sealed partial class StartWindow
         var open=Command("triggerOpen","Open file",463,85);
         void RefreshLog(){
             save.Enabled=chart.Count>0;
+            slider.TickFrequency=Math.Max(1,chart.Count/100);
             slider.Maximum=Math.Max(0,chart.Count-100);slider.Value=slider.Maximum;
-            slider.TickFrequency=Math.Max(1,slider.Maximum/100);
         }
+        chart.SamplesChanged+=RefreshLog;
         RefreshLog();
-        clear.Click+=(_,_)=>{chart.ClearSamples();RefreshLog();};
+        clear.Click+=(_,_)=>{chart.ClearSamples();};
         const string filter="Trigger log|*.MaxxECU-triggerlog";
         open.Click+=(_,_)=>{
             using var dialog=new OpenFileDialog{Filter=filter,Title="Open trigger log"};
             if(dialog.ShowDialog(this)!=DialogResult.OK)return;
             try{
                 if(new FileInfo(dialog.FileName).Length>32000000)throw new InvalidDataException("Trigger log too large");
-                chart.LoadSamples(File.ReadLines(dialog.FileName));RefreshLog();
+                chart.LoadSamples(File.ReadLines(dialog.FileName));
             }catch(Exception ex)when(ex is IOException or InvalidDataException or UnauthorizedAccessException){
                 MessageBox.Show(this,ex.Message,title.Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }

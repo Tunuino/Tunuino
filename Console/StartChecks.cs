@@ -218,6 +218,10 @@ internal static class StartChecks
                 var logRows=Enumerable.Range(1,1024).Select(n=>n%10==0?"300\t1":"100\t0").ToArray();
                 plot.LoadSamples(logRows);
                 if(plot.Offset!=924||!plot.Lines().SequenceEqual(logRows))throw new InvalidOperationException("Trigger log round trip");
+                var logPosition=(TrackBar)Find("triggerPosition");
+                if(!Find("triggerSave").Enabled||logPosition.Value!=924)throw new InvalidOperationException("Trigger log navigation");
+                logPosition.Value=8;
+                if(plot.Offset!=8)throw new InvalidOperationException("Trigger slider");
                 try{plot.LoadSamples(["bad"]);throw new InvalidOperationException("Invalid trigger log accepted");}catch(InvalidDataException){}
                 if(plot.Count!=1024)throw new InvalidOperationException("Lost trigger samples");
                 ((Button)Find("triggerClear")).PerformClick();
