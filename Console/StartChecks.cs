@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>!t.ToString().StartsWith("Problem",StringComparison.Ordinal)&&t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse&&t!=StartWindow.HelpTopic.TdcPulse&&t!=StartWindow.HelpTopic.BlipSolenoid&&t!=StartWindow.HelpTopic.WaterMeth&&t!=StartWindow.HelpTopic.NitrousPurge&&t!=StartWindow.HelpTopic.EcuErrors&&t!=StartWindow.HelpTopic.InjectionTest&&t!=StartWindow.HelpTopic.CylinderShutoff&&t!=StartWindow.HelpTopic.TriggerScope&&t!=StartWindow.HelpTopic.ExtraFuel).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>!t.ToString().StartsWith("Problem",StringComparison.Ordinal)&&t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse&&t!=StartWindow.HelpTopic.TdcPulse&&t!=StartWindow.HelpTopic.BlipSolenoid&&t!=StartWindow.HelpTopic.WaterMeth&&t!=StartWindow.HelpTopic.NitrousPurge&&t!=StartWindow.HelpTopic.EcuErrors&&t!=StartWindow.HelpTopic.InjectionTest&&t!=StartWindow.HelpTopic.CylinderShutoff&&t!=StartWindow.HelpTopic.TriggerScope&&t!=StartWindow.HelpTopic.ExtraFuel&&t!=StartWindow.HelpTopic.ExtraIgnition).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -348,6 +348,47 @@ internal static class StartChecks
                 Find("extraFuel1Description").Text="";
                 SelectSetting("extraFuel1Mode",0);
                 efGroup.Collapse();tree.Nodes[14].Collapse();
+                var eiGroup=tree.Nodes[14].Nodes[4];
+                if(eiGroup.Nodes.Count!=6)throw new InvalidOperationException("Extra ignition group");
+                eiGroup.Expand();
+                for(int ei=1;ei<=6;ei++){
+                    tree.SelectedNode=eiGroup.Nodes[ei-1];Application.DoEvents();
+                    string eiKey="extraIgnition"+ei;
+                    var eiMode=(ComboBox)Find(eiKey+"Mode");
+                    if(!eiMode.Visible||eiMode.Items.Count!=(ei<=3?5:2)||eiMode.SelectedIndex!=0)throw new InvalidOperationException("Extra ignition modes "+ei);
+                    if(ei<=3){
+                        int eiCount=ei==1?30:20;
+                        if(((NumericUpDown)Find(eiKey+"Value"+(eiCount-1))).Value!=0||Find(eiKey+"Value0").ContextMenuStrip==null)throw new InvalidOperationException("Extra ignition cells");
+                        if(ei==3&&((NumericUpDown)Find(eiKey+"Y3")).Value!=699.8m)throw new InvalidOperationException("Extra MAP axis");
+                        foreach(int view in new[]{1,2,0}){
+                            ((Button)Find(eiKey+"View"+view)).PerformClick();Application.DoEvents();
+                            if(Find(eiKey+"Grid").Visible!=(view!=1)||Find(eiKey+"Graph").Visible!=(view!=0))throw new InvalidOperationException("Extra ignition view");
+                        }
+                        var eiBlend=Find(eiKey+(ei<=2?"BlendValue5":"BlendValue"));
+                        for(int modeIndex=0;modeIndex<eiMode.Items.Count;modeIndex++){
+                            eiMode.SelectedIndex=modeIndex;Application.DoEvents();
+                            if(eiBlend.Visible!=(modeIndex is 3 or 4))throw new InvalidOperationException("Extra blending "+ei);
+                        }
+                        eiMode.SelectedIndex=3;
+                        if(ei==1){
+                            if(((NumericUpDown)Find(eiKey+"BlendValue1")).Value!=25.7m)throw new InvalidOperationException("Ethanol curve");
+                            for(int rampIndex=0;rampIndex<4;rampIndex++){
+                                SelectSetting(eiKey+"Ramp",rampIndex);Application.DoEvents();
+                                if(Find(eiKey+"PositiveValue").Visible!=(rampIndex is 1 or 3)||Find(eiKey+"NegativeValue").Visible!=(rampIndex is 2 or 3))throw new InvalidOperationException("Ignition ramp visibility");
+                            }
+                            if(((NumericUpDown)Find(eiKey+"NegativeValue")).Value!=100||((NumericUpDown)Find(eiKey+"PositiveValue")).Value!=100)throw new InvalidOperationException("Ramp defaults");
+                            Capture(form,Path.Combine(directory,"extra-ignition.png"));
+                            ((NumericUpDown)Find(eiKey+"Value0")).Value=-2.5m;
+                            Find(eiKey+"Description").Text="Test";
+                        }else eiMode.SelectedIndex=0;
+                    }else if(!Find(eiKey+"Value").Visible||Find(eiKey+"Value").ContextMenuStrip==null)throw new InvalidOperationException("Extra scalar");
+                }
+                tree.SelectedNode=eiGroup.Nodes[0];Application.DoEvents();
+                if(((NumericUpDown)Find("extraIgnition1Value0")).Value!=-2.5m||Find("extraIgnition1Description").Text!="Test"||!Find("extraIgnition1BlendValue0").Visible)throw new InvalidOperationException("Extra ignition persistence");
+                ((NumericUpDown)Find("extraIgnition1Value0")).Value=0;
+                Find("extraIgnition1Description").Text="";
+                SelectSetting("extraIgnition1Mode",0);SelectSetting("extraIgnition1Ramp",0);
+                eiGroup.Collapse();tree.Nodes[14].Collapse();
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 if(!scope.IsDisposed)throw new InvalidOperationException("Scope release");Application.DoEvents();
                 tree.Nodes[13].Collapse();
