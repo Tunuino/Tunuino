@@ -4,6 +4,28 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
+    // Fixed captions share the row's paint pass. Interactive help and editors
+    // remain real child controls with their original keyboard and mouse events.
+    private sealed class SettingRow : Panel
+    {
+        readonly string caption,unit;
+        readonly int unitX;
+        internal int CaptionWidth;
+        internal SettingRow(string caption,string unit,bool wide){
+            this.caption=caption;this.unit=unit;
+            CaptionWidth=wide?218:174;
+            unitX=wide?350:306;
+            AccessibleName=caption;
+            AccessibleDescription=unit;
+            DoubleBuffered=true;
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            base.OnPaint(e);
+            const TextFormatFlags flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis;
+            if(caption.Length>0)TextRenderer.DrawText(e.Graphics,caption,Font,new Rectangle(0,0,CaptionWidth,23),ForeColor,flags);
+            if(unit.Length>0)TextRenderer.DrawText(e.Graphics,unit,Font,new Rectangle(unitX,0,315,23),ForeColor,flags);
+        }
+    }
     private sealed class ScriptValueRow : Panel
     {
         private readonly string caption;
@@ -149,19 +171,22 @@ internal sealed partial class StartWindow
         var conditions=new Dictionary<Panel,Func<bool>>();
         void Section(string text,Func<bool>? condition=null){
             var box=Group(text);
+            box.SuspendLayout();
             conditions[box]=condition??(()=>true);
             groups.Add((box,new()));
         }
         Panel Row(string text,string unit="",Func<bool>? show=null){
-            var row=new Panel{Left=10,Width=680,Height=25};
-            if(!accelerometer||text.Length!=0)row.Controls.Add(Caption(text,0,0,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?218:174,23));if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?220:176,0);
-            if(launch&&unit.Length>50){
+            bool wide=triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer;
+            bool multiline=launch&&unit.Length>50;
+            var row=new SettingRow(text,multiline?"":unit,wide){Left=10,Width=680,Height=25};
+            if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,wide?220:176,0);
+            if(multiline){
                 row.Height=41;
                 var note=Caption(unit,306,0,370,40);
                 note.AutoEllipsis=false;
                 note.TextAlign=ContentAlignment.TopLeft;
                 row.Controls.Add(note);
-            }else if(unit!="")row.Controls.Add(Caption(unit,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?350:306,0,315,23));
+            }
             groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
         }
         TableFrame Table(string text,int height,Func<bool>? show=null){
@@ -633,7 +658,7 @@ internal sealed partial class StartWindow
                 Unit="(+/- %)",Digits=1,Min=-3276.8m,Max=3276.7m},Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.Speedometer);
             Section("Speedometer Test",()=>speedoMode.SelectedIndex==2);
             var speedoTestRow=Row("Output Speed","km/h");
-            speedoTestRow.Controls[1].Visible=false;
+            speedoTestRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
             Cell(speedoTestRow,"speedoTest",0,1,0,6553.5m);
             Section("Speedometer Sweep",SpeedoOn);
             var speedoSweep=Pick(Row("Sweep Speedometer"),"speedoSweep",0,["Disabled","Enabled","Enabled with a 1.5 sec activation delay","Enabled with a 3 sec activation delay","Enabled with a 5 sec activation delay"]);
@@ -666,7 +691,7 @@ internal sealed partial class StartWindow
             starterMode.SelectedIndexChanged+=(_,_)=>Arrange();
             Section("Starter test");
             var starterLine=Row("Test starter");
-            starterLine.Controls[1].Visible=false;
+            starterLine.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
             OfflineButton(starterLine,"Test starter","starterTest",200,165);
         }else if(powerHold){
             Section("ECU Power Hold");
@@ -674,7 +699,7 @@ internal sealed partial class StartWindow
             const string durationLabel="Additional ECU power hold duration";
             var holdMode=Pick(Row(durationLabel),"holdDurationMode",0,"Fixed value","Table");
             var durationRow=Row(durationLabel,"sec",()=>holdMode.SelectedIndex==0);
-            durationRow.Controls[1].Visible=false;
+            durationRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
             Cell(durationRow,"holdDurationFixed",10,1,0,6553.5m,244);
             var durationTable=Table(durationLabel,124,()=>holdMode.SelectedIndex==1);
             AttachAxes(durationTable,"holdDuration",()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
@@ -684,7 +709,7 @@ internal sealed partial class StartWindow
             void BsdTarget(string selector,string label,string key,string unit,decimal initial,int digits){
                 var mode=Pick(Row(selector),key+"Mode",0,"Fixed value","Table");
                 var fixedRow=Row(label,unit,()=>mode.SelectedIndex==0);
-                fixedRow.Controls[1].Visible=false;
+                fixedRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 Cell(fixedRow,key+"Fixed",initial,1,bsd?0:-273.1m,bsd?655.35m:3276.7m);
                 var frame=Table(label,124,()=>mode.SelectedIndex==1);
                 AttachAxes(frame,key,()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
@@ -734,7 +759,7 @@ internal sealed partial class StartWindow
             void AlternatorTarget(string selector,string label,string key,string unit,string tableUnit,decimal initial,int digits,decimal max){
                 var choice=Pick(Row(selector),key+"Mode",0,["Fixed value","Table"]);
                 var fixedRow=Row(label,unit,()=>choice.SelectedIndex==0);
-                fixedRow.Controls[1].Visible=false;
+                fixedRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 Cell(fixedRow,key+"Fixed",initial,digits,0,max);
                 var frame=Table(label,124,()=>choice.SelectedIndex==1);
                 AttachAxes(frame,key,()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
@@ -767,14 +792,14 @@ internal sealed partial class StartWindow
                 channels.Add(modeBox);
                 bool UserInput()=>modeBox.SelectedIndex==2;
                 var typeRow=Row($"Sensor {i} type","",()=>modeBox.SelectedIndex>0);
-                typeRow.Controls[1].Visible=false;
+                typeRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 Pick(typeRow,key+"Type",0,["Thermocouple Type K (standard)","Thermocouple Type N"]).Width=248;
                 var fieldName=key+"Name";
                 var nameBox=new TextBox{Name=fieldName,Left=200,Width=210,Text=model.Labels.GetValueOrDefault(fieldName,"")};
                 nameBox.TextChanged+=(_,_)=>{model.Labels[fieldName]=nameBox.Text;Save();};
                 Row($"EGT input {i} name","",UserInput).Controls.Add(nameBox);
                 var classRow=Row($"EGT input {i} class","",UserInput);
-                classRow.Controls[1].Visible=false;
+                classRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 Pick(classRow,key+"Class",0,["User defined/Not used as AIN","Coolant temperature sensor (deg C)","Differential Temperature","EGT External Cold Junction Temp Sensor","Engine Compartment temperature sensor","Engine Oil Temperature (deg C)","Fuel Temperature","Intake temperature sensor (deg C)","Transmission Temperature (deg C)"]).Width=340;
                 modeBox.SelectedIndexChanged+=(_,_)=>Arrange();
             }
@@ -792,8 +817,8 @@ internal sealed partial class StartWindow
                 bool Individual()=>calibrationMode.SelectedIndex==2&&channelBox.SelectedIndex>0;
                 var offsetRow=Row($"Sensor {i} offset","°C",Individual);
                 var gainRow=Row($"Sensor {i} gain","% of normal",Individual);
-                offsetRow.Controls[1].Visible=false;
-                gainRow.Controls[1].Visible=false;
+                offsetRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
+                gainRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 Cell(offsetRow,"egtInput"+i+"Offset",0,0,-32768,32767);
                 Cell(gainRow,"egtInput"+i+"Gain",100,1,0,6553.5m);
             }
@@ -834,7 +859,7 @@ internal sealed partial class StartWindow
         }else if(analogInput>0){
             void AiText(string title,string key,string initial,Func<bool>? show=null){
                 var r=Row(title,"",show);
-                r.Controls[1].Visible=false;
+                r.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 var field=new TextBox{Name=key,Left=200,Width=155,Text=model.Labels.GetValueOrDefault(key,initial)};
                 field.TextChanged+=(_,_)=>{model.Labels[key]=field.Text;Save();};
                 r.Controls.Add(field);
@@ -881,7 +906,7 @@ internal sealed partial class StartWindow
             var aiOffset=Cell(aiOffsetRow,"aiOffset",0,1,-3276.8m,3276.7m);
             AiButton(aiOffsetRow,"Zero Value",370,null);
             var aiUnitRow=Row("Unit type","",Assigned);
-            aiUnitRow.Controls[1].Visible=false;
+            aiUnitRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
             var aiUnit=Pick(aiUnitRow,"aiUnit",1,["General purpose/No value conversion","Temperature","Absolute pressure, enter kPa, display localized (kPa or PSI)","Relative pressure, enter kPa, display localized (kPa or PSI)"]);
             aiUnit.Width=396;
             AiText("Unit","aiCustomUnit","C",()=>Assigned()&&aiUnit.SelectedIndex==0);
@@ -984,7 +1009,7 @@ internal sealed partial class StartWindow
         }else if(lambdaCount!=null){
             ComboBox LambdaPick(string label,string id,int initial,string[] options,int width,Func<bool>? show=null,bool help=true){
                 var row=Row(label,"",show);
-                if(!help)row.Controls[1].Visible=false;
+                if(!help)row.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 var pick=Pick(row,id,initial,options);
                 pick.Width=width;
                 pick.DropDownWidth=Math.Max(width,options.Max(s=>TextRenderer.MeasureText(s,pick.Font).Width)+32);
@@ -1107,7 +1132,7 @@ internal sealed partial class StartWindow
         }else if(userTable>0){
             Section(heading+" settings");
             Panel Plain(string title,Func<bool>? when=null){
-                var r=Row(title,"",when);r.Controls[1].Visible=false;return r;
+                var r=Row(title,"",when);r.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;return r;
             }
             var utEnable=Pick(Plain("Enable"),"utEnable",0,"Disabled","Enabled");
             bool UtActive()=>utEnable.SelectedIndex==1;
@@ -1152,7 +1177,7 @@ internal sealed partial class StartWindow
                     Pick(Row($"Run User Script {slot}"),"usRun"+slot,0,"Disabled","Enabled");
                     ScriptField(Row("Description"),"usDesc"+slot);
                     var row=Row("Edit User Script");
-                    row.Controls[1].Visible=false;
+                    row.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                     var edit=new Button{Name="usEdit"+slot,Text="Edit Script",Left=200,Width=150,Height=24,
                         FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
                     row.Controls.Add(edit);
@@ -1257,7 +1282,7 @@ internal sealed partial class StartWindow
                     var stateBox=Pick(Row("Bit state"),id+"State",0,"Always 0","Always 1","User condition");
                     RefreshOnChange(stateBox);
                     var row=Row("Variable","",()=>stateBox.SelectedIndex==2);
-                    row.Controls[0].Width=78;row.Controls[1].Left=78;
+                    ((SettingRow)row).CaptionWidth=78;row.Controls.OfType<Label>().First(l=>l.Text=="?").Left=78;
                     var field=MathSource(row,id+"Source","RPM",97,118);
                     Help(row,252,0);
                     var compare=Pick(row,id+"Operator",0,operators);
@@ -1340,8 +1365,8 @@ internal sealed partial class StartWindow
                     bool rpm=index==0&&internalIndex<=6;
                     Section("Condition "+(char)('A'+index),()=>CountInputs()>index);
                     var row=Row("Variable");
-                    row.Controls[0].Width=75;
-                    row.Controls[1].Left=76;
+                    ((SettingRow)row).CaptionWidth=75;
+                    row.Controls.OfType<Label>().First(l=>l.Text=="?").Left=76;
                     var channel=ChannelField(row,key+"Source",rpm?"RPM":"TPS input voltage",96,132);
                     Help(row,262,0);
                     var comparison=Pick(row,key+"Operator",rpm?2:0,comparisons);
@@ -2355,7 +2380,7 @@ internal sealed partial class StartWindow
                 Scalar("bp"+letter+"Table",letter+" Gain","%",initial,()=>!FixedGains());
             }
             var splitRow=Row("Separate PID for decrease solenoid","",CanSplit);
-            splitRow.Controls[0].Width=240;splitRow.Controls[1].Left=242;
+            ((SettingRow)splitRow).CaptionWidth=240;splitRow.Controls.OfType<Label>().First(l=>l.Text=="?").Left=242;
             var split=Pick(splitRow,"bpSplit",0,"Disabled","Enabled");split.Left=266;
             foreach(var (letter,initial) in gains)
                 Cell(Row(letter+" Gain Decrease","%",()=>CanSplit()&&split.SelectedIndex==1),"bp"+letter+"Dec",initial,1,0,5000);
@@ -2417,7 +2442,10 @@ internal sealed partial class StartWindow
         }
         ready=true;
         try{Arrange();}
-        finally{scroll.ResumeLayout(true);}
+        finally{
+            foreach(var (box,_) in groups)box.ResumeLayout(true);
+            scroll.ResumeLayout(true);
+        }
         return page;
     }
 }
