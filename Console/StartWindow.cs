@@ -466,10 +466,19 @@ internal sealed partial class StartWindow : Form
             else if(selected==canOutputsNode){canOutputsNode.Expand();tool=firstOutput;}
             else if(selected?.Parent==canOutputsNode)tool=firstOutput+selected.Index;
             if(tool==activeTool)return;
-            recentEditors.Park(toolsHost,activeTool);
+            if(activeTool>=firstOutput&&tool>=firstOutput&&toolsHost.Controls[0].Tag is Action<int> bindOutput){
+                bindOutput(tool-firstOutput+1);
+                activeTool=tool;
+                return;
+            }
+            recentEditors.Park(toolsHost,Math.Min(activeTool,firstOutput));
             activeTool=tool;
             ShowPage(toolsHost,tool>=0);
-            if(tool<0 || recentEditors.Restore(toolsHost,tool))return;
+            if(tool<0)return;
+            if(recentEditors.Restore(toolsHost,Math.Min(tool,firstOutput))){
+                if(tool>=firstOutput&&toolsHost.Controls[0].Tag is Action<int> restore)restore(tool-firstOutput+1);
+                return;
+            }
             var content=tool>=firstOutput?OpenBoostPage(canOutput:tool-firstOutput+1):tool>=5?OpenBoostPage(canInput:tool-4):OpenBoostPage(canTool:tool);
             toolsHost.Controls.Add(content);
             content.Visible=true;

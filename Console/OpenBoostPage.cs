@@ -168,7 +168,36 @@ internal sealed partial class StartWindow
             box.Bind(options,(int)Read(key,0,0,options.Length-1),index=>{data[key]=index;Save();});
             row.Controls.Add(box);return box;
         }
-        bool bindingPulse=false;
+        bool bindingChannel=false;
+        var reloadFields=canOutput>0?new List<Action>():null;
+        void BindChannels(int current,string prefix,Action<int> update){
+            var cache=new Dictionary<int,(OpenBoostData settings,bool enabled,string message)>();
+            page.Tag=(Action<int>)(next=>{
+                if(next==current)return;
+                cache[current]=(model,scroll.Enabled,status.Text);
+                var nextFile=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,$"{prefix}-{next}.json");
+                if(!cache.TryGetValue(next,out var state)){
+                    state=(new OpenBoostData(),true,offline);
+                    try{
+                        if(nextFile!=null&&File.Exists(nextFile)){
+                            var saved=JsonSerializer.Deserialize<OpenBoostData>(File.ReadAllText(nextFile));
+                            if(saved?.Values==null||saved.Labels==null)throw new InvalidDataException();
+                            state.settings=saved;
+                        }
+                    }catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException){
+                        state=(new OpenBoostData(),false,L("revError"));
+                    }
+                }
+                bindingChannel=true;
+                scroll.SuspendLayout();
+                try{
+                    current=next;file=nextFile;model=state.settings;data=model.Values;
+                    scroll.Enabled=state.enabled;status.Text=state.message;
+                    scroll.AutoScrollPosition=Point.Empty;
+                    update(next);
+                }finally{bindingChannel=false;scroll.ResumeLayout(true);}
+            });
+        }
         static void SearchOnFocus(ComboBox selector){
             void Activate(object? sender,EventArgs args){
                 selector.Enter-=Activate;
@@ -180,14 +209,16 @@ internal sealed partial class StartWindow
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
             var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
             c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
-            c.SelectedIndexChanged+=(_,_)=>{if(bindingPulse)return;data[key]=c.SelectedIndex;Save();};
+            c.SelectedIndexChanged+=(_,_)=>{if(bindingChannel)return;data[key]=c.SelectedIndex;Save();};
+            reloadFields?.Add(()=>c.SelectedIndex=(int)Read(key,initial,0,items.Length-1));
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
             var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
                 Left=(triggerHome||sensorSetup||speedGear||power||waterpump||speedometer)&&x==200&&y==0?244:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
-            n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
+            reloadFields?.Add(()=>n.Value=Read(key,initial,min,max));
+            n.ValueChanged+=(_,_)=>{if(bindingChannel)return;data[key]=n.Value;Save();};
             owner.Controls.Add(n);return n;
         }
         
@@ -435,6 +466,7 @@ internal sealed partial class StartWindow
                     display.Text=channel;model.Labels[key]=channel;Save();
                 }
             };
+            reloadFields?.Add(()=>display.Text=model.Labels.GetValueOrDefault(key,initial));
             row.Controls.AddRange([display,choose]);
         }
         if(extraIgnition>0){
@@ -1011,7 +1043,7 @@ internal sealed partial class StartWindow
             Section($"{heading} Settings     {pulsePin}");
             var bankTitle=groups[^1].box.Controls.OfType<Label>().First();
             var description=new TextBox{Name="pulseDescription",Left=200,Width=110,Text=model.Labels.GetValueOrDefault("pulseDescription","")};
-            description.TextChanged+=(_,_)=>{if(bindingPulse)return;model.Labels[description.Name]=description.Text;Save();};
+            description.TextChanged+=(_,_)=>{if(bindingChannel)return;model.Labels[description.Name]=description.Text;Save();};
             Row("Description").Controls.Add(description);
             var functionRow=Row("Function");
             var choices=PulseFunctions.Where(s=>PulseAllowed(pulsePin,s)).ToArray();
@@ -1023,7 +1055,7 @@ internal sealed partial class StartWindow
             functionRow.Controls.Add(function);
             if(activeId==0&&storedFunction!=0)status.Text="Saved function incompatible with this input. Inactive. "+offline;
             function.SelectedIndexChanged+=(_,_)=>{
-                if(bindingPulse||function.SelectedItem is not string selected)return;
+                if(bindingChannel||function.SelectedItem is not string selected)return;
                 data["pulseFunction"]=Array.IndexOf(PulseFunctions,selected);
                 Save();pulseChanged?.Invoke(pulseInput,selected);
             };
@@ -1060,7 +1092,7 @@ internal sealed partial class StartWindow
                         state=(new OpenBoostData(),false,L("revError"));
                     }
                 }
-                bindingPulse=true;
+                bindingChannel=true;
                 function.BeginUpdate();
                 try{
                     pulseInput=next;file=nextFile;model=state.settings;data=model.Values;
@@ -1081,7 +1113,7 @@ internal sealed partial class StartWindow
                     fixedType.Items[0]=pin.IsVr?"VR input":"Digital input";
                     fixedType.SelectedIndex=0;
                     scroll.AutoScrollPosition=Point.Empty;
-                }finally{function.EndUpdate();bindingPulse=false;}
+                }finally{function.EndUpdate();bindingChannel=false;}
             });
         }else if(lambdaCount!=null){
             ComboBox LambdaPick(string label,string id,int initial,string[] options,int width,Func<bool>? show=null,bool help=true){
@@ -1579,9 +1611,10 @@ internal sealed partial class StartWindow
             CalibrationField("VBAT Calibration","calVbat","+/- %",2);
         }else if(canOutput>0){
             Section($"CAN output Value {canOutput}");
+            var outputTitle=groups[^1].box.Controls.OfType<Label>().First();
             Pick(Row("Enable"),"coEnable",0,"Disabled","Enable");
             var description=new TextBox{Name="coDescription",Left=200,Width=155,Text=model.Labels.GetValueOrDefault("coDescription","")};
-            description.TextChanged+=(_,_)=>{model.Labels["coDescription"]=description.Text;Save();};
+            description.TextChanged+=(_,_)=>{if(bindingChannel)return;model.Labels["coDescription"]=description.Text;Save();};
             Row("Description").Controls.Add(description);
             Pick(Row("CAN Bus"),"coBus",0,"CAN 1","CAN 2");
             var idType=Pick(Row("CAN Message ID Type"),"coIdType",0,"Standard","Extended");
@@ -1599,7 +1632,7 @@ internal sealed partial class StartWindow
             }
             idBox.Leave+=(_,_)=>CommitId();
             idBox.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){CommitId();e.SuppressKeyPress=true;}};
-            idType.SelectedIndexChanged+=(_,_)=>{if(messageId>IdMax())idType.SelectedIndex=1;};
+            idType.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel&&messageId>IdMax())idType.SelectedIndex=1;};
             Pick(Row("Endian"),"coEndian",0,"Little endian","Big endian");
             var countBox=Pick(Row("Values in this package"),"coCount",0,"1","2","3","4","5","6","7","8");
             string[] rates=["1Hz","5Hz","10Hz","20Hz","50Hz","100Hz","200Hz","1Hz when trigger value > 0","5Hz when trigger value > 0","10Hz when trigger value > 0","20Hz when trigger value > 0","50Hz when trigger value > 0","100Hz when trigger value > 0","200Hz when trigger value > 0","When trigger value changes",
@@ -1635,15 +1668,31 @@ internal sealed partial class StartWindow
                     foreach(var pair in fixedFields)pair.Value.Visible=pair.Key==f;
                 }
                 DisplayFormat();
-                kind.SelectedIndexChanged+=(_,_)=>{DisplayFormat();Arrange();};
+                reloadFields!.Add(DisplayFormat);
+                kind.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel){DisplayFormat();Arrange();}};
             }
             void EnsureValues(){
                 while(builtValues<=countBox.SelectedIndex)AddValue(++builtValues);
                 Arrange();
             }
             EnsureValues();
-            countBox.SelectedIndexChanged+=(_,_)=>EnsureValues();
-            rateBox.SelectedIndexChanged+=(_,_)=>Arrange();
+            countBox.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel)EnsureValues();};
+            rateBox.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel)Arrange();};
+            BindChannels(canOutput,"can-output",next=>{
+                canOutput=next;
+                page.Text=title.Text=$"CAN Output {next}";
+                outputTitle.Text=$"CAN output Value {next}";
+                description.Text=model.Labels.GetValueOrDefault("coDescription","");
+                rateBox.BeginUpdate();
+                try{
+                    int item=15;
+                    for(int n=1;n<=10;n++)if(n!=next)rateBox.Items[item++]=$"Compound message, after CAN Output {n}";
+                    foreach(var reload in reloadFields!.ToArray())reload();
+                }finally{rateBox.EndUpdate();}
+                messageId=(int)Read("coId",123,0,IdMax());
+                idBox.Text=$"0x{messageId:X}";
+                EnsureValues();
+            });
         }else if(canInput>0){
             bool full=canInput<=12;
             Section(heading);

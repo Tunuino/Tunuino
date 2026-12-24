@@ -2144,7 +2144,12 @@ internal static class StartChecks
                     tree.SelectedNode=coGroup.Nodes[output-1];Application.DoEvents();
                     var coRates=(ComboBox)Find("coRate");
                     if(coRates.Items.Count!=24||coRates.Items.Contains("Compound message, after CAN Output "+output)||Find("coDescription").Text!="")throw new InvalidOperationException("CAN output isolation");
-                    if(output!=1)continue;
+                    if(output!=1){
+                        if(Find("coRate").Text!="10Hz"||Find("co1Type").Text!="Variable - unsigned 16 bit"||
+                            Find("co8Type").Visible||Find("coTrigger").Visible||Find("coId").Text!="0x7B")
+                            throw new InvalidOperationException("CAN output package leaked into "+output);
+                        continue;
+                    }
                     Find("coDescription").Text="Test";
                     SelectSetting("coCount",7);
                     for(int i=0;i<24;i++){
