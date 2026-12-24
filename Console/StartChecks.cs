@@ -145,7 +145,7 @@ internal static class StartChecks
                 var warmTime=System.Diagnostics.Stopwatch.StartNew();
                 for(int tick=1;tick<=24;tick++){
                     if(tick is 4 or 11 or 18)form.WarmTable(tick==4?0:tick==11?1:2);
-                    form.PreparePages(10);
+                    if(tick>=18)form.PreparePages(16);
                 }
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared handles {form.PreparedHandles} USER {form.UserObjects}\n");
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Startup tables {warmTime.ElapsedMilliseconds} ms\n");
@@ -2273,6 +2273,14 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"script-outputs.png"));
                 VisitScript(3);
                 if(FilterPick("usScale96").SelectedIndex!=1||FilterPick("usScale1").Items.Count!=4)throw new InvalidOperationException("RT defaults");
+                var lastScriptRow=Find("usName96");
+                var scriptScroll=(Panel)lastScriptRow.Parent!.Parent!.Parent!;
+                if(lastScriptRow.IsHandleCreated)throw new InvalidOperationException("Script rows created outside viewport");
+                scriptScroll.AutoScrollPosition=new Point(0,scriptScroll.VerticalScroll.Maximum);
+                Application.DoEvents();
+                if(!lastScriptRow.Visible||!lastScriptRow.IsHandleCreated)throw new InvalidOperationException("Script row 96 not displayed");
+                scriptScroll.AutoScrollPosition=Point.Empty;Application.DoEvents();
+                if(!Find("usName1").Visible)throw new InvalidOperationException("Script row 1 not restored");
                 Find("usName96").Text="Speed";Find("usUnit96").Text="rpm";FilterPick("usScale96").SelectedIndex=0;
                 Capture(form,Path.Combine(directory,"script-values.png"));
                 VisitScript(0);

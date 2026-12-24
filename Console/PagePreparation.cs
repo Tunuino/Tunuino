@@ -38,7 +38,7 @@ internal sealed partial class StartWindow
             var clock=System.Diagnostics.Stopwatch.StartNew();
             int batch=0;
             while(clock.ElapsedMilliseconds<milliseconds){
-                if(batch++%12==0&&(RecentEditors.Objects(1)>=6800||RecentEditors.Objects(0)>=6800)){
+                if(batch++%12==0&&(RecentEditors.Objects(1)>=5400||RecentEditors.Objects(0)>=5400)){
                     timer.Stop();pending.Clear();work.Clear();current=null;return;
                 }
                 if(work.Count==0){

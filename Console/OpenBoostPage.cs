@@ -121,6 +121,27 @@ internal sealed partial class StartWindow
             return t;
         }
         bool arranging=false,ready=false;
+        // Keep row models available to persistence and keyboard navigation. Limit
+        // native controls to the viewport plus a margin for tab and wheel movement.
+        bool windowRows=scriptPage==2 || scriptPage==4;
+        bool updatingRows=false;
+        void RevealRows(){
+            if(!windowRows||!ready||arranging||updatingRows||scroll.IsDisposed||scroll.Disposing)return;
+            updatingRows=true;
+            try{
+                foreach(var (box,fields) in groups){
+                    box.SuspendLayout();
+                    try{
+                        foreach(var (field,_) in fields){
+                            int top=box.Top+field.Top;
+                            bool show=top<scroll.ClientSize.Height+52 && top+field.Height>=-52;
+                            if(!show&&field.ContainsFocus)continue;
+                            field.Visible=show;
+                        }
+                    }finally{box.ResumeLayout(false);}
+                }
+            }finally{updatingRows=false;}
+        }
         void Arrange(){
             if(!ready||arranging)return;
             arranging=true;
@@ -131,13 +152,16 @@ internal sealed partial class StartWindow
                     box.Visible=visible;if(!visible)continue;
                     int y=23;
                     foreach(var (field,show) in fields){
-                        bool on=show();field.Visible=on;if(!on)continue;
+                        bool on=show();
+                        if(!windowRows)field.Visible=on;
+                        if(!on)continue;
                         field.Top=y;y+=field.Height+(field is TableFrame?8:1);
                     }
                     box.SetBounds(10+scroll.AutoScrollPosition.X,top,Math.Max(710,scroll.ClientSize.Width-28),y+7);
                     top=box.Bottom+5;
                 }
             }finally{arranging=false;}
+            RevealRows();
         }
         void Curve(string key,string name,string axisName,string unit,decimal[] temps,decimal[] limits,int digits,Func<bool> show){
             int cw=power?44:52;
@@ -1093,8 +1117,11 @@ internal sealed partial class StartWindow
                     for(int i=1;i<=12;i++){
                         var input=Pick(Row($"Script controlled {kind} Function {i}"),"us"+kind+i,0,kind=="DIN"?CanDigitalFunctions:ScriptAnalog);
                         input.Width=415;
-                        input.AutoCompleteSource=AutoCompleteSource.ListItems;
-                        input.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+                        input.Enter+=(_,_)=>{
+                            if(input.AutoCompleteMode!=AutoCompleteMode.None)return;
+                            input.AutoCompleteSource=AutoCompleteSource.ListItems;
+                            input.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+                        };
                     }
                 }
             }else if(scriptPage==3){
@@ -2285,6 +2312,12 @@ internal sealed partial class StartWindow
             Map(key+"Extra",true,()=>extra.SelectedIndex!=0);
         }
         foreach(var c in new[]{mode,targets,tps,gear,extra,valve})c.SelectedIndexChanged+=(_,_)=>Arrange();
+        }
+        if(windowRows){
+            foreach(var (box,fields) in groups){
+                box.LocationChanged+=(_,_)=>RevealRows();
+                foreach(var (field,_) in fields)field.Visible=false;
+            }
         }
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
         scroll.Resize+=(_,_)=>Arrange();
