@@ -457,7 +457,7 @@ internal sealed partial class StartWindow : Form
             if(tool==activeTool)return;
             recentEditors.Park(toolsHost,activeTool);
             activeTool=tool;
-            toolsHost.Visible=tool>=0;
+            ShowPage(toolsHost,tool>=0);
             if(tool<0 || recentEditors.Restore(toolsHost,tool))return;
             var content=tool>=firstOutput?OpenBoostPage(canOutput:tool-firstOutput+1):tool>=5?OpenBoostPage(canInput:tool-4):OpenBoostPage(canTool:tool);
             toolsHost.Controls.Add(content);
@@ -774,7 +774,7 @@ internal sealed partial class StartWindow : Form
             if(next==currentInternal)return;
             recentEditors.Park(internalHost,currentInternal);
             currentInternal=next;
-            internalHost.Visible=next!=0;
+            ShowPage(internalHost,next!=0);
             if(next==0 || recentEditors.Restore(internalHost,next))return;
             var content=OpenBoostPage(internalIndex:next);
             internalHost.Controls.Add(content);
@@ -790,7 +790,7 @@ internal sealed partial class StartWindow : Form
             if(next==selectedMath)return;
             recentEditors.Park(mathHost,selectedMath);
             selectedMath=next;
-            mathHost.Visible=next!=0;
+            ShowPage(mathHost,next!=0);
             if(next==0 || recentEditors.Restore(mathHost,next))return;
             var content=OpenBoostPage(mathIndex:next);
             mathHost.Controls.Add(content);
@@ -805,7 +805,7 @@ internal sealed partial class StartWindow : Form
             if(next==selectedScriptPage)return;
             recentEditors.Park(scriptsHost,selectedScriptPage);
             selectedScriptPage=next;
-            scriptsHost.Visible=next!=0;
+            ShowPage(scriptsHost,next!=0);
             if(next==0 || recentEditors.Restore(scriptsHost,next))return;
             var content=OpenBoostPage(scriptPage:next);
             scriptsHost.Controls.Add(content);
@@ -820,7 +820,7 @@ internal sealed partial class StartWindow : Form
             if(next==selectedUserTable)return;
             recentEditors.Park(userTablesHost,selectedUserTable);
             selectedUserTable=next;
-            userTablesHost.Visible=next!=0;
+            ShowPage(userTablesHost,next!=0);
             if(next==0 || recentEditors.Restore(userTablesHost,next))return;
             var content=OpenBoostPage(userTable:next);
             userTablesHost.Controls.Add(content);
@@ -846,7 +846,7 @@ internal sealed partial class StartWindow : Form
             if(next==selectedPulseInput)return;
             recentEditors.Park(pulseInputsHost,selectedPulseInput);
             selectedPulseInput=next;
-            pulseInputsHost.Visible=next!=0;
+            ShowPage(pulseInputsHost,next!=0);
             if(next==0 || recentEditors.Restore(pulseInputsHost,next))return;
             var content=OpenBoostPage(pulseInput:next,pulseChanged:UpdatePulseMenus);
             pulseInputsHost.Controls.Add(content);
@@ -861,7 +861,7 @@ internal sealed partial class StartWindow : Form
             if(next==selectedAnalogInput)return;
             recentEditors.Park(analogInputsHost,selectedAnalogInput);
             selectedAnalogInput=next;
-            analogInputsHost.Visible=next!=0;
+            ShowPage(analogInputsHost,next!=0);
             if(next==0 || recentEditors.Restore(analogInputsHost,next))return;
             var content=OpenBoostPage(analogInput:next);
             var modeA=(ComboBox)content.Controls.Find("aiMode",true).Single();
@@ -919,33 +919,40 @@ internal sealed partial class StartWindow : Form
             host.Visible=false;
         };
         int tableKey=0, pumpKey=0;
+        void ShowPage(Control panel,bool show){
+            // Hidden Dock=Fill controls retain their original bounds until layout runs.
+            // Set the final rectangle before WinForms creates or shows any child HWND.
+            if(show && panel.Dock==DockStyle.Fill && panel.Bounds!=workspace.ClientRectangle)
+                panel.Bounds=workspace.ClientRectangle;
+            panel.Visible=show;
+        }
         tree.AfterSelect += (_,_) => {
             workspace.SuspendLayout();
             try{
-            page.Visible = tree.SelectedNode == home;
-            editor.Visible = tree.SelectedNode == engine;
-            logger.Visible = tree.SelectedNode == logging;
-            radios.Visible = tree.SelectedNode == wireless;
-            firmwarePage.Visible = tree.SelectedNode == manual;
-            notesPage.Visible=tree.SelectedNode==notes;
-            optionsPage.Visible=tree.SelectedNode==options;
-            updates.Visible = tree.SelectedNode == update;
-            lockPage.Visible=tree.SelectedNode==lockNode;
-            revPage.Visible=tree.SelectedNode==rev;
-            boostPage.Visible=tree.SelectedNode==boost;
-            leanPage.Visible=tree.SelectedNode==lean;
-            egtPage.Visible=tree.SelectedNode==egt;
-            warningPage.Visible=tree.SelectedNode==warnings;
-            advancedPage.Visible=tree.SelectedNode==advanced;
-            injectionPage.Visible=tree.SelectedNode==injectionNode;
-            celPage.Visible=tree.SelectedNode==celNode;
-            triggerLogPage.Visible=tree.SelectedNode==triggerLogNode;
+            ShowPage(page,tree.SelectedNode == home);
+            ShowPage(editor,tree.SelectedNode == engine);
+            ShowPage(logger,tree.SelectedNode == logging);
+            ShowPage(radios,tree.SelectedNode == wireless);
+            ShowPage(firmwarePage,tree.SelectedNode == manual);
+            ShowPage(notesPage,tree.SelectedNode==notes);
+            ShowPage(optionsPage,tree.SelectedNode==options);
+            ShowPage(updates,tree.SelectedNode == update);
+            ShowPage(lockPage,tree.SelectedNode==lockNode);
+            ShowPage(revPage,tree.SelectedNode==rev);
+            ShowPage(boostPage,tree.SelectedNode==boost);
+            ShowPage(leanPage,tree.SelectedNode==lean);
+            ShowPage(egtPage,tree.SelectedNode==egt);
+            ShowPage(warningPage,tree.SelectedNode==warnings);
+            ShowPage(advancedPage,tree.SelectedNode==advanced);
+            ShowPage(injectionPage,tree.SelectedNode==injectionNode);
+            ShowPage(celPage,tree.SelectedNode==celNode);
+            ShowPage(triggerLogPage,tree.SelectedNode==triggerLogNode);
             bool viewingScope=tree.SelectedNode==scopeNode;
             if(viewingScope&&scopeHost.Controls.Count==0){
                 var scopePage=TriggerScopePage(scopeSelection);
                 scopeHost.Controls.Add(scopePage);scopePage.Visible=true;
             }
-            scopeHost.Visible=viewingScope;
+            ShowPage(scopeHost,viewingScope);
             if(!viewingScope&&scopeHost.Controls.Count>0)scopeHost.Controls[0].Dispose();
             int extraIgnitionIndex=tree.SelectedNode?.Parent==extraIgnitionGroup?tree.SelectedNode.Index+1:0;
             int extraFuelIndex=tree.SelectedNode?.Parent==extraFuelGroup?tree.SelectedNode.Index+1:0;
@@ -954,7 +961,7 @@ internal sealed partial class StartWindow : Form
             int mainIndex=tree.SelectedNode==fuelTableNode?0:viewingLambda?1:viewingIgnition?2:-1;
             if(mainIndex>=0)EnsureTable(mainIndex);
             for(int index=0;index<mainTables.Length;index++)
-                mainTables[index].Visible=index==mainIndex;
+                ShowPage(mainTables[index],index==mainIndex);
             int nextTable=extraIgnitionIndex>0?200+extraIgnitionIndex:extraFuelIndex>0?100+extraFuelIndex:0;
             if(tableKey!=nextTable){
                 recentEditors.Park(fuelTableHost,tableKey);
@@ -964,7 +971,7 @@ internal sealed partial class StartWindow : Form
                     fuelTableHost.Controls.Add(extra);extra.Visible=true;
                 }
             }
-            fuelTableHost.Visible=tableKey!=0;
+            ShowPage(fuelTableHost,tableKey!=0);
 
             bool viewResistance=tree.SelectedNode==resistanceNode;
             if(viewResistance&&resistanceHost.Controls.Count==0){
@@ -972,7 +979,7 @@ internal sealed partial class StartWindow : Form
                 resistanceHost.Controls.Add(resistancePage);
                 resistancePage.Visible=true;
             }
-            resistanceHost.Visible=viewResistance;
+            ShowPage(resistanceHost,viewResistance);
             if(!viewResistance&&resistanceHost.Controls.Count>0)resistanceHost.Controls[0].Dispose();
             bool viewShutoff=tree.SelectedNode==shutoffNode;
             if(viewShutoff&&shutoffHost.Controls.Count==0){
@@ -981,7 +988,7 @@ internal sealed partial class StartWindow : Form
                 shutoffHost.Controls.Add(shutoffPage);
                 shutoffPage.Visible=true;
             }
-            shutoffHost.Visible=viewShutoff;
+            ShowPage(shutoffHost,viewShutoff);
             if(!viewShutoff&&shutoffHost.Controls.Count>0)shutoffHost.Controls[0].Dispose();
             bool viewTest=tree.SelectedNode==outputTestNode;
             if(viewTest&&outputTestHost.Controls.Count==0){
@@ -990,44 +997,44 @@ internal sealed partial class StartWindow : Form
                 outputTestHost.Controls.Add(testPage);
                 testPage.Visible=true;
             }
-            outputTestHost.Visible=viewTest;
+            ShowPage(outputTestHost,viewTest);
             if(!viewTest&&outputTestHost.Controls.Count>0)outputTestHost.Controls[0].Dispose();
-            problemsPage.Visible=tree.SelectedNode==problemsNode;
-            accPage.Visible=tree.SelectedNode==accNode;
-            baroPage.Visible=tree.SelectedNode==baroNode;
-            lambdaPage.Visible=tree.SelectedNode==lambdaNode;
-            adaptation.Visible=tree.SelectedNode==adaptNode;
-            overrun.Visible=tree.SelectedNode==overrunNode;
-            ecPage.Visible=tree.SelectedNode==ecNode;
-            cyPage.Visible=tree.SelectedNode==cyNode;
-            usagePage.Visible=tree.SelectedNode==usageNode;
-            igPage.Visible=tree.SelectedNode==igNode;
-            correctionPage.Visible=tree.SelectedNode==correctionNode;
-            idleIgnPage.Visible=tree.SelectedNode==idleIgnNode;
-            accIgnPage.Visible=tree.SelectedNode==accIgnNode;
-            trimPage.Visible=tree.SelectedNode==trimNode;
-            knockPage.Visible=tree.SelectedNode==knockNode;
-            sensingPage.Visible=tree.SelectedNode==sensingNode;
-            kcPage.Visible=tree.SelectedNode==kcNode;
-            targetPage.Visible=tree.SelectedNode==targetNode;
-            idleSettingsPage.Visible=tree.SelectedNode==idleSettingsNode;
-            outputPage.Visible=tree.SelectedNode==outputNode;
-            openBoost.Visible=tree.SelectedNode==openNode;
-            pidBoost.Visible=tree.SelectedNode==pidNode;
-            antiLagHost.Visible=tree.SelectedNode==antiLagNode;
-            launchHost.Visible=tree.SelectedNode==launchNode;
-            rollingHost.Visible=tree.SelectedNode==rollingNode;
-            powerHost.Visible=tree.SelectedNode==powerNode;
-            speedGearHost.Visible=tree.SelectedNode==speedGearNode;
-            wheelSetupHost.Visible=tree.SelectedNode==wheelSetupNode;
-            sensorSetupHost.Visible=tree.SelectedNode==sensorSetupNode;
-            speedLimitHost.Visible=tree.SelectedNode==speedLimitNode;
-            distanceCountersHost.Visible=tree.SelectedNode==distanceCountersNode;
-            tractionSetupHost.Visible=tree.SelectedNode==tractionSetupNode;
-            targetSlipHost.Visible=tree.SelectedNode==targetSlipNode;
-            protocolsPage.Visible=tree.SelectedNode==protocolsNode;
-            modulesPage.Visible=tree.SelectedNode==modulesNode;
-            canSettingsHost.Visible=tree.SelectedNode==canSettingsNode;
+            ShowPage(problemsPage,tree.SelectedNode==problemsNode);
+            ShowPage(accPage,tree.SelectedNode==accNode);
+            ShowPage(baroPage,tree.SelectedNode==baroNode);
+            ShowPage(lambdaPage,tree.SelectedNode==lambdaNode);
+            ShowPage(adaptation,tree.SelectedNode==adaptNode);
+            ShowPage(overrun,tree.SelectedNode==overrunNode);
+            ShowPage(ecPage,tree.SelectedNode==ecNode);
+            ShowPage(cyPage,tree.SelectedNode==cyNode);
+            ShowPage(usagePage,tree.SelectedNode==usageNode);
+            ShowPage(igPage,tree.SelectedNode==igNode);
+            ShowPage(correctionPage,tree.SelectedNode==correctionNode);
+            ShowPage(idleIgnPage,tree.SelectedNode==idleIgnNode);
+            ShowPage(accIgnPage,tree.SelectedNode==accIgnNode);
+            ShowPage(trimPage,tree.SelectedNode==trimNode);
+            ShowPage(knockPage,tree.SelectedNode==knockNode);
+            ShowPage(sensingPage,tree.SelectedNode==sensingNode);
+            ShowPage(kcPage,tree.SelectedNode==kcNode);
+            ShowPage(targetPage,tree.SelectedNode==targetNode);
+            ShowPage(idleSettingsPage,tree.SelectedNode==idleSettingsNode);
+            ShowPage(outputPage,tree.SelectedNode==outputNode);
+            ShowPage(openBoost,tree.SelectedNode==openNode);
+            ShowPage(pidBoost,tree.SelectedNode==pidNode);
+            ShowPage(antiLagHost,tree.SelectedNode==antiLagNode);
+            ShowPage(launchHost,tree.SelectedNode==launchNode);
+            ShowPage(rollingHost,tree.SelectedNode==rollingNode);
+            ShowPage(powerHost,tree.SelectedNode==powerNode);
+            ShowPage(speedGearHost,tree.SelectedNode==speedGearNode);
+            ShowPage(wheelSetupHost,tree.SelectedNode==wheelSetupNode);
+            ShowPage(sensorSetupHost,tree.SelectedNode==sensorSetupNode);
+            ShowPage(speedLimitHost,tree.SelectedNode==speedLimitNode);
+            ShowPage(distanceCountersHost,tree.SelectedNode==distanceCountersNode);
+            ShowPage(tractionSetupHost,tree.SelectedNode==tractionSetupNode);
+            ShowPage(targetSlipHost,tree.SelectedNode==targetSlipNode);
+            ShowPage(protocolsPage,tree.SelectedNode==protocolsNode);
+            ShowPage(modulesPage,tree.SelectedNode==modulesNode);
+            ShowPage(canSettingsHost,tree.SelectedNode==canSettingsNode);
             SelectCanTool();
             SelectInternal();
             SelectMath();
@@ -1035,22 +1042,22 @@ internal sealed partial class StartWindow : Form
             SelectUserTable();
             SelectPulseInput();
             SelectAnalogInput();
-            accelerometerPage.Visible=tree.SelectedNode==accelerometerNode;
-            egtSensorsPage.Visible=tree.SelectedNode==egtSensorsNode;
-            summaryPage.Visible=tree.SelectedNode==summaryNode;
-            supplyPage.Visible=tree.SelectedNode==supplyNode;
-            triggerHomePage.Visible=tree.SelectedNode==triggerHomeNode;
-            lambdaSensorsPage.Visible=tree.SelectedNode==lambdaSensorsNode;
-            obdInputHost.Visible=tree.SelectedNode==obdInputNode;
-            sensorCalibrationHost.Visible=tree.SelectedNode==sensorCalibrationNode;
-            engineCountersHost.Visible=tree.SelectedNode==engineCountersNode;
-            filterCodesHost.Visible=tree.SelectedNode==filterCodesNode;
-            blipHost.Visible=tree.SelectedNode==blipNode;
-            shiftcutHost.Visible=tree.SelectedNode==shiftcutNode;
-            targetsBoost.Visible=tree.SelectedNode==boostTargetsNode;
-            solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
-            modesPage.Visible=tree.SelectedNode==modesNode;
-            airConPage.Visible=tree.SelectedNode==airConNode;
+            ShowPage(accelerometerPage,tree.SelectedNode==accelerometerNode);
+            ShowPage(egtSensorsPage,tree.SelectedNode==egtSensorsNode);
+            ShowPage(summaryPage,tree.SelectedNode==summaryNode);
+            ShowPage(supplyPage,tree.SelectedNode==supplyNode);
+            ShowPage(triggerHomePage,tree.SelectedNode==triggerHomeNode);
+            ShowPage(lambdaSensorsPage,tree.SelectedNode==lambdaSensorsNode);
+            ShowPage(obdInputHost,tree.SelectedNode==obdInputNode);
+            ShowPage(sensorCalibrationHost,tree.SelectedNode==sensorCalibrationNode);
+            ShowPage(engineCountersHost,tree.SelectedNode==engineCountersNode);
+            ShowPage(filterCodesHost,tree.SelectedNode==filterCodesNode);
+            ShowPage(blipHost,tree.SelectedNode==blipNode);
+            ShowPage(shiftcutHost,tree.SelectedNode==shiftcutNode);
+            ShowPage(targetsBoost,tree.SelectedNode==boostTargetsNode);
+            ShowPage(solenoidsPage,tree.SelectedNode==solenoidsNode);
+            ShowPage(modesPage,tree.SelectedNode==modesNode);
+            ShowPage(airConPage,tree.SelectedNode==airConNode);
             void DisplayBsd(TreeNode node,Panel host,bool pump){
                 bool selected=tree.SelectedNode==node;
                 int key=!selected||!pump?0:PumpPwmAssigned()?2:PumpRelayAssigned()?1:0;
@@ -1060,7 +1067,7 @@ internal sealed partial class StartWindow : Form
                     host.Controls.Add(editor);
                     editor.Visible=true;
                 }
-                host.Visible=selected;
+                ShowPage(host,selected);
                 if(!selected&&host.Controls.Count!=0)recentEditors.Park(host,pump?pumpKey:0);
                 if(pump)pumpKey=key;
             }
@@ -1072,7 +1079,7 @@ internal sealed partial class StartWindow : Form
                 holdHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
-            holdHost.Visible=viewingHold;
+            ShowPage(holdHost,viewingHold);
             if(!viewingHold&&holdHost.Controls.Count!=0)recentEditors.Park(holdHost);
             int nextSyncPulse=Array.IndexOf(syncPulseNodes,tree.SelectedNode)+1;
             if(nextSyncPulse!=currentSyncPulse){
@@ -1084,14 +1091,14 @@ internal sealed partial class StartWindow : Form
                     editorPage.Visible=true;
                 }
             }
-            syncPulseHost.Visible=currentSyncPulse>0;
+            ShowPage(syncPulseHost,currentSyncPulse>0);
             bool viewingTdcPulse=tree.SelectedNode==tdcPulseNode;
             if(viewingTdcPulse&&tdcPulseHost.Controls.Count==0 && !recentEditors.Restore(tdcPulseHost)){
                 var editorPage=OpenBoostPage(tdcPulse:true);
                 tdcPulseHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
-            tdcPulseHost.Visible=viewingTdcPulse;
+            ShowPage(tdcPulseHost,viewingTdcPulse);
             if(!viewingTdcPulse&&tdcPulseHost.Controls.Count!=0)recentEditors.Park(tdcPulseHost);
             bool viewingWaterMeth=tree.SelectedNode==waterMethNode;
             if(viewingWaterMeth&&waterMethHost.Controls.Count==0 && !recentEditors.Restore(waterMethHost)){
@@ -1099,7 +1106,7 @@ internal sealed partial class StartWindow : Form
                 waterMethHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
-            waterMethHost.Visible=viewingWaterMeth;
+            ShowPage(waterMethHost,viewingWaterMeth);
             if(!viewingWaterMeth&&waterMethHost.Controls.Count!=0)recentEditors.Park(waterMethHost);
             bool viewingSpeedometer=tree.SelectedNode==speedometerNode;
             if(viewingSpeedometer&&speedometerHost.Controls.Count==0 && !recentEditors.Restore(speedometerHost)){
@@ -1107,7 +1114,7 @@ internal sealed partial class StartWindow : Form
                 speedometerHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
-            speedometerHost.Visible=viewingSpeedometer;
+            ShowPage(speedometerHost,viewingSpeedometer);
             if(!viewingSpeedometer&&speedometerHost.Controls.Count!=0)recentEditors.Park(speedometerHost);
             bool viewingStarter=tree.SelectedNode==starterNode;
             if(viewingStarter&&starterHost.Controls.Count==0 && !recentEditors.Restore(starterHost)){
@@ -1115,7 +1122,7 @@ internal sealed partial class StartWindow : Form
                 starterHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
-            starterHost.Visible=viewingStarter;
+            ShowPage(starterHost,viewingStarter);
             if(!viewingStarter&&starterHost.Controls.Count!=0)recentEditors.Park(starterHost);
             bool viewingAlternator=tree.SelectedNode==alternatorNode;
             if(viewingAlternator&&alternatorHost.Controls.Count==0 && !recentEditors.Restore(alternatorHost)){
@@ -1123,13 +1130,13 @@ internal sealed partial class StartWindow : Form
                 alternatorHost.Controls.Add(editorPage);
                 editorPage.Visible=true;
             }
-            alternatorHost.Visible=viewingAlternator;
+            ShowPage(alternatorHost,viewingAlternator);
             if(!viewingAlternator&&alternatorHost.Controls.Count!=0)recentEditors.Park(alternatorHost);
-            iatPage.Visible=tree.SelectedNode==iatNode;
-            primePage.Visible=tree.SelectedNode==primeNode;
-            warmupPage.Visible=tree.SelectedNode==warmupNode;
-            stagedPage.Visible=tree.SelectedNode==stagedNode;
-            oilCutPage.Visible=tree.SelectedNode==oilCut;
+            ShowPage(iatPage,tree.SelectedNode==iatNode);
+            ShowPage(primePage,tree.SelectedNode==primeNode);
+            ShowPage(warmupPage,tree.SelectedNode==warmupNode);
+            ShowPage(stagedPage,tree.SelectedNode==stagedNode);
+            ShowPage(oilCutPage,tree.SelectedNode==oilCut);
             }finally{
                 workspace.ResumeLayout(true);
                 recentEditors.Trim();

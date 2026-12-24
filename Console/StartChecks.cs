@@ -136,7 +136,11 @@ internal static class StartChecks
             }
             VerifyViewport();
             foreach(Control p in viewport.Controls)
-                p.VisibleChanged+=(_,_)=>{if(p.Visible && !form.Disposing)VerifyViewport();};
+                p.VisibleChanged+=(_,_)=>{if(p.Visible && !form.Disposing){
+                    VerifyViewport();
+                    if(p.Dock==DockStyle.Fill && p.Bounds!=viewport.ClientRectangle)
+                        throw new InvalidOperationException("Submenu first frame "+p.Name+" "+p.Bounds+" expected "+viewport.ClientRectangle);
+                }};
             if(code=="en"){
                 var warmTime=System.Diagnostics.Stopwatch.StartNew();
                 for(int index=0;index<3;index++)form.WarmTable(index);
