@@ -1167,6 +1167,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(warningStrip);
         Controls.Add(header);
         UsePlainNumbers(this);
+        BindTdc(triggerHomePage,tunePulse,editor,language.Attribute("id")!.Value);
         DisplayUsb = state => {
             var board=state.Board;
             if(board==null || board!=target) ShowWarnings(null);
