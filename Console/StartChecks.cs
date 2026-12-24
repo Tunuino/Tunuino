@@ -987,49 +987,65 @@ internal static class StartChecks
                     throw new InvalidOperationException("Speedometer persistence");
                 form.AssignOutput("GP1","Disabled");Application.DoEvents();
                 if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Speedometer removal");
-                form.AssignOutput("GP1","Sync Pulse Output 1 [GEN2 only]");
-                if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="Sync Pulse Out 1"||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.SyncPulse)
-                    throw new InvalidOperationException("Sync pulse assignment");
-                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
-                var syncCountBox=(ComboBox)Find("syncCount");
-                var syncUnitsBox=(ComboBox)Find("syncUnits");
-                if(syncCountBox.Items.Count!=13||syncCountBox.SelectedIndex!=0||Find("syncEnabled").Text!="Disabled"||
-                    Find("syncPolarity").Text!="Idle off"||Find("syncDirection").Text!="After base angle"||
-                    syncUnitsBox.Text!="Time"||Find("syncBase1").Visible||form.Controls.Find("syncAngleExtraValue0",true).Any(c=>c.Visible))
-                    throw new InvalidOperationException("Sync pulse defaults");
-                Capture(form,Path.Combine(directory,"sync-one.png"));
-                for(int syncN=1;syncN<=12;syncN++){
-                    syncCountBox.SelectedIndex=syncN;Application.DoEvents();
-                    for(int syncK=1;syncK<=12;syncK++)
-                        if(Find("syncBase"+syncK).Visible!=(syncK<=syncN))throw new InvalidOperationException("Sync pulse count");
-                }
-                ((NumericUpDown)Find("syncBase12")).Value=42.5m;
-                ((ComboBox)Find("syncPolarity")).SelectedIndex=1;
-                ((ComboBox)Find("syncDirection")).SelectedIndex=1;
-                syncUnitsBox.SelectedIndex=1;Application.DoEvents();
-                if(form.Controls.Find("syncTimeExtraValue0",true).Any(c=>c.Visible))throw new InvalidOperationException("Sync pulse units");
-                Capture(form,Path.Combine(directory,"sync-one-angle.png"));
-                syncCountBox.SelectedIndex=0;
-                foreach(string syncId in new[]{"syncOffset","syncTime","syncAngle"}){
-                    syncUnitsBox.SelectedIndex=syncId=="syncAngle"?1:0;Application.DoEvents();
-                    var syncCell=(NumericUpDown)Find(syncId+"ExtraValue0");
-                    if(!syncCell.Visible||syncCell.Value!=0||syncCell.DecimalPlaces!=(syncId=="syncTime"?3:1)||syncCell.ContextMenuStrip==null)
-                        throw new InvalidOperationException("Sync table "+syncId);
-                    ((StartWindow.AxisButton)Find(syncId+"ExtraExpandedXSlot")).AddSource("RPM");
-                    ((StartWindow.AxisButton)Find(syncId+"ExtraExpandedYSlot")).AddSource("Throttle position (%)");
-                    foreach(int view in new[]{1,2,0}){
-                        ((Button)Find(syncId+"ExtraView"+view)).PerformClick();Application.DoEvents();
-                        if(Find(syncId+"ExtraGraph").Visible!=(view!=0))throw new InvalidOperationException("Sync view "+syncId);
+                foreach(int syncNumber in new[]{1,2}){
+                    string syncSuffix=syncNumber==1?"":"2";
+                    string syncLabel=syncNumber==1?"one":"two";
+                    form.AssignOutput("GP1",$"Sync Pulse Output {syncNumber} [GEN2 only]");
+                    if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!=$"Sync Pulse Out {syncNumber}"||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.SyncPulse)
+                        throw new InvalidOperationException("Sync pulse assignment");
+                    tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                    var syncCountBox=(ComboBox)Find("syncCount");
+                    var syncUnitsBox=(ComboBox)Find("syncUnits");
+                    if(syncCountBox.Items.Count!=13||syncCountBox.SelectedIndex!=0||Find("syncEnabled").Text!="Disabled"||
+                        Find("syncPolarity").Text!="Idle off"||Find("syncDirection").Text!="After base angle"||
+                        syncUnitsBox.Text!="Time"||Find("syncBase1").Visible||form.Controls.Find("syncAngle"+syncSuffix+"ExtraValue0",true).Any(c=>c.Visible))
+                        throw new InvalidOperationException("Sync pulse defaults");
+                    Capture(form,Path.Combine(directory,"sync-"+syncLabel+".png"));
+                    for(int syncN=1;syncN<=12;syncN++){
+                        syncCountBox.SelectedIndex=syncN;Application.DoEvents();
+                        for(int syncK=1;syncK<=12;syncK++)
+                            if(Find("syncBase"+syncK).Visible!=(syncK<=syncN))throw new InvalidOperationException("Sync pulse count");
                     }
+                    ((NumericUpDown)Find("syncBase12")).Value=42.5m;
+                    ((ComboBox)Find("syncPolarity")).SelectedIndex=1;
+                    ((ComboBox)Find("syncDirection")).SelectedIndex=1;
+                    syncUnitsBox.SelectedIndex=1;Application.DoEvents();
+                    if(form.Controls.Find("syncTime"+syncSuffix+"ExtraValue0",true).Any(c=>c.Visible))throw new InvalidOperationException("Sync pulse units");
+                    Capture(form,Path.Combine(directory,"sync-"+syncLabel+"-angle.png"));
+                    syncCountBox.SelectedIndex=0;
+                    foreach(string syncId in new[]{"syncOffset","syncTime","syncAngle"}){
+                        syncUnitsBox.SelectedIndex=syncId=="syncAngle"?1:0;Application.DoEvents();
+                        var syncCell=(NumericUpDown)Find(syncId+syncSuffix+"ExtraValue0");
+                        if(!syncCell.Visible||syncCell.Value!=0||syncCell.DecimalPlaces!=(syncId=="syncTime"?3:1)||syncCell.ContextMenuStrip==null)
+                            throw new InvalidOperationException("Sync table "+syncId);
+                        ((StartWindow.AxisButton)Find(syncId+syncSuffix+"ExtraExpandedXSlot")).AddSource("RPM");
+                        ((StartWindow.AxisButton)Find(syncId+syncSuffix+"ExtraExpandedYSlot")).AddSource("Throttle position (%)");
+                        foreach(int view in new[]{1,2,0}){
+                            ((Button)Find(syncId+syncSuffix+"ExtraView"+view)).PerformClick();Application.DoEvents();
+                            if(Find(syncId+syncSuffix+"ExtraGraph").Visible!=(view!=0))throw new InvalidOperationException("Sync view "+syncId);
+                        }
+                    }
+                    syncCountBox.SelectedIndex=12;
+                    Find("syncDescription").Text="Pulse "+syncNumber;
+                    tree.SelectedNode=outputTree.Nodes[0];Application.DoEvents();
+                    tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                    if(Find("syncDescription").Text!="Pulse "+syncNumber||Find("syncUnits").Text!="Angle"||((NumericUpDown)Find("syncBase12")).Value!=42.5m)
+                        throw new InvalidOperationException("Sync pulse persistence");
+                    if(syncNumber==2){
+                        form.AssignOutput("GP2","Sync Pulse Output 1 [GEN2 only]");Application.DoEvents();
+                        if(outputTree.Nodes.Count!=4||outputTree.Nodes[2].Text!="Sync Pulse Out 1"||outputTree.Nodes[3].Text!="Sync Pulse Out 2")
+                            throw new InvalidOperationException("Sync pair order");
+                        tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                        if(Find("syncDescription").Text!="Pulse 1"||!Find("syncOffsetExtraValue0").Visible)
+                            throw new InvalidOperationException("First sync configuration");
+                        tree.SelectedNode=outputTree.Nodes[3];Application.DoEvents();
+                        if(Find("syncDescription").Text!="Pulse 2"||!Find("syncOffset2ExtraValue0").Visible)
+                            throw new InvalidOperationException("Second sync configuration");
+                        form.AssignOutput("GP2","Disabled");Application.DoEvents();
+                    }
+                    form.AssignOutput("GP1","Disabled");Application.DoEvents();
+                    if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Sync pulse removal");
                 }
-                syncCountBox.SelectedIndex=12;
-                Find("syncDescription").Text="Pulse 1";
-                tree.SelectedNode=outputTree.Nodes[0];Application.DoEvents();
-                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
-                if(Find("syncDescription").Text!="Pulse 1"||Find("syncUnits").Text!="Angle"||((NumericUpDown)Find("syncBase12")).Value!=42.5m)
-                    throw new InvalidOperationException("Sync pulse persistence");
-                form.AssignOutput("GP1","Disabled");Application.DoEvents();
-                if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Sync pulse removal");
                 form.AssignOutput("GP1","AC magnetic clutch");
                 if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="AirCon Control")throw new InvalidOperationException("AirCon assignment");
                 tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();

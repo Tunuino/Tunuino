@@ -117,7 +117,7 @@ internal sealed partial class StartWindow
     private readonly Dictionary<string,string> outputAssignments=new();
     private Action<string,string>? assignOutput;
     internal HelpTopic OutputHelpTopic(string id)=>
-        outputAssignments.GetValueOrDefault(id)=="Sync Pulse Output 1 [GEN2 only]"?HelpTopic.SyncPulse:
+        outputAssignments.GetValueOrDefault(id) is "Sync Pulse Output 1 [GEN2 only]" or "Sync Pulse Output 2 [GEN2 only]"?HelpTopic.SyncPulse:
         outputAssignments.GetValueOrDefault(id)=="Speedometer output"?HelpTopic.Speedometer:
         outputAssignments.GetValueOrDefault(id)=="PWM test (20Hz 50%)"?HelpTopic.PwmTest:
         outputAssignments.GetValueOrDefault(id)=="LIN Bus 1 Output (GEN2 ONLY)"?HelpTopic.LinOutput:

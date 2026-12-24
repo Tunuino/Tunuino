@@ -478,7 +478,8 @@ internal sealed partial class StartWindow : Form
         bool stagedEnabled=false;
         var airConNode=new TreeNode("AirCon Control");
         var airConPage=OpenBoostPage(airCon:true);
-        var syncPulseNode=new TreeNode("Sync Pulse Out 1");
+        var syncPulseNodes=new[]{new TreeNode("Sync Pulse Out 1"),new TreeNode("Sync Pulse Out 2")};
+        int currentSyncPulse=0;
         var syncPulseHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var speedometerNode=new TreeNode("Speedometer output");
         var speedometerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -518,11 +519,17 @@ internal sealed partial class StartWindow : Form
         }
         void RefreshOutputMenus(){
             RefreshBsd();
-            bool showSyncPulse=outputAssignments.Values.Contains("Sync Pulse Output 1 [GEN2 only]");
-            if(showSyncPulse&&syncPulseNode.Parent==null)outputs.Nodes.Add(syncPulseNode);
-            if(!showSyncPulse&&syncPulseNode.Parent!=null){
-                if(tree.SelectedNode==syncPulseNode)tree.SelectedNode=outputs.Nodes[0];
-                syncPulseNode.Remove();
+            for(int syncIndex=0;syncIndex<syncPulseNodes.Length;syncIndex++){
+                var syncMenuItem=syncPulseNodes[syncIndex];
+                bool syncAssigned=outputAssignments.Values.Contains($"Sync Pulse Output {syncIndex+1} [GEN2 only]");
+                if(syncAssigned&&syncMenuItem.Parent==null){
+                    if(syncIndex==0&&syncPulseNodes[1].Parent!=null)outputs.Nodes.Insert(syncPulseNodes[1].Index,syncMenuItem);
+                    else outputs.Nodes.Add(syncMenuItem);
+                }
+                if(!syncAssigned&&syncMenuItem.Parent!=null){
+                    if(tree.SelectedNode==syncMenuItem)tree.SelectedNode=outputs.Nodes[0];
+                    syncMenuItem.Remove();
+                }
             }
             bool showSpeedometer=outputAssignments.Values.Contains("Speedometer output");
             if(showSpeedometer&&speedometerNode.Parent==null)outputs.Nodes.Add(speedometerNode);
@@ -878,14 +885,17 @@ internal sealed partial class StartWindow : Form
             }
             holdHost.Visible=viewingHold;
             if(!viewingHold&&holdHost.Controls.Count!=0)holdHost.Controls[0].Dispose();
-            bool viewingSyncPulse=tree.SelectedNode==syncPulseNode;
-            if(viewingSyncPulse&&syncPulseHost.Controls.Count==0){
-                var editorPage=OpenBoostPage(syncPulse:true);
-                syncPulseHost.Controls.Add(editorPage);
-                editorPage.Visible=true;
+            int nextSyncPulse=Array.IndexOf(syncPulseNodes,tree.SelectedNode)+1;
+            if(nextSyncPulse!=currentSyncPulse){
+                if(syncPulseHost.Controls.Count!=0)syncPulseHost.Controls[0].Dispose();
+                currentSyncPulse=nextSyncPulse;
+                if(currentSyncPulse>0){
+                    var editorPage=OpenBoostPage(syncNumber:currentSyncPulse);
+                    syncPulseHost.Controls.Add(editorPage);
+                    editorPage.Visible=true;
+                }
             }
-            syncPulseHost.Visible=viewingSyncPulse;
-            if(!viewingSyncPulse&&syncPulseHost.Controls.Count!=0)syncPulseHost.Controls[0].Dispose();
+            syncPulseHost.Visible=currentSyncPulse>0;
             bool viewingSpeedometer=tree.SelectedNode==speedometerNode;
             if(viewingSpeedometer&&speedometerHost.Controls.Count==0){
                 var editorPage=OpenBoostPage(speedometer:true);
