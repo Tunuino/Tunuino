@@ -1867,11 +1867,11 @@ internal static class StartChecks
                 FilterPick("pulseFunction").SelectedIndex=0;Application.DoEvents();
                 if(inputNodes.Nodes.Count!=8)throw new InvalidOperationException("BSD cleanup");
                 form.AssignOutput("GP1","ECU power hold relay");
-                if(outputTree.Nodes.Cast<TreeNode>().Any(n=>n.Text=="Power hold")||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.PowerHold)
+                if(tree.Nodes[12].Nodes.Cast<TreeNode>().Any(n=>n.Text=="Power hold")||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.PowerHold)
                     throw new InvalidOperationException("Power hold without key");
                 FilterPick("pulseFunction").SelectedItem="Ignition key";Application.DoEvents();
                 form.AssignOutput("GP1","Disabled");
-                tree.SelectedNode=outputTree.Nodes.Cast<TreeNode>().Single(n=>n.Text=="Power hold");Application.DoEvents();
+                tree.SelectedNode=tree.Nodes[12].Nodes.Cast<TreeNode>().Single(n=>n.Text=="Power hold");Application.DoEvents();
                 var holdFixed=(NumericUpDown)Find("holdDurationFixed");
                 if(!holdFixed.Visible||holdFixed.Value!=10||FilterPick("holdAbort").Text!="Enable"||FilterPick("holdDurationMode").Text!="Fixed value")
                     throw new InvalidOperationException("Power hold defaults");
@@ -1890,12 +1890,12 @@ internal static class StartChecks
                 }
                 FilterPick("holdDurationMode").SelectedIndex=0;
                 tree.SelectedNode=pulses.Nodes[2];Application.DoEvents();
-                tree.SelectedNode=outputTree.Nodes.Cast<TreeNode>().Single(n=>n.Text=="Power hold");Application.DoEvents();
+                tree.SelectedNode=tree.Nodes[12].Nodes.Cast<TreeNode>().Single(n=>n.Text=="Power hold");Application.DoEvents();
                 if(((NumericUpDown)Find("holdDurationFixed")).Value!=10||FilterPick("holdAbort").SelectedIndex!=0)
                     throw new InvalidOperationException("Power hold persistence");
                 tree.SelectedNode=pulses.Nodes[2];Application.DoEvents();
                 FilterPick("pulseFunction").SelectedIndex=0;Application.DoEvents();
-                if(outputTree.Nodes.Cast<TreeNode>().Any(n=>n.Text=="Power hold"))throw new InvalidOperationException("Power hold cleanup");
+                if(tree.Nodes[12].Nodes.Cast<TreeNode>().Any(n=>n.Text=="Power hold"))throw new InvalidOperationException("Power hold cleanup");
                 pulses.Collapse();
                 var analogNodes=inputNodes.Nodes[5];
                 if(analogNodes.Text!="Analog Inputs"||analogNodes.Nodes.Count!=15)throw new InvalidOperationException("AIN navigation");
