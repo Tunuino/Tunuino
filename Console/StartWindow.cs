@@ -197,8 +197,20 @@ internal sealed partial class StartWindow : Form
                 }
             }else if(targetsBoost.Controls.Count>0)targetsBoost.Controls[0].Dispose();
         };
-        var solenoidsPage=OpenBoostPage(solenoids:true);
-        var solenoidsNode=new TreeNode(solenoidsPage.Text);
+        // As with the PID editor, release native handles while the page is inactive.
+        Panel TransientEditor(Func<Panel> create){
+            var host=new Panel{Dock=DockStyle.Fill,Visible=false};
+            host.VisibleChanged+=(_,_)=>{
+                if(host.Visible && host.Controls.Count==0){
+                    var child=create();
+                    host.Controls.Add(child);
+                    child.Visible=true;
+                }else if(!host.Visible && host.Controls.Count>0)host.Controls[0].Dispose();
+            };
+            return host;
+        }
+        var solenoidsPage=TransientEditor(()=>OpenBoostPage(solenoids:true));
+        var solenoidsNode=new TreeNode(SolenoidTitle());
         var motorsport=tree.Nodes.Add("Motorsport");
         var antiLagHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var antiLagNode=motorsport.Nodes.Add("Anti-lag");
@@ -456,7 +468,7 @@ internal sealed partial class StartWindow : Form
         var summaryNode=inputsGroup.Nodes.Add("Input Summary");
         var summaryPage=InputSummaryPage();
         var supplyNode=inputsGroup.Nodes.Add("ECU Supply");
-        var supplyPage=OpenBoostPage(ecuSupply:true);
+        var supplyPage=TransientEditor(()=>OpenBoostPage(ecuSupply:true));
         var triggerHomeNode=inputsGroup.Nodes.Add("Trigger/Home inputs (F11)");
         var triggerHomePage=OpenBoostPage(triggerHome:true);
         var lambdaSensorsNode=inputsGroup.Nodes.Add("Lambda Sensors");
@@ -510,7 +522,7 @@ internal sealed partial class StartWindow : Form
         },out var showProblem);
         bool stagedEnabled=false;
         var airConNode=new TreeNode("AirCon Control");
-        var airConPage=OpenBoostPage(airCon:true);
+        var airConPage=TransientEditor(()=>OpenBoostPage(airCon:true));
         var syncPulseNodes=new[]{new TreeNode("Sync Pulse Out 1"),new TreeNode("Sync Pulse Out 2")};
         int currentSyncPulse=0;
         var syncPulseHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -850,14 +862,14 @@ internal sealed partial class StartWindow : Form
             content.Visible=true;
         }
         var accelerometerNode=inputsGroup.Nodes.Add("Accelerometer");
-        var accelerometerPage=OpenBoostPage(accelerometer:true);
+        var accelerometerPage=TransientEditor(()=>OpenBoostPage(accelerometer:true));
         var egtSensorsNode=inputsGroup.Nodes.Add("EGT sensors");
         for(int n=1;n<=PulsePins.Length;n++){
             var raw=SavedSetting($"pulse-input-{n}.json","pulseFunction");
             if(raw==Array.IndexOf(PulseFunctions,"BMW BSD bus 1 Input")||raw==Array.IndexOf(PulseFunctions,"Ignition key"))
                 UpdatePulseMenus(n,PulseFunctions[PulseIndex(PulsePins[n-1],raw)]);
         }
-        var egtSensorsPage=OpenBoostPage(egtSensors:true);
+        var egtSensorsPage=TransientEditor(()=>OpenBoostPage(egtSensors:true));
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
