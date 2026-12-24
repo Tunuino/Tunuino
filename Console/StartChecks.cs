@@ -901,8 +901,8 @@ internal static class StartChecks
                     !pwmPumpType.Items.Cast<string>().SequenceEqual(new[]{"Regular PWM","Pierburg CWA400","Pierburg CWA400 Inverted","BSD-bus control"})||
                     Find("pumpStart").Enabled||Find("pumpStop").Enabled)
                     throw new InvalidOperationException("PWM waterpump settings");
-                foreach(var (id,expected) in new[]{("pumpTargetFixed",80),("pumpBand",3),("pumpHz",150),("pumpMin",40),("pumpMax",100),("pumpDuty",60),("pumpOff",0),("pumpStopped",0)}){
-                    if(!Find(id).Visible||((NumericUpDown)Find(id)).Value!=expected)throw new InvalidOperationException("PWM pump default "+id);
+                foreach(var (id,pumpExpected) in new[]{("pumpTargetFixed",80),("pumpBand",3),("pumpHz",150),("pumpMin",40),("pumpMax",100),("pumpDuty",60),("pumpOff",0),("pumpStopped",0)}){
+                    if(!Find(id).Visible||((NumericUpDown)Find(id)).Value!=pumpExpected)throw new InvalidOperationException("PWM pump default "+id);
                 }
                 Capture(form,Path.Combine(directory,"pump-pwm.png"));
                 pwmWarmup.SelectedIndex=1;
