@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -890,6 +890,34 @@ internal static class StartChecks
                 ((ComboBox)Find("pumpWarmup")).SelectedIndex=0;
                 form.AssignOutput("GP1","Disabled");Application.DoEvents();
                 if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Relay pump removal");
+                form.AssignOutput("GP1","Electric waterpump control (PWM)");
+                if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="Waterpump Control"||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.PumpPwm)
+                    throw new InvalidOperationException("PWM waterpump navigation");
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                var pwmPumpType=(ComboBox)Find("pumpType");
+                var pwmWarmup=(ComboBox)Find("pumpWarmup");
+                var pwmTarget=(ComboBox)Find("pumpTargetMode");
+                if(pwmPumpType.SelectedIndex!=0||pwmWarmup.Text!="Pulse on/off"||pwmTarget.Text!="Fixed value"||
+                    !pwmPumpType.Items.Cast<string>().SequenceEqual(new[]{"Regular PWM","Pierburg CWA400","Pierburg CWA400 Inverted","BSD-bus control"})||
+                    Find("pumpStart").Enabled||Find("pumpStop").Enabled)
+                    throw new InvalidOperationException("PWM waterpump settings");
+                foreach(var (id,expected) in new[]{("pumpTargetFixed",80),("pumpBand",3),("pumpHz",150),("pumpMin",40),("pumpMax",100),("pumpDuty",60),("pumpOff",0),("pumpStopped",0)}){
+                    if(!Find(id).Visible||((NumericUpDown)Find(id)).Value!=expected)throw new InvalidOperationException("PWM pump default "+id);
+                }
+                Capture(form,Path.Combine(directory,"pump-pwm.png"));
+                pwmWarmup.SelectedIndex=1;
+                foreach(int mode in new[]{1,2,3,0}){
+                    pwmPumpType.SelectedIndex=mode;Application.DoEvents();
+                    if(Find("pumpHz").Visible!=(mode==0)||!Find("pumpMin").Visible||!Find("pumpMax").Visible||!Find("pumpDuty").Visible)
+                        throw new InvalidOperationException("PWM pump conditional fields "+mode);
+                }
+                pwmTarget.SelectedIndex=1;Application.DoEvents();
+                if(Find("pumpTargetFixed").Visible||!Find("pumpTargetExtraValue0").Visible||Find("pumpTargetExtraValue0").ContextMenuStrip==null)
+                    throw new InvalidOperationException("PWM pump table");
+                Capture(form,Path.Combine(directory,"pump-pwm-table.png"));
+                pwmTarget.SelectedIndex=0;pwmWarmup.SelectedIndex=0;
+                form.AssignOutput("GP1","Disabled");Application.DoEvents();
+                if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("PWM pump removal");
                 form.AssignOutput("GP1","AC magnetic clutch");
                 if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="AirCon Control")throw new InvalidOperationException("AirCon assignment");
                 tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();

@@ -497,12 +497,13 @@ internal sealed partial class StartWindow : Form
         }
         var bsdInputs=new HashSet<int>();
         bool pumpEnabled=SavedSetting("bsd.json","bsdPump")==1;
+        bool PumpPwmAssigned()=>outputAssignments.Values.Contains("Electric waterpump control (PWM)");
         bool PumpRelayAssigned()=>outputAssignments.Values.Contains("Electric waterpump control (on/off)");
         void RefreshBsd(){
             if(bsdInputs.Count>0){
                 if(bsdNode.Parent==null)inputsGroup.Nodes.Add(bsdNode);
             }else if(bsdNode.Parent!=null)bsdNode.Remove();
-            if(PumpRelayAssigned()||(bsdInputs.Count>0&&pumpEnabled)){
+            if(PumpPwmAssigned()||PumpRelayAssigned()||(bsdInputs.Count>0&&pumpEnabled)){
                 if(pumpNode.Parent==null)outputs.Nodes.Add(pumpNode);
             }else if(pumpNode.Parent!=null){
                 if(tree.SelectedNode==pumpNode)tree.SelectedNode=outputs.Nodes[0];
@@ -836,7 +837,7 @@ internal sealed partial class StartWindow : Form
             void DisplayBsd(TreeNode node,Panel host,bool pump){
                 bool selected=tree.SelectedNode==node;
                 if(selected&&host.Controls.Count==0){
-                    var editor=OpenBoostPage(bsd:!pump,waterpump:pump,pumpRelay:pump&&PumpRelayAssigned(),pumpChanged:on=>{pumpEnabled=on;RefreshBsd();});
+                    var editor=OpenBoostPage(bsd:!pump,waterpump:pump,pumpRelay:pump&&PumpRelayAssigned()&&!PumpPwmAssigned(),pumpPwm:pump&&PumpPwmAssigned(),pumpChanged:on=>{pumpEnabled=on;RefreshBsd();});
                     host.Controls.Add(editor);
                     editor.Visible=true;
                 }
