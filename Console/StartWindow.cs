@@ -4,6 +4,10 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow : Form
 {
+    private readonly Panel workspace=new(){Dock=DockStyle.Fill,Name="pageViewport"};
+    private Action<int>? warmTable;
+    internal void WarmTable(int index)=>warmTable?.Invoke(index);
+    int tableHits;
     private static readonly Color Canvas = Color.FromArgb(12, 12, 14);
     private static readonly Color PanelColor = Color.FromArgb(30, 30, 32);
     private static readonly Color Accent = Color.FromArgb(232, 48, 23);
@@ -886,9 +890,37 @@ internal sealed partial class StartWindow : Form
             e.Cancel=true;
             e.Node!.Toggle();
         };
+        // Keep the three hot-key tables mounted so switching never reparents
+        // their entire window hierarchy. The secondary bank changes the VE schema.
+        Panel[] mainTables=Enumerable.Range(0,3).Select(_=>new Panel{Dock=DockStyle.Fill,Visible=false}).ToArray();
+        var injectionMode=(ComboBox)injectionPage.Controls.Find("inj2",true).Single();
+        bool dualBuilt=false;
+        void EnsureTable(int index){
+            var host=mainTables[index];
+            bool dual=injectionMode.SelectedIndex==1;
+            if(index==0 && dualBuilt!=dual && host.Controls.Count!=0)host.Controls[0].Dispose();
+            if(host.Controls.Count>0){tableHits++;return;}
+            if(index==0)dualBuilt=dual;
+            var content=index switch{
+                0=>OpenBoostPage(fuelTable:true,dualVe:dual),
+                1=>OpenBoostPage(lambdaTable:true),
+                _=>OpenBoostPage(ignitionTable:true)
+            };
+            host.Bounds=workspace.ClientRectangle;
+            content.Bounds=host.ClientRectangle;
+            host.Controls.Add(content);
+            content.Visible=true;
+        }
+        warmTable=index=>{
+            if(IsDisposed || !page.Visible || tree.SelectedNode!=home || RecentEditors.Objects(1)>7300 || RecentEditors.Objects(0)>7300)return;
+            EnsureTable(index);
+            var host=mainTables[index];
+            host.Visible=true;
+            host.Visible=false;
+        };
         int tableKey=0, pumpKey=0;
         tree.AfterSelect += (_,_) => {
-            SuspendLayout();
+            workspace.SuspendLayout();
             try{
             page.Visible = tree.SelectedNode == home;
             editor.Visible = tree.SelectedNode == engine;
@@ -919,21 +951,20 @@ internal sealed partial class StartWindow : Form
             int extraFuelIndex=tree.SelectedNode?.Parent==extraFuelGroup?tree.SelectedNode.Index+1:0;
             bool viewingLambda=tree.SelectedNode==lambdaTableNode;
             bool viewingIgnition=tree.SelectedNode==ignitionTableNode;
-            bool viewingFuelTable=tree.SelectedNode==fuelTableNode||extraIgnitionIndex>0||extraFuelIndex>0||viewingLambda||viewingIgnition;
-            bool dualBank=tree.SelectedNode==fuelTableNode && ((ComboBox)injectionPage.Controls.Find("inj2",true).Single()).SelectedIndex==1;
-            int nextTable=!viewingFuelTable?0:extraIgnitionIndex>0?200+extraIgnitionIndex:extraFuelIndex>0?100+extraFuelIndex:viewingLambda?3:viewingIgnition?2:dualBank?4:1;
+            int mainIndex=tree.SelectedNode==fuelTableNode?0:viewingLambda?1:viewingIgnition?2:-1;
+            if(mainIndex>=0)EnsureTable(mainIndex);
+            for(int index=0;index<mainTables.Length;index++)
+                mainTables[index].Visible=index==mainIndex;
+            int nextTable=extraIgnitionIndex>0?200+extraIgnitionIndex:extraFuelIndex>0?100+extraFuelIndex:0;
             if(tableKey!=nextTable){
                 recentEditors.Park(fuelTableHost,tableKey);
                 tableKey=nextTable;
-                if(tableKey is 1 or 4)recentEditors.Forget(fuelTableHost,5-tableKey);
+                if(tableKey!=0 && !recentEditors.Restore(fuelTableHost,tableKey)){
+                    var extra=extraIgnitionIndex>0?OpenBoostPage(extraIgnition:extraIgnitionIndex):OpenBoostPage(extraFuel:extraFuelIndex);
+                    fuelTableHost.Controls.Add(extra);extra.Visible=true;
+                }
             }
-
-            if(viewingFuelTable&&fuelTableHost.Controls.Count==0 && !recentEditors.Restore(fuelTableHost,tableKey)){
-
-                var fuelEditor=extraIgnitionIndex>0?OpenBoostPage(extraIgnition:extraIgnitionIndex):extraFuelIndex>0?OpenBoostPage(extraFuel:extraFuelIndex):viewingLambda?OpenBoostPage(lambdaTable:true):viewingIgnition?OpenBoostPage(ignitionTable:true):OpenBoostPage(fuelTable:true,dualVe:dualBank);
-                fuelTableHost.Controls.Add(fuelEditor);fuelEditor.Visible=true;
-            }
-            fuelTableHost.Visible=viewingFuelTable;
+            fuelTableHost.Visible=tableKey!=0;
 
             bool viewResistance=tree.SelectedNode==resistanceNode;
             if(viewResistance&&resistanceHost.Controls.Count==0){
@@ -1100,106 +1131,110 @@ internal sealed partial class StartWindow : Form
             stagedPage.Visible=tree.SelectedNode==stagedNode;
             oilCutPage.Visible=tree.SelectedNode==oilCut;
             }finally{
-                ResumeLayout(true);
+                workspace.ResumeLayout(true);
                 recentEditors.Trim();
             }
-            tree.Invalidate();
+            if(tree.SelectedNode is {} activeNode)tree.Invalidate(activeNode.Bounds);
         };
         tree.BeforeCollapse += (_,e) => { if(e.Node!=null && tree.SelectedNode?.Parent==e.Node) tree.SelectedNode = home; };
-        Controls.Add(firmwarePage);
-        Controls.Add(radios);
-        Controls.Add(logger);
-        Controls.Add(editor);
-        Controls.Add(notesPage);
-        Controls.Add(lockPage);
-        Controls.Add(revPage);
-        Controls.Add(boostPage);
-        Controls.Add(leanPage);
-        Controls.Add(egtPage);
-        Controls.Add(warningPage);
-        Controls.Add(advancedPage);
-        Controls.Add(celPage);
-        Controls.Add(outputTestHost);
-        Controls.Add(shutoffHost);
-        Controls.Add(fuelTableHost);Controls.Add(resistanceHost);
-        Controls.Add(scopeHost);
-        Controls.Add(triggerLogPage);
-        Controls.Add(problemsPage);
-        Controls.Add(accPage);
-        Controls.Add(baroPage);
-        Controls.Add(lambdaPage);
-        Controls.Add(adaptation);
-        Controls.Add(overrun);
-        Controls.Add(ecPage);
-        Controls.Add(cyPage);
-        Controls.Add(usagePage);
-        Controls.Add(igPage);
-        Controls.Add(correctionPage);
-        Controls.Add(idleIgnPage);
-        Controls.Add(accIgnPage);
-        Controls.Add(trimPage);
-        Controls.Add(knockPage);
-        Controls.Add(sensingPage);
-        Controls.Add(kcPage);
-        Controls.Add(targetPage);
-        Controls.Add(idleSettingsPage);
-        Controls.Add(outputPage);
-        Controls.Add(openBoost);
-        Controls.Add(pidBoost);
-        Controls.Add(targetsBoost);
-        Controls.Add(antiLagHost);
-        Controls.Add(launchHost);
-        Controls.Add(rollingHost);
-        Controls.Add(powerHost);
-        Controls.Add(speedGearHost);
-        Controls.Add(wheelSetupHost);
-        Controls.Add(sensorSetupHost);
-        Controls.Add(speedLimitHost);
-        Controls.Add(distanceCountersHost);
-        Controls.Add(tractionSetupHost);
-        Controls.Add(targetSlipHost);
-        Controls.Add(canSettingsHost);
-        Controls.Add(obdInputHost);
-        Controls.Add(sensorCalibrationHost);
-        Controls.Add(engineCountersHost);
-        Controls.Add(filterCodesHost);
-        Controls.Add(toolsHost);
-        Controls.Add(internalHost);
-        Controls.Add(mathHost);
-        Controls.Add(scriptsHost);
-        Controls.Add(userTablesHost);
-        Controls.Add(pulseInputsHost);
-        Controls.Add(analogInputsHost);
-        Controls.Add(accelerometerPage);
-        Controls.Add(egtSensorsPage);
-        Controls.Add(summaryPage);
-        Controls.Add(supplyPage);
-        Controls.Add(triggerHomePage);
-        Controls.Add(lambdaSensorsPage);
-        Controls.Add(modulesPage);
-        Controls.Add(protocolsPage);
-        Controls.Add(blipHost);
-        Controls.Add(shiftcutHost);
-        Controls.Add(solenoidsPage);
-        Controls.Add(modesPage);
-        Controls.Add(airConPage);
-        Controls.Add(holdHost);
-        Controls.Add(bsdHost);Controls.Add(pumpHost);
-        Controls.Add(syncPulseHost);
-        Controls.Add(tdcPulseHost);
-        Controls.Add(waterMethHost);
-        Controls.Add(speedometerHost);
-        Controls.Add(starterHost);
-        Controls.Add(alternatorHost);
-        Controls.Add(iatPage);
-        Controls.Add(primePage);
-        Controls.Add(warmupPage);
-        Controls.Add(stagedPage);
-        Controls.Add(injectionPage);
-        Controls.Add(oilCutPage);
-        Controls.Add(optionsPage);
-        Controls.Add(updates);
-        Controls.Add(page);
+        workspace.SuspendLayout();
+        workspace.Controls.Add(firmwarePage);
+        workspace.Controls.Add(radios);
+        workspace.Controls.Add(logger);
+        workspace.Controls.Add(editor);
+        workspace.Controls.Add(notesPage);
+        workspace.Controls.Add(lockPage);
+        workspace.Controls.Add(revPage);
+        workspace.Controls.Add(boostPage);
+        workspace.Controls.Add(leanPage);
+        workspace.Controls.Add(egtPage);
+        workspace.Controls.Add(warningPage);
+        workspace.Controls.Add(advancedPage);
+        workspace.Controls.Add(celPage);
+        workspace.Controls.Add(outputTestHost);
+        workspace.Controls.Add(shutoffHost);
+        workspace.Controls.Add(fuelTableHost);workspace.Controls.Add(resistanceHost);
+        workspace.Controls.Add(scopeHost);
+        workspace.Controls.Add(triggerLogPage);
+        workspace.Controls.Add(problemsPage);
+        workspace.Controls.Add(accPage);
+        workspace.Controls.Add(baroPage);
+        workspace.Controls.Add(lambdaPage);
+        workspace.Controls.Add(adaptation);
+        workspace.Controls.Add(overrun);
+        workspace.Controls.Add(ecPage);
+        workspace.Controls.Add(cyPage);
+        workspace.Controls.Add(usagePage);
+        workspace.Controls.Add(igPage);
+        workspace.Controls.Add(correctionPage);
+        workspace.Controls.Add(idleIgnPage);
+        workspace.Controls.Add(accIgnPage);
+        workspace.Controls.Add(trimPage);
+        workspace.Controls.Add(knockPage);
+        workspace.Controls.Add(sensingPage);
+        workspace.Controls.Add(kcPage);
+        workspace.Controls.Add(targetPage);
+        workspace.Controls.Add(idleSettingsPage);
+        workspace.Controls.Add(outputPage);
+        workspace.Controls.Add(openBoost);
+        workspace.Controls.Add(pidBoost);
+        workspace.Controls.Add(targetsBoost);
+        workspace.Controls.Add(antiLagHost);
+        workspace.Controls.Add(launchHost);
+        workspace.Controls.Add(rollingHost);
+        workspace.Controls.Add(powerHost);
+        workspace.Controls.Add(speedGearHost);
+        workspace.Controls.Add(wheelSetupHost);
+        workspace.Controls.Add(sensorSetupHost);
+        workspace.Controls.Add(speedLimitHost);
+        workspace.Controls.Add(distanceCountersHost);
+        workspace.Controls.Add(tractionSetupHost);
+        workspace.Controls.Add(targetSlipHost);
+        workspace.Controls.Add(canSettingsHost);
+        workspace.Controls.Add(obdInputHost);
+        workspace.Controls.Add(sensorCalibrationHost);
+        workspace.Controls.Add(engineCountersHost);
+        workspace.Controls.Add(filterCodesHost);
+        workspace.Controls.Add(toolsHost);
+        workspace.Controls.Add(internalHost);
+        workspace.Controls.Add(mathHost);
+        workspace.Controls.Add(scriptsHost);
+        workspace.Controls.Add(userTablesHost);
+        workspace.Controls.Add(pulseInputsHost);
+        workspace.Controls.Add(analogInputsHost);
+        workspace.Controls.Add(accelerometerPage);
+        workspace.Controls.Add(egtSensorsPage);
+        workspace.Controls.Add(summaryPage);
+        workspace.Controls.Add(supplyPage);
+        workspace.Controls.Add(triggerHomePage);
+        workspace.Controls.Add(lambdaSensorsPage);
+        workspace.Controls.Add(modulesPage);
+        workspace.Controls.Add(protocolsPage);
+        workspace.Controls.Add(blipHost);
+        workspace.Controls.Add(shiftcutHost);
+        workspace.Controls.Add(solenoidsPage);
+        workspace.Controls.Add(modesPage);
+        workspace.Controls.Add(airConPage);
+        workspace.Controls.Add(holdHost);
+        workspace.Controls.Add(bsdHost);workspace.Controls.Add(pumpHost);
+        workspace.Controls.Add(syncPulseHost);
+        workspace.Controls.Add(tdcPulseHost);
+        workspace.Controls.Add(waterMethHost);
+        workspace.Controls.Add(speedometerHost);
+        workspace.Controls.Add(starterHost);
+        workspace.Controls.Add(alternatorHost);
+        workspace.Controls.Add(iatPage);
+        workspace.Controls.Add(primePage);
+        workspace.Controls.Add(warmupPage);
+        workspace.Controls.Add(stagedPage);
+        workspace.Controls.Add(injectionPage);
+        workspace.Controls.Add(oilCutPage);
+        workspace.Controls.Add(optionsPage);
+        workspace.Controls.Add(updates);
+        workspace.Controls.Add(page);
+        workspace.Controls.AddRange(mainTables);
+        Controls.Add(workspace);
+        workspace.ResumeLayout(true);
         Controls.Add(navigation);
         Controls.Add(warningStrip);
         Controls.Add(header);

@@ -56,5 +56,5 @@ internal sealed partial class StartWindow
         }
     }
     readonly RecentEditors recentEditors=new();
-    internal int NavigationHits=>recentEditors.Hits;
+    internal int NavigationHits=>recentEditors.Hits+tableHits;
 }

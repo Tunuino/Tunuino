@@ -129,6 +129,19 @@ internal static class StartChecks
             form.WindowState = FormWindowState.Normal;
             form.ClientSize = new Size(920, 480);
             form.Show();
+            var viewport=form.Controls.Find("pageViewport",false).Single();
+            void VerifyViewport(){
+                if(viewport.Left<=0 || viewport.Top<=0 || viewport.Width<=0 || viewport.Height<=0)
+                    throw new InvalidOperationException("Submenu outside workspace "+viewport.Bounds);
+            }
+            VerifyViewport();
+            foreach(Control p in viewport.Controls)
+                p.VisibleChanged+=(_,_)=>{if(p.Visible && !form.Disposing)VerifyViewport();};
+            if(code=="en"){
+                var warmTime=System.Diagnostics.Stopwatch.StartNew();
+                for(int index=0;index<3;index++)form.WarmTable(index);
+                File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Startup tables {warmTime.ElapsedMilliseconds} ms\n");
+            }
             Application.DoEvents();
             var expected = code switch { "pt" => "Tipo de ECU", "de" => "ECU-Typ", _ => "ECU Type" };
             if (form.Ecu.AccessibleName != expected || form.Ecu.Items.Count != 1 ||
@@ -301,9 +314,9 @@ internal static class StartChecks
                     if(Find("igMainGrid").Visible!=(view!=1)||Find("igMainGraph").Visible!=(view!=0))throw new InvalidOperationException("Ignition view");
                 }
                 CheckTuningKey(Keys.F5);
-                if(!Find("fuelVEGrid").Visible||form.Controls.Find("igMainGrid",true).Length>0)throw new InvalidOperationException("F7 to F5");
+                if(!Find("fuelVEGrid").Visible||Find("igMainGrid").Visible)throw new InvalidOperationException("F7 to F5");
                 CheckTuningKey(Keys.F7);
-                if(!Find("igMainGrid").Visible||form.Controls.Find("fuelVEGrid",true).Length>0)throw new InvalidOperationException("F5 to F7");
+                if(!Find("igMainGrid").Visible||Find("fuelVEGrid").Visible)throw new InvalidOperationException("F5 to F7");
                 tree.Nodes[14].Collapse();
                 CheckTuningKey(Keys.F6);
                 if(tree.SelectedNode?.Index!=1||!Find("lambdaMainGrid").Visible||Find("lambdaMinValue").Visible||Find("lambdaMaxValue").Visible||
@@ -332,7 +345,7 @@ internal static class StartChecks
                 navWatch.Stop();
                 int reused=form.NavigationHits-previousHits;
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"{code} F5/F6: {navWatch.ElapsedMilliseconds} ms, {reused}/8 reused\n");
-                if(reused==0)throw new InvalidOperationException("No table reuse");
+                if(reused!=8)throw new InvalidOperationException("No table reuse");
                 if(!Find("lambdaMinValue").Visible||((NumericUpDown)Find("lambdaMinValue")).Value!=.812m)throw new InvalidOperationException("Lambda persistence");
                 ((NumericUpDown)Find("lambdaMinValue")).Value=.8m;
                 SelectSetting("lambdaTargetLimits",0);

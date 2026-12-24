@@ -34,6 +34,8 @@ internal sealed class LaunchPanel : Form
             {
                 progress = i;
                 Refresh();
+                if(i is 4 or 11 or 18 && window is StartWindow start)
+                    start.WarmTable(i==4?0:i==11?1:2);
                 await Task.Delay(30);
             }
             Close();
