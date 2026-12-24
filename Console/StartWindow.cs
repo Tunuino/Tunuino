@@ -478,9 +478,17 @@ internal sealed partial class StartWindow : Form
         bool stagedEnabled=false;
         var airConNode=new TreeNode("AirCon Control");
         var airConPage=OpenBoostPage(airCon:true);
+        var alternatorNode=new TreeNode("Alternator control");
+        var alternatorPage=OpenBoostPage(alternator:true);
         void RefreshOutputMenus(){
+            bool showAlternator=outputAssignments.Values.Contains("Alternator voltage control");
+            if(showAlternator&&alternatorNode.Parent==null)outputs.Nodes.Add(alternatorNode);
+            if(!showAlternator&&alternatorNode.Parent!=null){
+                if(tree.SelectedNode==alternatorNode)tree.SelectedNode=outputs.Nodes[0];
+                alternatorNode.Remove();
+            }
             bool showAirCon=outputAssignments.Values.Contains("AC magnetic clutch");
-            if(showAirCon&&airConNode.Parent==null)outputs.Nodes.Add(airConNode);
+            if(showAirCon&&airConNode.Parent==null)outputs.Nodes.Insert(2,airConNode);
             if(!showAirCon&&airConNode.Parent!=null){
                 if(tree.SelectedNode==airConNode)tree.SelectedNode=outputs.Nodes[0];
                 airConNode.Remove();
@@ -780,6 +788,7 @@ internal sealed partial class StartWindow : Form
             solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
             airConPage.Visible=tree.SelectedNode==airConNode;
+            alternatorPage.Visible=tree.SelectedNode==alternatorNode;
             iatPage.Visible=tree.SelectedNode==iatNode;
             primePage.Visible=tree.SelectedNode==primeNode;
             warmupPage.Visible=tree.SelectedNode==warmupNode;
@@ -859,6 +868,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
         Controls.Add(airConPage);
+        Controls.Add(alternatorPage);
         Controls.Add(iatPage);
         Controls.Add(primePage);
         Controls.Add(warmupPage);

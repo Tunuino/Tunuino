@@ -872,6 +872,38 @@ internal static class StartChecks
                 form.AssignOutput("GP2","Disabled");Application.DoEvents();
                 if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0]||acPanel.Visible)
                     throw new InvalidOperationException("Last AirCon assignment removed");
+                form.AssignOutput("GP1","Alternator voltage control");
+                if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="Alternator control")throw new InvalidOperationException("Alternator assignment");
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                if(!Find("alternatorPage").Visible||((ComboBox)Find("altEnabled")).SelectedIndex!=0||
+                    ((ComboBox)Find("altPolarity")).Items.Count!=2||
+                    !new[]{"altVoltageFixed","altFrequency","altP","altI","altMin","altDutyFixed"}
+                        .Select(k=>((NumericUpDown)Find(k)).Value).SequenceEqual(new decimal[]{14.20m,1000,20,20,0,90}))
+                    throw new InvalidOperationException("Alternator defaults");
+                Capture(form,Path.Combine(directory,"alternator.png"));
+                ((ComboBox)Find("altEnabled")).SelectedIndex=1;
+                foreach(string id in new[]{"altVoltage","altDuty"}){
+                    ((ComboBox)Find(id+"Mode")).SelectedIndex=1;Application.DoEvents();
+                    var cell=(NumericUpDown)Find(id+"ExtraValue0");
+                    if(!cell.Visible||cell.Value!=0||cell.DecimalPlaces!=(id=="altVoltage"?2:1)||cell.ContextMenuStrip==null||Find(id+"Fixed").Visible)
+                        throw new InvalidOperationException("Alternator table "+id);
+                }
+                Capture(form,Path.Combine(directory,"alternator-tables.png"));
+                foreach(string id in new[]{"altVoltage","altDuty"}){
+                    ((StartWindow.AxisButton)Find(id+"ExtraXSlot")).AddSource("RPM");
+                    ((StartWindow.AxisButton)Find(id+"ExtraExpandedYSlot")).AddSource("Throttle position (%)");
+                    foreach(int view in new[]{1,2,0}){
+                        ((Button)Find(id+"ExtraView"+view)).PerformClick();Application.DoEvents();
+                        if(Find(id+"ExtraGraph").Visible!=(view!=0))throw new InvalidOperationException("Alternator view "+id);
+                    }
+                    ((ComboBox)Find(id+"Mode")).SelectedIndex=0;
+                    if(((NumericUpDown)Find(id+"Fixed")).Value!=(id=="altVoltage"?14.20m:90m))throw new InvalidOperationException("Lost fixed value");
+                }
+                form.AssignOutput("GP2","Alternator voltage control");
+                form.AssignOutput("GP1","Disabled");
+                if(!Find("alternatorPage").Visible||outputTree.Nodes.Count!=3)throw new InvalidOperationException("Shared alternator");
+                form.AssignOutput("GP2","Disabled");Application.DoEvents();
+                if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Alternator removal");
                 using var picker=new StartWindow.OutputPicker("GP","Disabled");
                 picker.Search.Text="boost solenoid";
                 var matches=picker.Choices.Nodes;
