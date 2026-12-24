@@ -1751,8 +1751,11 @@ internal static class StartChecks
                 if(!Find("pmTargetGrid").Visible||Find("pmRpmValue0").Visible||TargetValue("pmTargetValue63")!=35||TargetValue("pmTargetValue20")!=247.2m)throw new InvalidOperationException("Power speed");
                 var pmGrid=(Panel)Find("pmTargetGrid");
                 pmScroll.ScrollControlIntoView(pmGrid);Application.DoEvents();
-                pmGrid.ScrollControlIntoView(Find("pmTargetValue83"));Application.DoEvents();
-                if(Find("pmTargetValue83").Right>pmGrid.ClientSize.Width)throw new InvalidOperationException("Power target last column");
+                var lastPower=(NumericUpDown)Find("pmTargetValue83");
+                pmGrid.ScrollControlIntoView(Find("pmTargetX20"));Application.DoEvents();
+                var powerCanvas=(StartWindow.MatrixCanvas)pmGrid;
+                var lastRect=powerCanvas.DisplayBounds(lastPower);
+                if(lastRect.Left<0 || lastRect.Left!=Find("pmTargetX20").Left || lastRect.Right>pmGrid.ClientSize.Width)throw new InvalidOperationException("Power target last column");
                 pmGrid.AutoScrollPosition=Point.Empty;Application.DoEvents();
                 Capture(form,Path.Combine(directory,"power.png"));
                 SelectSetting("pmTime",1);SelectSetting("pmCorrection",1);SelectSetting("pmAdder",1);

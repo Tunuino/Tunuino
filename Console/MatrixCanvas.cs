@@ -6,6 +6,7 @@ internal sealed partial class StartWindow
     // creating a native spin control and text box for every point on screen.
     private sealed class MatrixNumber : NumericUpDown
     {
+        internal NumericUpDown? Column;
         internal void Pick(MouseButtons button) => OnMouseDown(new MouseEventArgs(button,1,1,1,0));
         internal void Forward(KeyEventArgs e) => OnKeyDown(e);
     }
@@ -24,6 +25,7 @@ internal sealed partial class StartWindow
                 if(!loading && current is {ReadOnly:false} cell && cell.Value!=edit.Value)
                     cell.Value=edit.Value;
             };
+            edit.MouseDown+=(_,e)=>current?.Pick(e.Button);
             edit.KeyDown+=(_,e)=>{
                 if(current==null)return;
                 current.Forward(e);
@@ -40,21 +42,27 @@ internal sealed partial class StartWindow
             };
             VisibleChanged+=(_,_)=>{if(!Visible && current!=null)CloseEditor();};
         }
-        internal void Prepare(NumericUpDown[] cells){
+        
+        internal Rectangle DisplayBounds(NumericUpDown item){
+            if(item is not MatrixNumber cell || cell.Column==null)return item.Bounds;
+            return new Rectangle(cell.Column.Left,cell.Top,cell.Column.Width,cell.Height);
+        }
+        internal void Prepare(NumericUpDown[] cells,NumericUpDown[] x){
             if(cells.Length<36){edit.Dispose();return;}
             SuspendLayout();
             try{
                 foreach(MatrixNumber point in cells){
+                    point.Column=x[points.Count%x.Length];
                     points.Add(point);
                     point.Visible=false;
                     point.ValueChanged+=(_,_)=>{
                         if(current==point && !loading && edit.Value!=point.Value)edit.Value=point.Value;
-                        Invalidate(point.Bounds);
+                        Invalidate(DisplayBounds(point));
                     };
-                    point.BackColorChanged+=(_,_)=>Invalidate(point.Bounds);
+                    point.BackColorChanged+=(_,_)=>Invalidate(DisplayBounds(point));
                     point.ForeColorChanged+=(_,_)=>{
                         if(current==point){edit.ForeColor=point.ForeColor;edit.ReadOnly=point.ReadOnly;}
-                        Invalidate(point.Bounds);
+                        Invalidate(DisplayBounds(point));
                     };
                 }
                 Controls.Add(edit);
@@ -66,7 +74,7 @@ internal sealed partial class StartWindow
             base.OnPaint(e);
             using var brush=new SolidBrush(Color.White);
             foreach(var p in points){
-                var r=p.Bounds;
+                var r=DisplayBounds(p);
                 if(!r.IntersectsWith(e.ClipRectangle))continue;
                 brush.Color=p.BackColor;
                 e.Graphics.FillRectangle(brush,r);
@@ -85,7 +93,7 @@ internal sealed partial class StartWindow
             edit.Tag=null;
         }
         internal void ActivatePoint(Point at,MouseButtons button){
-            var cell=points.Find(p=>p.Bounds.Contains(at));
+            var cell=points.Find(p=>DisplayBounds(p).Contains(at));
             if(cell==null||!cell.Enabled)return;
             if(current!=cell){
                 CloseEditor();
@@ -96,7 +104,7 @@ internal sealed partial class StartWindow
                     edit.DecimalPlaces=cell.DecimalPlaces;edit.Increment=cell.Increment;
                     edit.Value=cell.Value;edit.ReadOnly=cell.ReadOnly;
                     edit.ForeColor=cell.ForeColor;edit.BackColor=Color.FromArgb(189,182,251);
-                    edit.Bounds=cell.Bounds;
+                    edit.Bounds=DisplayBounds(cell);
                     edit.Tag=cell;edit.ContextMenuStrip=cell.ContextMenuStrip;
                     edit.Visible=true;
                 }finally{loading=false;}
@@ -114,7 +122,7 @@ internal sealed partial class StartWindow
                 int next=points.IndexOf(current)+(keyData==Keys.Tab?1:-1);
                 if(next>=0 && next<points.Count){
                     var point=points[next];
-                    ActivatePoint(point.Location,MouseButtons.Left);
+                    ActivatePoint(DisplayBounds(point).Location,MouseButtons.Left);
                     ScrollControlIntoView(edit);
                     return true;
                 }
