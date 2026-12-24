@@ -206,6 +206,23 @@ internal static class StartChecks
                     if(resistances[0,ir].Value?.ToString()!=$"INJ {ir+1}"||resistances[1,ir].Value!=null)
                         throw new InvalidOperationException("Unexpected injector reading");
                 Capture(form,Path.Combine(directory,"injector-resistance.png"));
+                var f9Event=new KeyEventArgs(Keys.F9);
+                typeof(Control).GetMethod("OnKeyDown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(form,[f9Event]);
+                Application.DoEvents();
+                var plot=(StartWindow.TriggerPlot)Find("triggerPlot");
+                var logModes=(ComboBox)Find("triggerLogMode");
+                if(!f9Event.Handled||tree.SelectedNode!=tree.Nodes[13].Nodes[4]||!plot.Visible||plot.Count!=0||
+                    logModes.SelectedIndex!=0||logModes.Items.Count!=6||Find("triggerStart").Enabled||Find("triggerStop").Enabled||
+                    Find("triggerSave").Enabled||!Find("triggerOpen").Enabled)throw new InvalidOperationException("Trigger logger F9");
+                var logRows=Enumerable.Range(1,1024).Select(n=>n%10==0?"300\t1":"100\t0").ToArray();
+                plot.LoadSamples(logRows);
+                if(plot.Offset!=924||!plot.Lines().SequenceEqual(logRows))throw new InvalidOperationException("Trigger log round trip");
+                try{plot.LoadSamples(["bad"]);throw new InvalidOperationException("Invalid trigger log accepted");}catch(InvalidDataException){}
+                if(plot.Count!=1024)throw new InvalidOperationException("Lost trigger samples");
+                ((Button)Find("triggerClear")).PerformClick();
+                if(plot.Count!=0||plot.Offset!=0)throw new InvalidOperationException("Clear trigger log");
+                Capture(form,Path.Combine(directory,"trigger-logger.png"));
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 tree.Nodes[13].Collapse();
             }
@@ -2725,7 +2742,7 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[13].Nodes[4] || problems.Columns.Count!=4)
+            if(!problems.Visible || tree.SelectedNode!=tree.Nodes[13].Nodes[5] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=tree.Nodes[13].Nodes[0];Application.DoEvents();

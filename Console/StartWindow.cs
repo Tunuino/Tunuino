@@ -477,6 +477,13 @@ internal sealed partial class StartWindow : Form
         var shutoffHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var resistanceNode=diagnostics.Nodes.Add("Injector resistance");
         var resistanceHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var triggerLogNode=diagnostics.Nodes.Add("Trigger logger (F9)");
+        var triggerLogPage=TriggerLoggerPage();
+        KeyDown+=(_,key)=>{
+            if(key.KeyData!=Keys.F9||!tree.Enabled||!tree.Visible)return;
+            diagnostics.Expand();tree.SelectedNode=triggerLogNode;
+            triggerLogNode.EnsureVisible();key.SuppressKeyPress=true;
+        };
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
             diagnostics.Expand();
@@ -831,6 +838,7 @@ internal sealed partial class StartWindow : Form
             advancedPage.Visible=tree.SelectedNode==advanced;
             injectionPage.Visible=tree.SelectedNode==injectionNode;
             celPage.Visible=tree.SelectedNode==celNode;
+            triggerLogPage.Visible=tree.SelectedNode==triggerLogNode;
             bool viewResistance=tree.SelectedNode==resistanceNode;
             if(viewResistance&&resistanceHost.Controls.Count==0){
                 var resistancePage=OpenBoostPage(injectorResistance:true);
@@ -1011,6 +1019,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(outputTestHost);
         Controls.Add(shutoffHost);
         Controls.Add(resistanceHost);
+        Controls.Add(triggerLogPage);
         Controls.Add(problemsPage);
         Controls.Add(accPage);
         Controls.Add(baroPage);
