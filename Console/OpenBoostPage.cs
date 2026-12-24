@@ -290,22 +290,30 @@ internal sealed partial class StartWindow
             if(!ready||arranging)return;
             arrangedSize=scroll.ClientSize;
             arranging=true;
+            scroll.SuspendLayout();
             try{
                 int top=scroll.AutoScrollPosition.Y+4;
                 foreach(var (box,fields) in groups){
                     if(!conditions[box]()){box.Visible=false;continue;}
-                    int y=23;
+                    box.SuspendLayout();
+                    try{
+                        int y=23;
                     foreach(var (field,show) in fields){
                         bool on=show();
-                        if(!windowRows)field.Visible=on;
-                        if(!on)continue;
-                        field.Top=y;y+=field.Height+(field is TableFrame?8:1);
+                        if(!on){if(!windowRows)field.Visible=false;continue;}
+                        field.Top=y;
+                        if(!windowRows)field.Visible=true;
+                        y+=field.Height+(field is TableFrame?8:1);
                     }
                     box.SetBounds(10+scroll.AutoScrollPosition.X,top,Math.Max(710,scroll.ClientSize.Width-28),y+7);
+                    }finally{box.ResumeLayout(true);}
                     box.Visible=true;
                     top=box.Bottom+5;
                 }
-            }finally{arranging=false;}
+            }finally{
+                try{scroll.ResumeLayout(true);}
+                finally{arranging=false;}
+            }
             RevealRows();
         }
         void Curve(string key,string name,string axisName,string unit,decimal[] temps,decimal[] limits,int digits,Func<bool> show){

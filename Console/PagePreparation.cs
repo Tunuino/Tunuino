@@ -22,6 +22,9 @@ internal sealed partial class StartWindow
 
         internal PagePreparation(Panel viewport,Dictionary<TreeNode,Control> routes,params TreeNode[] initial){
             this.viewport=viewport;this.routes=routes;
+            // Prepare already-mounted pages only. Explicit favourites come first.
+            foreach(var pair in routes.Reverse())
+                if(pair.Value.HasChildren&&!initial.Contains(pair.Key))pending.Push(pair.Key);
             for(int i=initial.Length-1;i>=0;i--)pending.Push(initial[i]);
             timer.Tick+=(_,_)=>Run(2);
         }
@@ -31,11 +34,20 @@ internal sealed partial class StartWindow
         }
         internal void Prioritize(TreeNode? node){
             if(node==null||viewport.IsDisposed)return;
+            if(current==node)return;
             priority.Clear();
             if(routes.ContainsKey(node))priority.Push(node);
             else foreach(TreeNode child in node.Nodes.Cast<TreeNode>().Reverse())
                 if(routes.ContainsKey(child))priority.Push(child);
-            if(priority.Count>0)timer.Start();
+            if(priority.Count==0)return;
+            // Keep completed native handles, but don't let a long hidden subtree
+            // block the next requested page or hold references to detached controls.
+            if(current!=null&&priority.Peek()!=current){
+                if(!ready.Contains(current)&&!pending.Contains(current))pending.Push(current);
+                work.Clear();
+                current=null;
+            }
+            timer.Start();
         }
 
         internal void Run(int milliseconds){
@@ -59,8 +71,12 @@ internal sealed partial class StartWindow
                     work.Push(root);
                     continue;
                 }
+                if(current!=null&&(routes[current].Visible||routes[current].IsDisposed)){
+                    work.Clear();
+                    continue;
+                }
                 var item=work.Pop();
-                if(item.IsDisposed||item.Disposing||item.Visible||item is MatrixNumber {Column:not null})continue;
+                if(item.IsDisposed||item.Disposing||item.Visible||current==null||!routes[current].Contains(item)&&item!=routes[current]||item is MatrixNumber {Column:not null})continue;
                 if(!item.IsHandleCreated){
                     _=item.Handle;
                     if(viewport.FindForm() is StartWindow start)start.PreparedHandles++;
