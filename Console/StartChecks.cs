@@ -254,6 +254,20 @@ internal static class StartChecks
                 using(var png=new MemoryStream())bitmap.Save(png,System.Drawing.Imaging.ImageFormat.Png);
                 ((Button)Find("scopeClear")).PerformClick();
                 if(scope.Frames!=0||hist.Maximum!=0)throw new InvalidOperationException("Scope clear");
+                var f5Event=new KeyEventArgs(Keys.F5);
+                typeof(Control).GetMethod("OnKeyDown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,[f5Event]);
+                Application.DoEvents();
+                if(!f5Event.Handled||!Find("fuelVEGrid").Visible||((NumericUpDown)Find("fuelVEValue160")).Value!=28||((NumericUpDown)Find("fuelVEY10")).Value!=199.9m||form.Controls.Find("fuelBank2Value",true).Length!=0)throw new InvalidOperationException("F5 VE defaults");
+                Capture(form,Path.Combine(directory,"fuel-ve.png"));
+                ((Button)Find("fuelVEView1")).PerformClick();Application.DoEvents();
+                if(Find("fuelVEGrid").Visible||!Find("fuelVEGraph").Visible)throw new InvalidOperationException("VE surface");
+                ((Button)Find("fuelVEView2")).PerformClick();Application.DoEvents();
+                if(!Find("fuelVEGrid").Visible||!Find("fuelVEGraph").Visible)throw new InvalidOperationException("VE combined");
+                ((Button)Find("fuelVEView0")).PerformClick();
+                tree.SelectedNode=tree.Nodes[3].Nodes[0];Application.DoEvents();SelectSetting("inj2",1);
+                tree.SelectedNode=tree.Nodes[14].Nodes[0];Application.DoEvents();
+                if(((NumericUpDown)Find("fuelBank2Value")).Value!=50)throw new InvalidOperationException("Dual VE");
+                tree.SelectedNode=tree.Nodes[3].Nodes[0];SelectSetting("inj2",0);tree.Nodes[14].Collapse();
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 if(!scope.IsDisposed)throw new InvalidOperationException("Scope release");Application.DoEvents();
                 tree.Nodes[13].Collapse();
@@ -1796,7 +1810,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"modules.png"));
                 foreach(int count in new[]{1,2,0}){
                     SelectSetting("cmPdm",count);SelectSetting("cmKeypad",count);
-                    if(canBusGroup.Nodes.Count!=(count==0?7:8+count)||tree.Nodes.Count!=14+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[7+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
+                    if(canBusGroup.Nodes.Count!=(count==0?7:8+count)||tree.Nodes.Count!=15+count||count>0&&(tree.Nodes[9+count].Text!="PDM "+count||canBusGroup.Nodes[7+count].Text!="Keypad Setup"))throw new InvalidOperationException("CAN module menus");
                     if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
                 }
                 tree.SelectedNode=canBusGroup.Nodes[2];Application.DoEvents();
@@ -1808,7 +1822,7 @@ internal static class StartChecks
                 foreach(int selection in new[]{1,2,3,4,5,6,7,8,0}){
                     SelectSetting("cpPowertrain",selection);
                     string cpGroup=selection switch{1=>"DCT",3=>"Dodge 8HP",7=>"DSG",_=>"Motorsport"};
-                    if(tree.Nodes[7].Text!=cpGroup||tree.Nodes.Count!=(cpGroup=="Motorsport"?14:15))throw new InvalidOperationException("Transmission tree "+selection);
+                    if(tree.Nodes[7].Text!=cpGroup||tree.Nodes.Count!=(cpGroup=="Motorsport"?15:16))throw new InvalidOperationException("Transmission tree "+selection);
                     if(selection==7){
                         tree.Nodes[7].Expand();Application.DoEvents();
                         if(tree.Nodes[7].Nodes[0].Text!="DSG Settings"||tree.Nodes[7].Nodes[1].Text!="DSG Control")throw new InvalidOperationException("DSG order");

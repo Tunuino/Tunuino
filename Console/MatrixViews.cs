@@ -10,7 +10,7 @@ internal sealed partial class StartWindow
         var value=Caption("",7,16,430,23);
         info.Controls.Add(value);frame.Controls.Add(info);
         int nx=revBreaks.Length,ny=throttleAxis.Length,first=(ny-1)*nx,last=first;
-        bool full=true;
+        bool full=prefix!="fuelVE";
         bool Inside(int v,int a,int b)=>v>=Math.Min(a,b)&&v<=Math.Max(a,b);
         bool Selected(int i)=>Inside(i%nx,first%nx,last%nx)&&Inside(i/nx,first/nx,last/nx);
         IEnumerable<int> Range()=>Enumerable.Range(0,matrix.Length).Where(Selected);
@@ -68,6 +68,36 @@ internal sealed partial class StartWindow
             }
             foreach(var edit in edits)edit.cell.Value=edit.next;
         }
+        if(prefix=="fuelVE"){
+            void Area(){
+                int x0=first%nx,x1=last%nx,y0=first/nx,y1=last/nx;
+                decimal X(int col)=>revBreaks[col].Value;
+                decimal Y(int row)=>throttleAxis[ny-1-row].Value;
+                if(X(x0)==X(x1)||Y(y0)==Y(y1))return;
+                var pending=new List<(NumericUpDown cell,decimal next)>();
+                foreach(int index in Range()){
+                    var target=matrix[index];
+                    if(target.ReadOnly)continue;
+                    decimal u=(X(index%nx)-X(x0))/(X(x1)-X(x0)),v=(Y(index/nx)-Y(y0))/(Y(y1)-Y(y0));
+                    decimal Edge(int row)=>(1-u)*matrix[row*nx+x0].Value+u*matrix[row*nx+x1].Value;
+                    decimal result=Math.Round((1-v)*Edge(y0)+v*Edge(y1),target.DecimalPlaces);
+                    if(result<target.Minimum||result>target.Maximum)return;
+                    pending.Add((target,result));
+                }
+                foreach(var edit in pending)edit.cell.Value=edit.next;
+            }
+            foreach(var popup in matrix.Select(n=>n.ContextMenuStrip!).Distinct()){
+                var items=popup.Items;
+                items.Insert(Math.Min(4,items.Count),new ToolStripMenuItem("Apply fuel adaptation table"){Enabled=false});
+                int pos=items.Cast<ToolStripItem>().TakeWhile(t=>t.Text?.StartsWith("Smooth")!=true).Count();
+                items.Insert(pos,new ToolStripMenuItem("Interpolate vertical ('V')",null,(_,_)=>Interpolate(false)));
+                items.Insert(pos+1,new ToolStripMenuItem("Interpolate area ('I')",null,(_,_)=>Area()));
+            }
+            foreach(var input in matrix)input.KeyDown+=(_,e)=>{
+                if(e.KeyData==Keys.V)Interpolate(false);else if(e.KeyData==Keys.I)Area();else return;
+                e.SuppressKeyPress=true;
+            };
+        }
         var menu=new ContextMenuStrip{Name=prefix+"SurfaceMenu"};
         graph.ContextMenuStrip=menu;
         graph.Disposed+=(_,_)=>menu.Dispose();
@@ -89,9 +119,10 @@ internal sealed partial class StartWindow
         Item("Extended RT items");
         Toggle("Wire surface (less colors)",false,b=>surface.Wire=b);
         Item("Force Follow (CTRL)");
-        Toggle("Enable full rotation",true,b=>{full=b;if(!b)surface.Angle=Math.Clamp(surface.Angle,-1.45f,1.45f);});
+        Toggle("Enable full rotation",full,b=>{full=b;if(!b)surface.Angle=Math.Clamp(surface.Angle,-1.45f,1.45f);});
         Toggle("Inverted load axis",false,b=>surface.Invert=b);
         Item("Live autotune settings");
+        if(prefix=="fuelVE")Item("Enable live auto tune with T");
         Toggle("Show debug",false,b=>surface.DebugView=b);
         Item("Value traceline");
         menu.Opening+=(_,_)=>{
@@ -223,6 +254,6 @@ internal sealed partial class StartWindow
         RefreshSelection();
         if(frame is TableFrame original)
             AttachAxes(original,prefix,()=>Snapshot(matrix,revBreaks,horizontal(),title(),throttleAxis,vertical()),
-                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip")?revBreaks:null,accY:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip")?throttleAxis:null);
+                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE")?revBreaks:null,accY:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE")?throttleAxis:null);
     }
 }
