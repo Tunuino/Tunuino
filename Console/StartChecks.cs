@@ -268,6 +268,26 @@ internal static class StartChecks
                 tree.SelectedNode=tree.Nodes[14].Nodes[0];Application.DoEvents();
                 if(((NumericUpDown)Find("fuelBank2Value")).Value!=50)throw new InvalidOperationException("Dual VE");
                 tree.SelectedNode=tree.Nodes[3].Nodes[0];SelectSetting("inj2",0);tree.Nodes[14].Collapse();
+                void CheckTuningKey(Keys shortcut){
+                    var press=new KeyEventArgs(shortcut);
+                    typeof(Control).GetMethod("OnKeyDown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,[press]);
+                    Application.DoEvents();
+                    if(!press.Handled)throw new InvalidOperationException(shortcut.ToString());
+                }
+                CheckTuningKey(Keys.F7);
+                if(!Find("igMainGrid").Visible||((NumericUpDown)Find("igMainValue164")).Value!=38||
+                   ((NumericUpDown)Find("igMainY10")).Value!=219.9m||((NumericUpDown)Find("igMainX0")).Value!=800||
+                   ((NumericUpDown)Find("igMainValue68")).Value!=22.1m)throw new InvalidOperationException("Ignition defaults");
+                Capture(form,Path.Combine(directory,"ignition-angle.png"));
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("igMainView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("igMainGrid").Visible!=(view!=1)||Find("igMainGraph").Visible!=(view!=0))throw new InvalidOperationException("Ignition view");
+                }
+                CheckTuningKey(Keys.F5);
+                if(!Find("fuelVEGrid").Visible||form.Controls.Find("igMainGrid",true).Length>0)throw new InvalidOperationException("F7 to F5");
+                CheckTuningKey(Keys.F7);
+                if(!Find("igMainGrid").Visible||form.Controls.Find("fuelVEGrid",true).Length>0)throw new InvalidOperationException("F5 to F7");
+                tree.Nodes[14].Collapse();
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 if(!scope.IsDisposed)throw new InvalidOperationException("Scope release");Application.DoEvents();
                 tree.Nodes[13].Collapse();
