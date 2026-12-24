@@ -1069,10 +1069,10 @@ internal static class StartChecks
                 if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="Water/Methanol Injection"||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.WaterMeth)
                     throw new InvalidOperationException("Water/methanol assignment");
                 tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
-                if(Find("wmEnable").Text!="Disable"||TargetValue("wmMap")!=150||Find("wmLevel").Text!="Error code, Base boost and Stop pump"||
+                if(Find("wmEnable").Text!="Disable"||((NumericUpDown)Find("wmMap")).Value!=150||Find("wmLevel").Text!="Error code, Base boost and Stop pump"||
                     Find("wmDelay").Visible||Find("wmFlowValue").Visible)throw new InvalidOperationException("Water/methanol defaults");
                 SelectSetting("wmEnable",2);SelectSetting("wmLevel",1);SelectSetting("wmCorrection",1);
-                if(!Find("wmDelay").Visible||!Find("wmFlowValue").Visible||TargetValue("wmDelay")!=.20m||TargetValue("wmFlowValue")!=30||
+                if(!Find("wmDelay").Visible||!Find("wmFlowValue").Visible||((NumericUpDown)Find("wmDelay")).Value!=.20m||((NumericUpDown)Find("wmFlowValue")).Value!=30||
                     Find("wmFlowValue").ContextMenuStrip==null)throw new InvalidOperationException("Water/methanol correction");
                 Capture(form,Path.Combine(directory,"water-methanol.png"));
                 tree.SelectedNode=outputTree.Nodes[0];Application.DoEvents();
