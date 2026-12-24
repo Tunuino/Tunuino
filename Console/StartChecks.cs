@@ -189,6 +189,13 @@ internal static class StartChecks
             tree.Nodes[1].Expand();
             tree.SelectedNode = tree.Nodes[1].Nodes[0];
             Application.DoEvents();
+            void ExpandChannels(params string[] names){
+                foreach(var name in names){
+                    var box=(StartWindow.ChannelSelector)Find(name);
+                    var current=box.Text;box.LoadChoices();
+                    if(box.Text!=current)throw new InvalidOperationException("Channel changed on focus "+name);
+                }
+            }
             Control Find(string name)=>form.Controls.Find(name,true).SingleOrDefault()??throw new InvalidOperationException("Missing control "+name);
             if(!Find("count").Visible || Find("angle1").Visible || ((ComboBox)Find("fire1")).SelectedIndex!=2)
                 throw new InvalidOperationException("Engine defaults");
@@ -2070,6 +2077,7 @@ internal static class StartChecks
                 tree.SelectedNode=ciGroup;Application.DoEvents();
                 if(Find("ciId").Visible||Find("ciType").Visible)throw new InvalidOperationException("Disabled CAN input");
                 SelectSetting("ciEnable",1);Application.DoEvents();
+                ExpandChannels("ciDestination","ciFunction2");
                 if(Find("ciId").Text!="0x7B"||!Find("ciMask").Visible||Find("ciTime").Visible||Find("ciByte1").Visible||((ComboBox)Find("ciDestination")).Items.Count!=86||((ComboBox)Find("ciFunction2")).Items.Count!=167)throw new InvalidOperationException("CAN input defaults");
                 Capture(form,Path.Combine(directory,"can-input.png"));
                 SelectSetting("ciEnable",2);Application.DoEvents();
@@ -2166,9 +2174,10 @@ internal static class StartChecks
                     tree.SelectedNode=ioGroup.Nodes[index-1];Application.DoEvents();
                 }
                 VisitOutput(1);
+                ExpandChannels("ioInput","ioAdditional");
                 if(FilterPick("ioLogic").Items.Count!=21||FilterPick("ioAOperator").Items.Count!=19||
                     Find("ioASource").Text!="RPM"||((NumericUpDown)Find("ioAValue")).Value!=2000||Find("ioBSource").Visible||
-                    FilterPick("ioInput").Items.Count<20||FilterPick("ioAdditional").Text!="No direct function")
+                    FilterPick("ioInput").Items.Count!=167||FilterPick("ioAdditional").Text!="No direct function")
                     throw new InvalidOperationException("Internal output defaults");
                 FilterPick("ioLogic").SelectedIndex=20;
                 FilterPick("ioAOperator").SelectedIndex=15;
@@ -2265,7 +2274,8 @@ internal static class StartChecks
                     luaWindow.Close();
                 }
                 VisitScript(1);
-                if(FilterPick("usAIN12").Items.Count!=85||FilterPick("usDIN12").Text!="No direct function")throw new InvalidOperationException("Script inputs");
+                ExpandChannels("usAIN12","usDIN12");
+                if(FilterPick("usDIN12").Items.Count!=167||FilterPick("usAIN12").Items.Count!=85||FilterPick("usDIN12").Text!="No direct function")throw new InvalidOperationException("Script inputs");
                 FilterPick("usAIN12").SelectedIndex=3;
                 Capture(form,Path.Combine(directory,"script-inputs.png"));
                 VisitScript(2);
@@ -2286,6 +2296,7 @@ internal static class StartChecks
                 VisitScript(0);
                 if(Find("usDesc4").Text!="Test"||Find("usDesc1").Text!="")throw new InvalidOperationException("Script persistence");
                 VisitScript(1);
+                ExpandChannels("usAIN12");
                 if(FilterPick("usAIN12").SelectedIndex!=3)throw new InvalidOperationException("Script inputs persistence");
                 VisitScript(2);
                 if(Find("usOut10").Text!="Test output")throw new InvalidOperationException("Script output persistence");

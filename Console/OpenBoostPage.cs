@@ -13,6 +13,32 @@ internal sealed partial class StartWindow
     private string PidBoostTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, PID","de"=>"Ladedruckregelung, PID","fr"=>"Pression en boucle fermée, PID",_=>"Closed Loop Boost, PID"};
     private string SolenoidTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, solenoides","de"=>"Ladedruckregelung, Magnetventile","fr"=>"Pression en boucle fermée, électrovannes",_=>"Closed Loop Boost, Solenoids"};
     private string BoostTargetsTitle()=>language.Attribute("id")!.Value switch{"pt"=>"Pressão em malha fechada, objetivos","de"=>"Ladedruckregelung, Sollwerte","fr"=>"Pression en boucle fermée, consignes",_=>"Closed Loop Boost, Targets"};
+    // Only the selected channel is needed to paint a closed selector. Populate
+    // the native list before keyboard or mouse input and preserve its model index.
+    internal sealed class ChannelSelector : ComboBox
+    {
+        string[]? choices;
+        int saved;
+        internal void Bind(string[] options,int selected,Action<int> changed){
+            choices=options;saved=selected;
+            Items.Add(options[selected]);SelectedIndex=0;
+            SelectedIndexChanged+=(_,_)=>{if(choices==null && SelectedIndex>=0)changed(SelectedIndex);};
+        }
+        internal void LoadChoices(){
+            if(choices is not {} options)return;
+            BeginUpdate();
+            try{
+                Items.Clear();Items.AddRange(options);SelectedIndex=saved;
+                AutoCompleteSource=AutoCompleteSource.ListItems;
+                AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+                choices=null;
+            }finally{EndUpdate();}
+        }
+        protected override void OnEnter(EventArgs e){LoadChoices();base.OnEnter(e);}
+        protected override void OnDropDown(EventArgs e){LoadChoices();base.OnDropDown(e);}
+        protected override void OnMouseWheel(MouseEventArgs e){LoadChoices();base.OnMouseWheel(e);}
+    }
+
     private Panel OpenBoostPage(bool pid=false,bool solenoids=false,bool targetMode=false,bool antiLag=false,bool launch=false,bool rolling=false,bool shiftcut=false,bool blip=false,bool power=false,bool speedGear=false,bool wheelSetup=false,bool sensorSetup=false,bool speedLimit=false,bool distanceCounters=false,bool tractionSetup=false,bool targetSlip=false,bool canSettings=false,Action<int,int>? moduleTree=null,Action<string?,string[]>? protocolTree=null,bool obdInput=false,int canTool=-1,int canInput=0,int canOutput=0,bool sensorCalibration=false,bool engineCounters=false,bool filterCodes=false,int internalIndex=0,int mathIndex=0,int scriptPage=0,int userTable=0,bool ecuSupply=false,bool triggerHome=false,ComboBox? lambdaCount=null,int pulseInput=0,int analogInput=0,bool accelerometer=false,bool egtSensors=false,bool airCon=false,bool alternator=false,bool bsd=false,int extraIgnition=0,int extraFuel=0,bool lambdaTable=false,bool ignitionTable=false,bool fuelTable=false,bool dualVe=false,bool injectorResistance=false,int shutoffCylinders=0,int testCylinders=0,bool waterMeth=false,bool tdcPulse=false,int syncNumber=0,bool speedometer=false,bool starterMotor=false,bool powerHold=false,bool pumpPwm=false,bool pumpRelay=false,bool waterpump=false,Action<int,string>? pulseChanged=null,Action<bool>? pumpChanged=null){
         bool lambdaSensors=lambdaCount!=null;
         string lang=language.Attribute("id")!.Value;
@@ -80,6 +106,12 @@ internal sealed partial class StartWindow
             decimal n=data.GetValueOrDefault(key,initial);
             if(n<min||n>max){scroll.Enabled=false;status.Text=L("revError");return initial;}
             return data[key]=n;
+        }
+        ChannelSelector ChannelPick(Panel row,string key,string[] options){
+            var box=new ChannelSelector{Name=key,DropDownStyle=ComboBoxStyle.DropDownList,
+                Left=scriptPage==2?244:200,Width=415};
+            box.Bind(options,(int)Read(key,0,0,options.Length-1),index=>{data[key]=index;Save();});
+            row.Controls.Add(box);return box;
         }
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
             var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
@@ -1115,13 +1147,7 @@ internal sealed partial class StartWindow
                 foreach(string kind in new[]{"DIN","AIN"}){
                     Section($"User Script {kind} Function Control");
                     for(int i=1;i<=12;i++){
-                        var input=Pick(Row($"Script controlled {kind} Function {i}"),"us"+kind+i,0,kind=="DIN"?CanDigitalFunctions:ScriptAnalog);
-                        input.Width=415;
-                        input.Enter+=(_,_)=>{
-                            if(input.AutoCompleteMode!=AutoCompleteMode.None)return;
-                            input.AutoCompleteSource=AutoCompleteSource.ListItems;
-                            input.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
-                        };
+                        ChannelPick(Row($"Script controlled {kind} Function {i}"),"us"+kind+i,kind=="DIN"?CanDigitalFunctions:ScriptAnalog);
                     }
                 }
             }else if(scriptPage==3){
@@ -1225,10 +1251,7 @@ internal sealed partial class StartWindow
         }else if(internalIndex>0){
             void InputAction(string id,Func<bool>? show=null){
                 var row=Row("Input function","",show);
-                var input=Pick(row,id,0,CanDigitalFunctions);
-                input.Width=383;
-                input.AutoCompleteSource=AutoCompleteSource.ListItems;
-                input.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+                ChannelPick(row,id,CanDigitalFunctions).Width=383;
                 var help=new Button{Text="Help",Left=592,Width=65,Height=23,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
                 help.Click+=(_,_)=>OpenDocumentation(HelpTopic.InternalOutputs);
                 row.Controls.Add(help);
@@ -1534,10 +1557,7 @@ internal sealed partial class StartWindow
                 Row(caption).Controls.Add(entry);
             }
             void Channel(string label,string key,string[] choices){
-                var selector=Pick(Row(label),key,0,choices);
-                selector.Width=415;
-                selector.AutoCompleteSource=AutoCompleteSource.ListItems;
-                selector.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
+                ChannelPick(Row(label),key,choices);
             }
             Channel("Destination","ciDestination",CanAnalogDestinations);
             Row("Current value").Controls.Add(Caption("Disconnected",200,0,220,23));
