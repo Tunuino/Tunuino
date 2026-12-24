@@ -38,6 +38,7 @@ internal sealed partial class StartWindow
     internal static IEnumerable<(string Group,string Value)> OutputChoices(string bank,string filter="")
     {
         filter=filter.Trim();
+        if(bank=="GP"&&"Always on".Contains(filter,StringComparison.OrdinalIgnoreCase))yield return ("","Always on");
         foreach(var (group,entries) in OutputCatalog){
             IEnumerable<string> values=entries.Length==0 ? new[]{group} : entries;
             if(bank=="INJ" && group=="Fuel")values=entries.Take(8).Append("Injector output").Concat(entries.Skip(8));

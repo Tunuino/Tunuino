@@ -849,7 +849,7 @@ internal static class StartChecks
                 SelectSetting("kcMode",0);
             }
             tree.Nodes[12].Expand();tree.SelectedNode=tree.Nodes[12].Nodes[0];Application.DoEvents();
-            if(StartWindow.OutputChoices("GP").Count()!=220||StartWindow.OutputChoices("Virtual").Count()!=220||
+            if(StartWindow.OutputChoices("GP").Count()!=221||StartWindow.OutputChoices("GP","Always on").First().Value!="Always on"||StartWindow.OutputChoices("Virtual").Count()!=220||
                StartWindow.OutputChoices("INJ").Count()!=221||StartWindow.OutputChoices("IGN").Count()!=221||
                Find("outValueINJ16").Text!="Injector output"||Find("outValueIGN12").Text!="Ignition output"||
                Find("outValueVirtual12").Text!="Disabled"||Find("outTestGP1").Enabled)throw new InvalidOperationException("Output banks");
@@ -886,7 +886,7 @@ internal static class StartChecks
             tree.SelectedNode=tree.Nodes[12].Nodes[1];Application.DoEvents();
             foreach(string id in Enumerable.Range(1,12).Select(i=>"modeIGN"+i).Concat(new[]{"modeVoltage","modeBridge1","modeBridge2"})){
                 var mode=(ComboBox)Find(id);
-                if(!mode.Visible||mode.Enabled||mode.Items.Count!=2||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
+                if(!mode.Visible||mode.Enabled||mode.Items.Count!=(id.StartsWith("modeBridge")?5:2)||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
             }
             if(Find("modeINJ1").Visible)throw new InvalidOperationException("Injection flyback");
             if(code=="en"){

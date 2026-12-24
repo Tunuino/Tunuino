@@ -33,9 +33,9 @@ internal sealed partial class StartWindow
         var ign=Group("Ignition output modes",392);
         ign.Controls.Add(Caption("Push pull is the standard ignition mode. Switch to ground is for certain older systems and other loads.\nDo not drive coils directly in switch to ground mode. This can damage the ECU.",10,20,625,46));
         for(int i=1;i<=12;i++)Row(ign,68+(i-1)*26,"modeIGN"+i,$"Ignition out {i} mode",["5/12V push pull","Switch to ground"]);
-        Row(Group("Ignition output voltage",58),22,"modeVoltage","Output drive voltage",["5V (most coils and modules)","12V"]);
+        Row(Group("Ignition output voltage",58),22,"modeVoltage","Output drive voltage",["5V (most coils and modules)","12V (use with caution)"]);
         var bridge=Group("H-bridge Outputs Current Limit",84);
-        for(int i=1;i<=2;i++)Row(bridge,22+(i-1)*26,"modeBridge"+i,$"H-Bridge {i} ({11+i*2}/{12+i*2}) Current Limiter",["7.5 A","15 A"],"(rev2+ HW only)");
+        for(int i=1;i<=2;i++)Row(bridge,22+(i-1)*26,"modeBridge"+i,$"H-Bridge {i} ({11+i*2}/{12+i*2}) Current Limiter",["7.5 A","9.0 A","10.5 A","12.5 A","15.0 A"],"(rev2+ HW only)");
         var fly=Group("Injector output flyback voltage",80);
         fly.Controls.Add(Caption("High closes solenoids quickly. Low can improve operation of some VVT solenoids.\nInjection uses High automatically. Only outputs assigned to other functions are shown.",10,20,625,46));
         var lines=Enumerable.Range(1,16).Select(i=>Row(fly,68,"modeINJ"+i,$"Injector out {i} flyback voltage",["High, 35V (fast close)","Low, 0.5V (slow close)"])).ToArray();
