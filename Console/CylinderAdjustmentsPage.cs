@@ -158,7 +158,7 @@ internal sealed partial class StartWindow
                     var graph=new SurfacePanel{Name=key+"Graph",Visible=false,KnockPalette=true};
                     frame.Controls.Add(graph);
                     MatrixViews(key,frame,grid,graph,cells,rpm,map,()=>unit,()=>"RPM",()=>"MAP (kPa)",Arrange);
-                }
+                }else grid.Prepare(cells,rpm);
                 return cells;
             }
             Section("Retard Range Table",Active);
