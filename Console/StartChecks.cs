@@ -144,6 +144,8 @@ internal static class StartChecks
             if(code=="en"){
                 var warmTime=System.Diagnostics.Stopwatch.StartNew();
                 for(int index=0;index<3;index++)form.WarmTable(index);
+                for(int tick=18;tick<=24;tick++)form.PreparePages(16);
+                File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared handles {form.PreparedHandles} USER {form.UserObjects}\n");
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Startup tables {warmTime.ElapsedMilliseconds} ms\n");
             }
             Application.DoEvents();

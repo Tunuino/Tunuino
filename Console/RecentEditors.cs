@@ -23,7 +23,7 @@ internal sealed partial class StartWindow
         internal void Trim(){
             if(recent.Count==0)return;
             uint users=Objects(1),gdi=Objects(0);
-            while(recent.Count>0 && (recent.Count>5 || users>=8000 || gdi>=8000)){
+            while(recent.Count>0 && (recent.Count>10 || users>=8000 || gdi>=8000)){
                 var old=recent[0];
                 recent.RemoveAt(0);
                 old.editor.Dispose();

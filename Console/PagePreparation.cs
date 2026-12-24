@@ -1,0 +1,69 @@
+namespace Tunuino;
+
+internal sealed partial class StartWindow
+{
+    Action<int>? preparePages;
+    internal void PreparePages(int milliseconds)=>preparePages?.Invoke(milliseconds);
+    internal int PreparedHandles {get;private set;}
+    internal uint UserObjects=>RecentEditors.Objects(1);
+
+    // Stay on the UI thread. Never select a node or run a page factory to predict navigation.
+    sealed class PagePreparation : IDisposable
+    {
+        readonly Panel viewport;
+        readonly Dictionary<TreeNode,Control> routes;
+        readonly Stack<TreeNode> pending=new();
+        readonly Stack<Control> work=new();
+        readonly HashSet<TreeNode> ready=new();
+        readonly System.Windows.Forms.Timer timer=new(){Interval=35};
+        TreeNode? current;
+
+        internal PagePreparation(Panel viewport,Dictionary<TreeNode,Control> routes,params TreeNode[] initial){
+            this.viewport=viewport;this.routes=routes;
+            foreach(var node in initial.Reverse())pending.Push(node);
+            timer.Tick+=(_,_)=>Run(3);
+        }
+
+        internal void Prioritize(TreeNode? node){
+            if(node==null||viewport.IsDisposed)return;
+            pending.Clear();
+            if(routes.ContainsKey(node))pending.Push(node);
+            else foreach(TreeNode child in node.Nodes.Cast<TreeNode>().Reverse())
+                if(routes.ContainsKey(child))pending.Push(child);
+            if(pending.Count>0)timer.Start();
+        }
+
+        internal void Run(int milliseconds){
+            if(viewport.IsDisposed||!viewport.Visible||!viewport.IsHandleCreated){timer.Stop();return;}
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            int batch=0;
+            while(clock.ElapsedMilliseconds<milliseconds){
+                if(batch++%12==0&&(RecentEditors.Objects(1)>=6800||RecentEditors.Objects(0)>=6800)){
+                    timer.Stop();pending.Clear();work.Clear();current=null;return;
+                }
+                if(work.Count==0){
+                    if(current!=null)ready.Add(current);
+                    current=null;
+                    if(pending.Count==0){timer.Stop();return;}
+                    var node=pending.Pop();
+                    if(ready.Contains(node)||node.TreeView==null)continue;
+                    var root=routes[node];
+                    if(root.IsDisposed||root.Visible||root.Parent!=viewport||!root.HasChildren)continue;
+                    current=node;
+                    if(root.Dock==DockStyle.Fill)root.Bounds=viewport.ClientRectangle;
+                    work.Push(root);
+                    continue;
+                }
+                var item=work.Pop();
+                if(item.IsDisposed||item.Disposing||item.Visible||item is MatrixNumber {Column:not null})continue;
+                if(!item.IsHandleCreated){
+                    _=item.Handle;
+                    if(viewport.FindForm() is StartWindow start)start.PreparedHandles++;
+                }
+                if(item is NumericUpDown || item is SourceGrid.GridVirtual || !item.HasChildren)continue;
+                for(int i=item.Controls.Count-1;i>=0;i--)work.Push(item.Controls[i]);
+            }
+        }
+        public void Dispose()=>timer.Dispose();
+    }
+}
