@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1866,6 +1866,36 @@ internal static class StartChecks
                 tree.SelectedNode=pulses.Nodes[2];Application.DoEvents();
                 FilterPick("pulseFunction").SelectedIndex=0;Application.DoEvents();
                 if(inputNodes.Nodes.Count!=8)throw new InvalidOperationException("BSD cleanup");
+                form.AssignOutput("GP1","ECU power hold relay");
+                if(outputTree.Nodes.Cast<TreeNode>().Any(n=>n.Text=="Power hold")||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.PowerHold)
+                    throw new InvalidOperationException("Power hold without key");
+                FilterPick("pulseFunction").SelectedItem="Ignition key";Application.DoEvents();
+                form.AssignOutput("GP1","Disabled");
+                tree.SelectedNode=outputTree.Nodes.Cast<TreeNode>().Single(n=>n.Text=="Power hold");Application.DoEvents();
+                var holdFixed=(NumericUpDown)Find("holdDurationFixed");
+                if(!holdFixed.Visible||holdFixed.Value!=10||FilterPick("holdAbort").Text!="Enable"||FilterPick("holdDurationMode").Text!="Fixed value")
+                    throw new InvalidOperationException("Power hold defaults");
+                Capture(form,Path.Combine(directory,"power-hold.png"));
+                FilterPick("holdAbort").SelectedIndex=0;
+                FilterPick("holdDurationMode").SelectedIndex=1;Application.DoEvents();
+                var holdCell=(NumericUpDown)Find("holdDurationExtraValue0");
+                if(holdFixed.Visible||!holdCell.Visible||holdCell.Value!=0||holdCell.DecimalPlaces!=1||holdCell.ContextMenuStrip==null)
+                    throw new InvalidOperationException("Power hold duration table");
+                Capture(form,Path.Combine(directory,"power-hold-table.png"));
+                ((StartWindow.AxisButton)Find("holdDurationExtraExpandedXSlot")).AddSource("RPM");
+                ((StartWindow.AxisButton)Find("holdDurationExtraExpandedYSlot")).AddSource("Throttle position (%)");
+                foreach(int view in new[]{1,2,0}){
+                    ((Button)Find("holdDurationExtraView"+view)).PerformClick();Application.DoEvents();
+                    if(Find("holdDurationExtraGraph").Visible!=(view!=0))throw new InvalidOperationException("Power hold view");
+                }
+                FilterPick("holdDurationMode").SelectedIndex=0;
+                tree.SelectedNode=pulses.Nodes[2];Application.DoEvents();
+                tree.SelectedNode=outputTree.Nodes.Cast<TreeNode>().Single(n=>n.Text=="Power hold");Application.DoEvents();
+                if(((NumericUpDown)Find("holdDurationFixed")).Value!=10||FilterPick("holdAbort").SelectedIndex!=0)
+                    throw new InvalidOperationException("Power hold persistence");
+                tree.SelectedNode=pulses.Nodes[2];Application.DoEvents();
+                FilterPick("pulseFunction").SelectedIndex=0;Application.DoEvents();
+                if(outputTree.Nodes.Cast<TreeNode>().Any(n=>n.Text=="Power hold"))throw new InvalidOperationException("Power hold cleanup");
                 pulses.Collapse();
                 var analogNodes=inputNodes.Nodes[5];
                 if(analogNodes.Text!="Analog Inputs"||analogNodes.Nodes.Count!=15)throw new InvalidOperationException("AIN navigation");

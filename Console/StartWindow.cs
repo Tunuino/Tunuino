@@ -480,6 +480,9 @@ internal sealed partial class StartWindow : Form
         var airConPage=OpenBoostPage(airCon:true);
         var alternatorNode=new TreeNode("Alternator control");
         var alternatorHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var holdNode=new TreeNode("Power hold");
+        var holdHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var keyInputs=new HashSet<int>();
         var bsdNode=new TreeNode("BSD Protocol Input 1");
         var pumpNode=new TreeNode("Waterpump Control");
         var bsdHost=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -696,10 +699,14 @@ internal sealed partial class StartWindow : Form
         var pulseInputsGroup=inputsGroup.Nodes.Add("Pulse Inputs");
         for(int n=1;n<=PulsePins.Length;n++)pulseInputsGroup.Nodes.Add($"Pulse {n}");
         var pulseInputsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
-        void UpdateBsdInput(int n,string value){
+        void UpdatePulseMenus(int n,string value){
             bool assigned=value=="BMW BSD bus 1 Input";
             if(assigned)bsdInputs.Add(n);else bsdInputs.Remove(n);
-            pulseInputsGroup.Nodes[n-1].Text=$"Pulse {n}"+(assigned?" (BSD 1)":"");
+            bool keyAssigned=value=="Ignition key";
+            if(keyAssigned)keyInputs.Add(n);else keyInputs.Remove(n);
+            if(keyInputs.Count>0&&holdNode.Parent==null)outputs.Nodes.Add(holdNode);
+            if(keyInputs.Count==0&&holdNode.Parent!=null)holdNode.Remove();
+            pulseInputsGroup.Nodes[n-1].Text=$"Pulse {n}"+(assigned?" (BSD 1)":keyAssigned?" (Ign key)":"");
             RefreshBsd();
         }
         int selectedPulseInput=0;
@@ -710,7 +717,7 @@ internal sealed partial class StartWindow : Form
             selectedPulseInput=next;
             pulseInputsHost.Visible=next!=0;
             if(next==0)return;
-            var content=OpenBoostPage(pulseInput:next,pulseChanged:UpdateBsdInput);
+            var content=OpenBoostPage(pulseInput:next,pulseChanged:UpdatePulseMenus);
             pulseInputsHost.Controls.Add(content);
             content.Visible=true;
         }
@@ -734,8 +741,8 @@ internal sealed partial class StartWindow : Form
         var egtSensorsNode=inputsGroup.Nodes.Add("EGT sensors");
         for(int n=1;n<=PulsePins.Length;n++){
             var raw=SavedSetting($"pulse-input-{n}.json","pulseFunction");
-            if(raw==Array.IndexOf(PulseFunctions,"BMW BSD bus 1 Input"))
-                UpdateBsdInput(n,PulseFunctions[PulseIndex(PulsePins[n-1],raw)]);
+            if(raw==Array.IndexOf(PulseFunctions,"BMW BSD bus 1 Input")||raw==Array.IndexOf(PulseFunctions,"Ignition key"))
+                UpdatePulseMenus(n,PulseFunctions[PulseIndex(PulsePins[n-1],raw)]);
         }
         var egtSensorsPage=OpenBoostPage(egtSensors:true);
         tree.BeforeSelect += (_,e) => {
@@ -833,6 +840,14 @@ internal sealed partial class StartWindow : Form
             }
             DisplayBsd(bsdNode,bsdHost,false);
             DisplayBsd(pumpNode,pumpHost,true);
+            bool viewingHold=tree.SelectedNode==holdNode;
+            if(viewingHold&&holdHost.Controls.Count==0){
+                var editorPage=OpenBoostPage(powerHold:true);
+                holdHost.Controls.Add(editorPage);
+                editorPage.Visible=true;
+            }
+            holdHost.Visible=viewingHold;
+            if(!viewingHold&&holdHost.Controls.Count!=0)holdHost.Controls[0].Dispose();
             bool viewingAlternator=tree.SelectedNode==alternatorNode;
             if(viewingAlternator&&alternatorHost.Controls.Count==0){
                 var editorPage=OpenBoostPage(alternator:true);
@@ -920,6 +935,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
         Controls.Add(airConPage);
+        Controls.Add(holdHost);
         Controls.Add(bsdHost);Controls.Add(pumpHost);
         Controls.Add(alternatorHost);
         Controls.Add(iatPage);
