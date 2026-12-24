@@ -872,9 +872,14 @@ internal static class StartChecks
             SelectSetting("inj8",6);
             SelectSetting("inj32",1);
             SelectSetting("inj26",2);
-            if(!Find("afr0_0").Visible || Find("inj16").Enabled || Find("inj30").Visible ||
+            if(!StartWindow.MatrixCanvas.Displayed(Find("afr0_0")) || Find("inj16").Enabled || Find("inj30").Visible ||
                 !StartWindow.MatrixCanvas.Displayed(Find("deadP5_0")) || StartWindow.MatrixCanvas.Displayed(Find("deadMs0"))) throw new InvalidOperationException("Injection dependencies");
-            ((NumericUpDown)Find("afr0_0")).Value=9.7m;
+            var afrPoint=Find("afr0_0");
+            StartWindow.MatrixCanvas.FocusCell(afrPoint);
+            var afrEditor=Find("afr0_0Band").Controls.OfType<NumericUpDown>().Single();
+            if(!afrEditor.Visible||afrEditor.Tag!=afrPoint)throw new InvalidOperationException("AFR grid editor");
+            afrEditor.Value=9.7m;
+            if(((NumericUpDown)afrPoint).Value!=9.7m)throw new InvalidOperationException("AFR grid write");
             SelectSetting("inj26",0);
             ((NumericUpDown)Find("inj30")).Value=300;
             SelectSetting("pressureUnit",1);
