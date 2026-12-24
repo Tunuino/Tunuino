@@ -150,6 +150,8 @@ internal sealed partial class StartWindow
         menu.SelectCells=SelectRange;
         menu.Opening+=(_,e)=>{
             var control=menu.SourceControl;
+            if(control?.Tag is MatrixNumber target)control=target;
+            else if(control?.Parent?.Tag is MatrixNumber parentTarget)control=parentTarget;
             int i=Array.FindIndex(row,n=>n==control||control?.Parent==n);
             if(i<0){e.Cancel=true;return;}
             if(i<left||i>right)SelectRange(i,false);else active=i;

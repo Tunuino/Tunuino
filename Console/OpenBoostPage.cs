@@ -88,7 +88,7 @@ internal sealed partial class StartWindow
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
-            var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
+            var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
                 Left=(triggerHome||sensorSetup||speedGear||power||waterpump||speedometer)&&x==200&&y==0?244:x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
@@ -216,7 +216,7 @@ internal sealed partial class StartWindow
             if(values.Length!=nx*ny)throw new ArgumentException(name);
             string xLabel=horizontal??(air?"Coolant temp (°C)":"RPM (rpm)");
             var frame=Table(name,baseline+94,show);
-            var grid=new Panel{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
+            var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
             if(!air)Help(frame,8,15);
@@ -232,6 +232,7 @@ internal sealed partial class StartWindow
             var cells=values.Select((v,i)=>Cell(grid,key+"Value"+i,v,digits,min,max,90+cw*(i%nx),23+23*(i/nx),cw)).ToArray();
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
             ShadeCells(cells);
+            grid.Prepare(cells);
             if((power||fuelTable||lambdaTable||ignitionTable)&&nx>13){
                 grid.AutoScroll=true;
                 grid.Height+=SystemInformation.HorizontalScrollBarHeight+2;
@@ -247,7 +248,7 @@ internal sealed partial class StartWindow
             int width=nx*48,baseline=23*(ny+1);
             string xLabel="RPM (rpm)",yLabel=blankTarget?xLabel:targetMode?"Throttle position (%)":pid?"Boost Target MAP (kPa)":extra?"VSS Speed (km/h)":"MAP (kPa)",unit=targetMode?"Target (kPa)":extra?"adjustment (%)":"% duty";
             var frame=Table(targetMode?"Target Boost table "+key[^1]:pid?"Open loop duty":extra?"Extra adjustment table":"Boost duty",baseline+94,show);
-            var grid=new Panel{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
+            var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
             var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
             frame.Controls.AddRange([grid,graph]);
             if(!extra&&!pid)Help(grid,0,0);
@@ -267,6 +268,7 @@ internal sealed partial class StartWindow
             }).ToArray();
             foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
             ShadeCells(cells);
+            grid.Prepare(cells);
             MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
             grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
             grid.Top=39;

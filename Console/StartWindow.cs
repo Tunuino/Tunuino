@@ -1245,8 +1245,10 @@ internal sealed partial class StartWindow : Form
     internal Action<string,string> Report { get; }
     private static string VersionText => typeof(StartWindow).Assembly.GetName().Version!.ToString(3);
     // Keep numeric validation and keyboard input, without WinForms spinner buttons.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control,object> styledControls=new();
     internal static void UsePlainNumbers(Control parent)
     {
+        if(!styledControls.TryAdd(parent,new object()))return;
         if(parent is NumericUpDown number){
             var edit=number.Controls.OfType<TextBoxBase>().Single();
             foreach(Control child in number.Controls)
