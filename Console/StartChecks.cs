@@ -158,7 +158,7 @@ internal static class StartChecks
             tree.Nodes[1].Expand();
             tree.SelectedNode = tree.Nodes[1].Nodes[0];
             Application.DoEvents();
-            Control Find(string name)=>form.Controls.Find(name,true).Single();
+            Control Find(string name)=>form.Controls.Find(name,true).SingleOrDefault()??throw new InvalidOperationException("Missing control "+name);
             if(!Find("count").Visible || Find("angle1").Visible || ((ComboBox)Find("fire1")).SelectedIndex!=2)
                 throw new InvalidOperationException("Engine defaults");
             if(code=="en") Capture(form,Path.Combine(directory,"engine.png"));
@@ -995,7 +995,7 @@ internal static class StartChecks
                 var syncUnitsBox=(ComboBox)Find("syncUnits");
                 if(syncCountBox.Items.Count!=13||syncCountBox.SelectedIndex!=0||Find("syncEnabled").Text!="Disabled"||
                     Find("syncPolarity").Text!="Idle off"||Find("syncDirection").Text!="After base angle"||
-                    syncUnitsBox.Text!="Time"||Find("syncBase1").Visible||Find("syncAngleExtraValue0").Visible)
+                    syncUnitsBox.Text!="Time"||Find("syncBase1").Visible||form.Controls.Find("syncAngleExtraValue0",true).Any(c=>c.Visible))
                     throw new InvalidOperationException("Sync pulse defaults");
                 Capture(form,Path.Combine(directory,"sync-one.png"));
                 for(int syncN=1;syncN<=12;syncN++){
@@ -1007,7 +1007,7 @@ internal static class StartChecks
                 ((ComboBox)Find("syncPolarity")).SelectedIndex=1;
                 ((ComboBox)Find("syncDirection")).SelectedIndex=1;
                 syncUnitsBox.SelectedIndex=1;Application.DoEvents();
-                if(Find("syncTimeExtraValue0").Visible)throw new InvalidOperationException("Sync pulse units");
+                if(form.Controls.Find("syncTimeExtraValue0",true).Any(c=>c.Visible))throw new InvalidOperationException("Sync pulse units");
                 Capture(form,Path.Combine(directory,"sync-one-angle.png"));
                 syncCountBox.SelectedIndex=0;
                 foreach(string syncId in new[]{"syncOffset","syncTime","syncAngle"}){
