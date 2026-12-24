@@ -14,6 +14,7 @@ internal sealed partial class StartWindow
         var row=fields.ToArray();
         if(row.Length==0)return;
         var menu=new RowMenu{Name=axis?"axisMenu":"cellMenu"};
+        menu.SuspendLayout();
         row[0].Disposed+=(_,_)=>menu.Dispose();
         int anchor=-1,left=0,right=0,active=0;
         var locked=new HashSet<int>();
@@ -146,6 +147,7 @@ internal sealed partial class StartWindow
             };
             n.MouseWheel+=(_,e)=>{if(locked.Contains(i)&&e is HandledMouseEventArgs h)h.Handled=true;};
         }
+        menu.ResumeLayout(false);
         menu.ActiveIndex=()=>active;
         menu.SelectCells=SelectRange;
         menu.Opening+=(_,e)=>{

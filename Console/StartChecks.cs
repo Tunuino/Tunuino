@@ -209,6 +209,7 @@ internal static class StartChecks
             tree.Nodes[1].Expand();
             tree.SelectedNode = tree.Nodes[1].Nodes[0];
             Application.DoEvents();
+            bool ShownField(string id)=>form.Controls.Find(id,true).SingleOrDefault()?.Visible==true;
             void ExpandChannels(params string[] names){
                 foreach(var name in names){
                     var box=(StartWindow.ChannelSelector)Find(name);
@@ -1580,7 +1581,7 @@ internal static class StartChecks
                 var btHelp=HelpIcons(btPage).ToArray();
                 if(btHelp.Length==0||btHelp.Any(c=>c.Name!="topicHelpBoostTargets"))throw new InvalidOperationException("Targets help");
                 decimal TargetValue(string name)=>((NumericUpDown)Find(name)).Value;
-                if(Find("bt2Grid").Visible||TargetValue("bt1Value19")!=100||TargetValue("bt1Value12")!=137.5m||TargetValue("bt1X2")!=6333)throw new InvalidOperationException("Target defaults");
+                if(form.Controls.Find("bt2Grid",true).Length!=0||TargetValue("bt1Value19")!=100||TargetValue("bt1Value12")!=137.5m||TargetValue("bt1X2")!=6333)throw new InvalidOperationException("Target defaults");
                 Capture(form,Path.Combine(directory,"targets.png"));
                 foreach(int view in new[]{1,2,0}){
                     ((Button)Find("bt1View"+view)).PerformClick();Application.DoEvents();
@@ -1592,7 +1593,7 @@ internal static class StartChecks
                 }
                 for(int m=0;m<4;m++){
                     SelectSetting("btCount",m);SelectSetting("btRamp",m);Application.DoEvents();
-                    if(Find("bt2Grid").Visible!=(m>0)||Find("bt3Grid").Visible!=(m>1)||Find("btDirection").Visible!=(m>0)||
+                    if(ShownField("bt2Grid")!=(m>0)||ShownField("bt3Grid")!=(m>1)||Find("btDirection").Visible!=(m>0)||
                        Find("btFixed").Visible!=(m==1)||StartWindow.MatrixCanvas.Displayed(Find("btGearValue5"))!=(m==2)||Find("btRateValue").Visible!=(m==3))
                         throw new InvalidOperationException("Target mode "+m);
                 }
@@ -1699,11 +1700,11 @@ internal static class StartChecks
                 var launchScroll=launchPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
                 if(launchHelp.Length==0||launchHelp.Any(c=>c.Name!="topicHelpLaunch")||Find("launchStages").Visible)throw new InvalidOperationException("Launch disabled");
                 SelectSetting("launchEnable",1);Application.DoEvents();
-                if(Find("launch2Mode").Visible||Find("launchDelay").Visible||TargetValue("launch1Rpm")!=4000)throw new InvalidOperationException("Launch defaults");
+                if(form.Controls.Find("launch2Mode",true).Length!=0||Find("launchDelay").Visible||TargetValue("launch1Rpm")!=4000)throw new InvalidOperationException("Launch defaults");
                 Capture(form,Path.Combine(directory,"launch.png"));
                 for(int option=0;option<4;option++){
                     SelectSetting("launchStages",option);SelectSetting("launchActivation",option);
-                    if(Find("launchSwitch").Visible!=(option==1)||Find("launchDelay").Visible!=(option!=3)||Find("launch2Mode").Visible!=(option>0)||Find("launch3Mode").Visible!=(option==3))throw new InvalidOperationException("Launch stages");
+                    if(Find("launchSwitch").Visible!=(option==1)||Find("launchDelay").Visible!=(option!=3)||ShownField("launch2Mode")!=(option>0)||ShownField("launch3Mode")!=(option==3))throw new InvalidOperationException("Launch stages");
                 }
                 for(int stageIndex=1;stageIndex<=3;stageIndex++){
                     string prefix="launch"+stageIndex;
@@ -3094,7 +3095,7 @@ internal static class StartChecks
                 var results=$"First selections {ordered.Length}, median {ordered[ordered.Length/2].ms} ms, p95 {ordered[(ordered.Length-1)*95/100].ms} ms, USER {form.UserObjects}\n";
                 foreach(var visit in ordered.Where(v=>v.path.EndsWith("Open loop Boost")||v.path.EndsWith("Power management")||v.path.EndsWith("Staged injection")))
                     results+=$"Target submenu {visit.ms} ms {visit.path}\n";
-                foreach(var visit in ordered.AsEnumerable().Reverse().Take(8))results+=$"Slowest submenu {visit.ms} ms {visit.path}\n";
+                foreach(var visit in ordered.AsEnumerable().Reverse().Take(12))results+=$"Slowest submenu {visit.ms} ms {visit.path}\n";
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),results);
             }
             form.Close();

@@ -81,7 +81,7 @@ internal sealed partial class StartWindow
             finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
         Panel Group(string text){
-            var box=new Panel {BackColor=PanelColor,Width=710};
+            var box=new Panel {BackColor=PanelColor,Width=710,Visible=false};
             var label=Caption(text,10,0,500,18);
             label.AutoSize=true;label.Padding=new Padding(5,0,5,0);
             box.Controls.Add(label);
@@ -1164,9 +1164,12 @@ internal sealed partial class StartWindow
                 string[] scales=["1 (-32768 to 32767)","0.1 (-3276.8 to 3276.7)","0.01 (-327.68 to 327.67)","0.001 (-32.768 to 32.767)"];
                 for(int i=1;i<=96;i++){
                     int slot=i;
-                    var row=Row($"RT-Val {slot} name");
+                    var row=new Panel{Left=10,Width=680,Height=25,Visible=false};
+                    groups[^1].box.Controls.Add(row);
+                    groups[^1].fields.Add((row,()=>true));
                     buildRows.Add(row,()=>{
-                        row.Controls[0].Width=115;row.Controls[1].Left=116;
+                        row.Controls.Add(Caption($"RT-Val {slot} name",0,0,115,23));
+                        Help(row,116,0);
                         ScriptField(row,"usName"+slot,137,100);
                         row.Controls.Add(Caption("Unit:",251,0,41,23));
                         ScriptField(row,"usUnit"+slot,295,100);
@@ -2170,9 +2173,8 @@ internal sealed partial class StartWindow
             Cell(Row("Disable above speed","km/h",On),"launchSpeed",10,1,0,1000);
             Pick(Row("Speed source","",On),"launchSource",0,"VSS","Driven wheelspeed","Undriven wheelspeed").Width=180;
             Cell(Row("Switch to stage 2 above TPS","%",()=>On()&&stages.SelectedIndex==1),"launchSwitch",0,1,0,100);
-            foreach(var selector in new[]{enabled,stages,activation})selector.SelectedIndexChanged+=(_,_)=>Arrange();
-            for(int i=1;i<=3;i++){
-                int stage=i;
+            int builtStages=0;
+            void AddStage(int stage){
                 bool first=stage==1;
                 string key="launch"+stage;
                 Section("Stage "+stage,()=>On()&&(first||stages.SelectedIndex>=(stage==2?1:3)));
@@ -2203,6 +2205,13 @@ internal sealed partial class StartWindow
                 if(first)Scalar(key+"Main","Main Ignition Angle on LaunchCtrl","Ignition angle",0,()=>angle.SelectedIndex==4,min:-180,max:180,help:true);
                 foreach(var selector in new[]{rpmMode,drop,angle})selector.SelectedIndexChanged+=(_,_)=>Arrange();
             }
+            void EnsureStages(){
+                int needed=!On()?0:stages.SelectedIndex switch{0=>1,3=>3,_=>2};
+                while(builtStages<needed)AddStage(++builtStages);
+                Arrange();
+            }
+            EnsureStages();
+            foreach(var selector in new[]{enabled,stages,activation})selector.SelectedIndexChanged+=(_,_)=>EnsureStages();
         }else if(antiLag){
             Section("Anti-lag");
             var active=Pick(Row("Enable"),"alEnable",0,"Disabled","Enabled");
@@ -2258,9 +2267,8 @@ internal sealed partial class StartWindow
             Curve("btGear","Target Boost ramp","VSS Gear ()",rateUnit,[1,2,3,4,5,6],[0,0,0,0,0,0],0,()=>ramp.SelectedIndex==2);
             Scalar("btRate","Target Boost ramp rate",rateUnit,0,()=>ramp.SelectedIndex==3,0);
             ramp.SelectedIndexChanged+=(_,_)=>Arrange();
-            count.SelectedIndexChanged+=(_,_)=>Arrange();
-            for(int i=1;i<=3;i++){
-                int index=i;
+            int builtTargets=0;
+            void AddTarget(int index){
                 string key="bt"+index;
                 Section("Boost target "+index,()=>count.SelectedIndex>=index-1);
                 var label=new TextBox{Name=key+"Description",Text=model.Labels.GetValueOrDefault(key,"Mode "+index),Left=200,Width=120};
@@ -2277,6 +2285,12 @@ internal sealed partial class StartWindow
                     Scalar(key+"Extra2",adjustment+" 2","+/- (kPa)",0,()=>second.SelectedIndex==1,min:-5000);
                 }else Scalar(key+"Extra",adjustment,"+/- (kPa)",0,()=>enable.SelectedIndex==1,min:-5000);
             }
+            void EnsureTargets(){
+                while(builtTargets<Math.Min(3,count.SelectedIndex+1))AddTarget(++builtTargets);
+                Arrange();
+            }
+            EnsureTargets();
+            count.SelectedIndexChanged+=(_,_)=>EnsureTargets();
         }else if(solenoids){
             Section("Solenoid settings");
             Pick(Row("Control enable"),"bsEnable",0,"Always active","Active when engine is running","Target boost above 0","With digital input").Width=240;
