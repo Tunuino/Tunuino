@@ -2288,6 +2288,11 @@ internal sealed partial class StartWindow
         }
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
         scroll.Resize+=(_,_)=>Arrange();
+        // Size and style the detached editor before adding it to a visible host.
+        if(workspace.IsHandleCreated && workspace.ClientSize.Width>0){
+            page.Bounds=workspace.ClientRectangle;
+            UsePlainNumbers(page);
+        }
         ready=true;Arrange();return page;
     }
 }

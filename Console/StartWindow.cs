@@ -1311,7 +1311,7 @@ internal sealed partial class StartWindow : Form
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control,object> styledControls=new();
     internal static void UsePlainNumbers(Control parent)
     {
-        if(styledControls.TryGetValue(parent,out _))return;
+        if(parent is MatrixNumber {Column:not null} || styledControls.TryGetValue(parent,out _))return;
         styledControls.Add(parent,new object());
         if(parent is NumericUpDown number){
             var edit=number.Controls.OfType<TextBoxBase>().Single();

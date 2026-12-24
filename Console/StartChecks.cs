@@ -143,8 +143,10 @@ internal static class StartChecks
                 }};
             if(code=="en"){
                 var warmTime=System.Diagnostics.Stopwatch.StartNew();
-                for(int index=0;index<3;index++)form.WarmTable(index);
-                for(int tick=18;tick<=24;tick++)form.PreparePages(16);
+                for(int tick=1;tick<=24;tick++){
+                    if(tick is 4 or 11 or 18)form.WarmTable(tick==4?0:tick==11?1:2);
+                    form.PreparePages(10);
+                }
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared handles {form.PreparedHandles} USER {form.UserObjects}\n");
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Startup tables {warmTime.ElapsedMilliseconds} ms\n");
             }
@@ -174,6 +176,16 @@ internal static class StartChecks
                 throw new InvalidOperationException("Profile selection failed");
             Capture(form, Path.Combine(directory, code + "-proteus.png"));
             var tree = form.Controls.Find("navigation",true).OfType<TreeView>().Single();
+            var firstVisits=new Dictionary<TreeNode,(string path,long ms)>();
+            var switching=System.Diagnostics.Stopwatch.StartNew();
+            if(code=="en"){
+                tree.BeforeSelect+=(_,e)=>{if(!e.Cancel)switching.Restart();};
+                tree.AfterSelect+=(_,e)=>{
+                    long elapsed=switching.ElapsedMilliseconds;
+                    if(e.Node!=null&&!firstVisits.ContainsKey(e.Node))
+                        firstVisits.Add(e.Node,(e.Node.FullPath,elapsed));
+                };
+            }
             tree.Nodes[1].Expand();
             tree.SelectedNode = tree.Nodes[1].Nodes[0];
             Application.DoEvents();
@@ -3013,6 +3025,12 @@ internal static class StartChecks
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
+            if(firstVisits.Count>0){
+                var ordered=firstVisits.Values.OrderBy(t=>t.ms).ToArray();
+                var results=$"First selections {ordered.Length}, median {ordered[ordered.Length/2].ms} ms, p95 {ordered[(ordered.Length-1)*95/100].ms} ms, USER {form.UserObjects}\n";
+                foreach(var visit in ordered.AsEnumerable().Reverse().Take(8))results+=$"Slowest submenu {visit.ms} ms {visit.path}\n";
+                File.AppendAllText(Path.Combine(directory,"navigation.txt"),results);
+            }
             form.Close();
             if(code=="en"){
                 using var restored=new StartWindow(start,code,Preferences.Load(path),path);
