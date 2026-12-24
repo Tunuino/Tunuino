@@ -116,6 +116,10 @@ internal sealed partial class StartWindow
 
     private readonly Dictionary<string,string> outputAssignments=new();
     private Action<string,string>? assignOutput;
+    internal HelpTopic OutputHelpTopic(string id)=>
+        outputAssignments.GetValueOrDefault(id)=="Anti-lag air solenoid"
+            ?HelpTopic.AntiLagSolenoid:HelpTopic.OutputConfig;
+
     internal void AssignOutput(string id,string value)=>assignOutput!(id,value);
     private Panel BuildOutputConfig(Action changed){
         string lang=language.Attribute("id")!.Value;
@@ -162,7 +166,7 @@ internal sealed partial class StartWindow
                     if(dialog.ShowDialog(this)==DialogResult.OK)AssignOutput(id,dialog.Choice);
                 }
                 value.Click+=Pick;select.Click+=Pick;clear.Click+=(_,_)=>AssignOutput(id,"Disabled");
-                help.Click+=(_,_)=>OpenDocumentation(HelpTopic.OutputConfig);
+                help.Click+=(_,_)=>OpenDocumentation(OutputHelpTopic(id));
             }
         }
         AddBank("GP","GP Output Functions",16,"Disabled");

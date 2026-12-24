@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1042,8 +1042,23 @@ internal static class StartChecks
                 var alScroll=alPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
                 var alHelp=HelpIcons(alPage).ToArray();
                 if(!Find("alEnable").Visible||Find("alTimeout").Visible||alHelp.Length==0||alHelp.Any(c=>c.Name!="topicHelpAntiLag"))throw new InvalidOperationException("Anti-lag disabled");
+                const string solenoidFunction="Anti-lag air solenoid";
+                var outputCount=tree.Nodes[12].Nodes.Count;
+                var sportCount=sport.Nodes.Count;
+                if(StartWindow.OutputChoices("GP",solenoidFunction).Single().Value!=solenoidFunction)
+                    throw new InvalidOperationException("Anti-lag output search");
+                form.AssignOutput("GP1",solenoidFunction);
+                if(Find("outValueGP1").Text!=solenoidFunction||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.AntiLagSolenoid||
+                    StartWindow.TopicFile(form.OutputHelpTopic("GP1"))!="output_functions-anti-lag_air_solenoid.html"||
+                    tree.Nodes[12].Nodes.Count!=outputCount||sport.Nodes.Count!=sportCount||Find("alTimeout").Visible)
+                    throw new InvalidOperationException("Anti-lag output assignment");
                 SelectSetting("alEnable",1);Application.DoEvents();
                 if(Find("alAdded").Visible||Find("alTime").Visible||Find("alUseBelow").Visible||TargetValue("alAngleValue15")!=-50||TargetValue("alDropValue15")!=50||TargetValue("alFuelValue14")!=20||TargetValue("alFuelDropValue")!=0)throw new InvalidOperationException("Anti-lag defaults");
+                if(((ComboBox)Find("alSupply")).Text!="None/Solenoid"||Find("alAirGrid").Visible||Find("alFixed").Visible)
+                    throw new InvalidOperationException("Unexpected solenoid table");
+                form.AssignOutput("GP1","Disabled");
+                if(form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.OutputConfig||!alPage.Visible||!Find("alTimeout").Visible)
+                    throw new InvalidOperationException("Anti-lag settings lost on output removal");
                 Capture(form,Path.Combine(directory,"antilag.png"));
                 SelectSetting("alSupply",1);SelectSetting("alAdded",0);
                 if(!Find("alFixed").Visible||Find("alAirGrid").Visible)throw new InvalidOperationException("Fixed air");
