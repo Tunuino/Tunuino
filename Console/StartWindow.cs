@@ -481,6 +481,8 @@ internal sealed partial class StartWindow : Form
         var syncPulseNodes=new[]{new TreeNode("Sync Pulse Out 1"),new TreeNode("Sync Pulse Out 2")};
         int currentSyncPulse=0;
         var syncPulseHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var tdcPulseNode=new TreeNode("TDC Pulse");
+        var tdcPulseHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var speedometerNode=new TreeNode("Speedometer output");
         var speedometerHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var starterNode=new TreeNode("Starter motor control");
@@ -530,6 +532,12 @@ internal sealed partial class StartWindow : Form
                     if(tree.SelectedNode==syncMenuItem)tree.SelectedNode=outputs.Nodes[0];
                     syncMenuItem.Remove();
                 }
+            }
+            bool showTdcPulse=outputAssignments.Values.Contains("TDC Pulse");
+            if(showTdcPulse&&tdcPulseNode.Parent==null)outputs.Nodes.Add(tdcPulseNode);
+            if(!showTdcPulse&&tdcPulseNode.Parent!=null){
+                if(tree.SelectedNode==tdcPulseNode)tree.SelectedNode=outputs.Nodes[0];
+                tdcPulseNode.Remove();
             }
             bool showSpeedometer=outputAssignments.Values.Contains("Speedometer output");
             if(showSpeedometer&&speedometerNode.Parent==null)outputs.Nodes.Add(speedometerNode);
@@ -896,6 +904,14 @@ internal sealed partial class StartWindow : Form
                 }
             }
             syncPulseHost.Visible=currentSyncPulse>0;
+            bool viewingTdcPulse=tree.SelectedNode==tdcPulseNode;
+            if(viewingTdcPulse&&tdcPulseHost.Controls.Count==0){
+                var editorPage=OpenBoostPage(tdcPulse:true);
+                tdcPulseHost.Controls.Add(editorPage);
+                editorPage.Visible=true;
+            }
+            tdcPulseHost.Visible=viewingTdcPulse;
+            if(!viewingTdcPulse&&tdcPulseHost.Controls.Count!=0)tdcPulseHost.Controls[0].Dispose();
             bool viewingSpeedometer=tree.SelectedNode==speedometerNode;
             if(viewingSpeedometer&&speedometerHost.Controls.Count==0){
                 var editorPage=OpenBoostPage(speedometer:true);
@@ -1002,6 +1018,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(holdHost);
         Controls.Add(bsdHost);Controls.Add(pumpHost);
         Controls.Add(syncPulseHost);
+        Controls.Add(tdcPulseHost);
         Controls.Add(speedometerHost);
         Controls.Add(starterHost);
         Controls.Add(alternatorHost);
