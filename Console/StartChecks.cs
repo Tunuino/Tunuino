@@ -826,6 +826,7 @@ internal static class StartChecks
                 if(!box.Visible||box.Right>box.Parent!.ClientSize.Width)throw new InvalidOperationException("Pulse frame");
                 for(int i=0;i<29;i++){
                     var a=Find(prefix+"pulseY"+i);var b=Find(prefix+"pulseX"+i);
+                    if(a.Visible||!StartWindow.MatrixCanvas.Displayed(a))throw new InvalidOperationException("Pulse grid "+i);
                     if(a.Left!=b.Left||a.Bottom>b.Top||b.Right>box.Width-6||b.Bottom>box.Height||
                         i>0&&a.Bounds.IntersectsWith(Find(prefix+"pulseY"+(i-1)).Bounds))
                         throw new InvalidOperationException("Pulse column "+i);
@@ -872,7 +873,7 @@ internal static class StartChecks
             SelectSetting("inj32",1);
             SelectSetting("inj26",2);
             if(!Find("afr0_0").Visible || Find("inj16").Enabled || Find("inj30").Visible ||
-                !Find("deadP5_0").Visible || Find("deadMs0").Visible) throw new InvalidOperationException("Injection dependencies");
+                !StartWindow.MatrixCanvas.Displayed(Find("deadP5_0")) || StartWindow.MatrixCanvas.Displayed(Find("deadMs0"))) throw new InvalidOperationException("Injection dependencies");
             ((NumericUpDown)Find("afr0_0")).Value=9.7m;
             SelectSetting("inj26",0);
             ((NumericUpDown)Find("inj30")).Value=300;
@@ -893,12 +894,12 @@ internal static class StartChecks
             if(!Find("inj25").Visible || ((NumericUpDown)Find("inj25")).Value!=481)
                 throw new InvalidOperationException("Manual flow restoration");
             injectorBox.SelectedItem="ID1050XDS Injector Dynamics";
-            if(((DataGridView)Find("preset35")).Rows.Count!=6 || ((DataGridView)Find("preset36")).Columns.Count!=30)
+            if(((SourceGrid.Grid)Find("preset35")).Rows.Count!=7 || ((SourceGrid.Grid)Find("preset36")).Columns.Count!=30)
                 throw new InvalidOperationException("Dynamic profile");
             injectorBox.SelectedItem="Bosch 1000cc@3bar (0280 158 279)";
             Application.DoEvents();
-            if((decimal)((DataGridView)Find("preset25"))[0,0].Value! !=821 ||
-                ((DataGridView)Find("preset35")).Columns.Count!=7)throw new InvalidOperationException("Injector profile");
+            if((decimal)((SourceGrid.Grid)Find("preset25"))[1,0].Value! !=821 ||
+                ((SourceGrid.Grid)Find("preset35")).Columns.Count!=7)throw new InvalidOperationException("Injector profile");
             Capture(form,Path.Combine(directory,code+"-injector.png"));
             var duplicateOutputs=Enumerable.Range(1,5).ToDictionary(n=>"GP"+n,n=>"Fuel pump");
             var detected=StartWindow.CheckTune(true,duplicateOutputs,["MAP","MAP"],["VSS","VSS"],[1,1],false,"Staged","Missing");
@@ -2480,11 +2481,11 @@ internal static class StartChecks
                 }
                 FilterPick("aiFunction").SelectedIndex=1;
                 FilterPick("aiError").SelectedIndex=3;
-                if(!Find("aiFail").Visible||!Find("aiNtcY0").Visible||((NumericUpDown)Find("aiNtcY0")).Value!=100771)
+                if(!Find("aiFail").Visible||!StartWindow.MatrixCanvas.Displayed(Find("aiNtcY0"))||((NumericUpDown)Find("aiNtcY0")).Value!=100771)
                     throw new InvalidOperationException("AIN NTC");
                 Capture(form,Path.Combine(directory,"ain-ntc.png"));
                 FilterPick("aiUnit").SelectedIndex=0;
-                if(!Find("aiLinearX17").Visible||Find("aiNtcY0").Visible)throw new InvalidOperationException("AIN linear");
+                if(!Find("aiLinearX17").Visible||StartWindow.MatrixCanvas.Displayed(Find("aiNtcY0")))throw new InvalidOperationException("AIN linear");
                 var linearMenu=(StartWindow.RowMenu)Find("aiLinearY0").ContextMenuStrip!;
                 linearMenu.SelectCells(0,false);linearMenu.SelectCells(2,true);
                 linearMenu.Items.Cast<ToolStripItem>().Single(item=>item.Text=="Interpolate horizontal ('H')").PerformClick();

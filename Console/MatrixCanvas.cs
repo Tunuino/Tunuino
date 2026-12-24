@@ -7,6 +7,7 @@ internal sealed partial class StartWindow
     private sealed class MatrixNumber : NumericUpDown
     {
         internal NumericUpDown? Column;
+        internal MatrixCanvas? Band;
         internal void EnterPoint()=>OnEnter(EventArgs.Empty);
         internal void ExitPoint()=>OnLeave(EventArgs.Empty);
         internal void Pick(MouseButtons button) => OnMouseDown(new MouseEventArgs(button,1,1,1,0));
@@ -47,12 +48,12 @@ internal sealed partial class StartWindow
         bool loading;
         internal MatrixCanvas(){DoubleBuffered=true;ResizeRedraw=true;}
         internal static bool Displayed(Control c){
-            if(c is MatrixNumber n && n.Column!=null && n.Parent is MatrixCanvas owner)
+            if(c is MatrixNumber n && n.Column!=null && (n.Band ?? n.Parent) is MatrixCanvas owner)
                 return owner.surface?.Visible==true;
             return c.Visible;
         }
         internal static void FocusCell(Control c){
-            if(c is MatrixNumber n && n.Column!=null && n.Parent is MatrixCanvas owner){
+            if(c is MatrixNumber n && n.Column!=null && (n.Band ?? n.Parent) is MatrixCanvas owner){
                 var r=owner.DisplayBounds(n);
                 owner.ActivatePoint(new Point(r.Left+r.Width/2,r.Top+r.Height/2),MouseButtons.Left);
             }else c.Focus();
@@ -63,8 +64,35 @@ internal sealed partial class StartWindow
             if(item is not MatrixNumber cell || cell.Column==null)return item.Bounds;
             int index=points.IndexOf(cell);
             if(surface==null||index<0)return item.Bounds;
+            if(band)return new Rectangle(cell.Left-points[0].Left,0,cell.Width,Height);
             return new Rectangle(cell.Column.Left,surface.Top+cell.Top-points[0].Top,
                 cell.Column.Width,surface.Rows[index/columns].Height);
+        }
+        bool band;
+        event Action? detach;
+        internal static MatrixCanvas AddBand(Control host,NumericUpDown[] row){
+            var canvas=new MatrixCanvas{band=true,Visible=false,Name=row[0].Name+"Band",Font=row[0].Font};
+            host.Controls.Add(canvas);
+            canvas.Prepare(row,row);
+            canvas.SetBandBounds();
+            return canvas;
+        }
+        internal void SetBandBounds(){
+            var first=points[0];
+            Bounds=new Rectangle(first.Left,first.Top,points[^1].Right-first.Left,first.Height);
+            surface!.Bounds=ClientRectangle;
+            for(int i=0;i<points.Count;i++)surface.Columns[i].Width=points[i].Width;
+            surface.Rows[0].Height=Height;
+            if(current!=null)edit.Bounds=DisplayBounds(current);
+        }
+        protected override void Dispose(bool disposing){
+            if(disposing && band){
+                CloseEditor();
+                detach?.Invoke();detach=null;
+                foreach(var p in points){p.Band=null;p.Column=null;}
+                points.Clear();
+            }
+            base.Dispose(disposing);
         }
         internal void Prepare(NumericUpDown[] cells,NumericUpDown[] x){
             if(cells.Length==0)return;
@@ -101,20 +129,32 @@ internal sealed partial class StartWindow
                     point.Column=x[points.Count%x.Length];
                     points.Add(point);
                     point.Visible=false;
-                    point.ValueChanged+=(_,_)=>{
+                    void Changed(object? sender,EventArgs args){
                         if(current==point && !loading && edit.Value!=point.Value)edit.Value=point.Value;
                         UpdatePoint();
-                    };
-                    point.BackColorChanged+=(_,_)=>UpdatePoint();
-                    point.ForeColorChanged+=(_,_)=>{
+                    }
+                    void ColorChanged(object? sender,EventArgs args){
                         if(current==point){edit.ForeColor=point.ForeColor;edit.ReadOnly=point.ReadOnly;}
                         UpdatePoint();
-                    };
+                    }
+                    point.ValueChanged+=Changed;
+                    point.BackColorChanged+=ColorChanged;
+                    point.ForeColorChanged+=ColorChanged;
+                    if(band){
+                        point.Band=this;
+                        detach+=()=>{
+                            point.ValueChanged-=Changed;
+                            point.BackColorChanged-=ColorChanged;
+                            point.ForeColorChanged-=ColorChanged;
+                        };
+                    }
                 }
                 Controls.Add(grid);
                 grid.SendToBack();
-                Place();
-                x[0].SizeChanged+=(_,_)=>{if(!table.IsDisposed)Place();};
+                if(!band){
+                    Place();
+                    x[0].SizeChanged+=(_,_)=>{if(!table.IsDisposed)Place();};
+                }
                 grid.MouseDown+=(_,e)=>ActivatePoint(new Point(grid.Left+e.X,grid.Top+e.Y),e.Button);
                 Controls.Add(edit);
                 edit.BringToFront();

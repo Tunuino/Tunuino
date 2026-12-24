@@ -131,6 +131,7 @@ internal sealed partial class StartWindow
                 frame.Controls.AddRange(fields);
                 if(secondary)foreach(var c in fields)if(c.Name.Length>0)c.Name="sec_"+c.Name;
             }
+            var bands=new Dictionary<Control,MatrixCanvas>();
             layouts.Add(()=>{
                 if(frame.Controls.OfType<Panel>().Any(p=>p.Name.EndsWith("ExtraPanel")&&p.Visible))return;
                 int y=37;
@@ -138,7 +139,8 @@ internal sealed partial class StartWindow
                 int span=0;
                 foreach(var (fields,show) in source){
                     bool active=show();
-                    foreach(var c in fields)c.Visible=active;
+                    if(bands.TryGetValue(fields[0],out var band))band.Visible=active;
+                    foreach(var c in fields)c.Visible=active && c is not MatrixNumber {Band:not null};
                     if(!active)continue;
                     var label=fields[0];
                     var cells=fields.OfType<NumericUpDown>().ToArray();
@@ -153,6 +155,13 @@ internal sealed partial class StartWindow
                     foreach(var cell in cells){
                         cell.Location=new Point(x,y);
                         x+=cell.Width;
+                    }
+                    if(!axis){
+                        if(band==null){
+                            band=MatrixCanvas.AddBand(frame,cells);
+                            bands.Add(label,band);
+                            band.Visible=true;
+                        }else band.SetBandBounds();
                     }
                     span=Math.Max(span,x-left);
                     y+=axis && cells.Length>0?47:24;
@@ -214,7 +223,7 @@ internal sealed partial class StartWindow
         }
         NumericUpDown Number(string key,decimal value,int digits,decimal min=0,decimal max=50000,bool pressure=false)
         {
-            var n=new NumericUpDown {Name=key,Width=108,BorderStyle=BorderStyle.FixedSingle};
+            var n=new MatrixNumber {Name=key,Width=108,BorderStyle=BorderStyle.FixedSingle};
             Read(key,value,min,max,pressure?5:digits);
             void Sync(){
                 decimal scale=pressure?prefs.PressureFactor:1;
@@ -302,14 +311,11 @@ internal sealed partial class StartWindow
         injector.Items.AddRange(names);
         injector.SelectedItem=profile?.Name??names[0];
         Row(14,injector);
-        var displays=new Dictionary<int,DataGridView>();
+        var displays=new Dictionary<int,SourceGrid.Grid>();
         void Display(int field)
         {
-            var grid=new DataGridView {Name="preset"+field,Left=12,Width=650,Height=78,
-                ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
-                RowHeadersVisible=false,BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,
-                ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-                ColumnHeadersHeight=23,DefaultCellStyle=new DataGridViewCellStyle {ForeColor=Color.Black,BackColor=Color.WhiteSmoke}};
+            var grid=new SourceGrid.Grid{Name="preset"+field,Left=12,Width=650,Height=78,
+                BackColor=PanelColor,BorderStyle=BorderStyle.None,TabStop=false};
             displays.Add(field,grid);
             Add([grid],()=>profile!=null && grid.Columns.Count>0);
         }
@@ -317,38 +323,42 @@ internal sealed partial class StartWindow
         {
             if(driverNote!=null)driverNote.ForeColor=profile?.ExternalDriver==true?Color.Gold:ForeColor;
             foreach(var (id,grid) in displays) {
-                grid.Columns.Clear();
+                grid.Redim(0,0);
                 if(profile==null)continue;
                 var curve=profile.Curves.SingleOrDefault(t=>t.Field==id);
-                void Column(string name,int width){
-                    int index=grid.Columns.Add("c"+grid.Columns.Count,name);
-                    grid.Columns[index].Width=width;
-                    grid.Columns[index].SortMode=DataGridViewColumnSortMode.NotSortable;
+                var header=Color.FromArgb(233,237,245);
+                void Put(int r,int c,object value,Color color){
+                    grid[r,c]=new SourceGrid.Cells.Cell(value){View=new SourceGrid.Cells.Views.Cell{
+                        BackColor=color,ForeColor=Color.Black,TextAlignment=DevAge.Drawing.ContentAlignment.MiddleCenter}};
                 }
                 string pressure(decimal v)=>(v*prefs.PressureFactor).ToString("0.###");
                 if(curve==null){
                     if(id!=25)continue;
-                    Column(F(25)+" (cc/min @ 3 bar)",320);
-                    grid.Rows.Add(new object[]{profile.Flow});grid[0,0].Style.BackColor=TableShade(profile.Flow,profile.Flow,profile.Flow);grid.Height=51;continue;
+                    grid.Redim(2,1);grid.Columns[0].Width=320;
+                    grid.Rows[0].Height=grid.Rows[1].Height=23;
+                    Put(0,0,F(25)+" (cc/min @ 3 bar)",header);
+                    Put(1,0,profile.Flow,TableShade(profile.Flow,profile.Flow,profile.Flow));
+                    grid.Height=51;continue;
                 }
                 bool hasPressure=curve.Y.Length>1 || curve.Y[0]!=0;
-                Column((hasPressure?prefs["pressureUnit"]+" / ":"")+(id==25?prefs["pressureUnit"]:id==35?"V":"ms"),130);
+                grid.Redim(curve.Y.Length+1,curve.X.Length+1);
+                grid.Columns[0].Width=130;grid.Rows[0].Height=23;
+                Put(0,0,(hasPressure?prefs["pressureUnit"]+" / ":"")+(id==25?prefs["pressureUnit"]:id==35?"V":"ms"),header);
                 int width=FrameworkApi.Clamp(512/curve.X.Length,65,112);
-                foreach(var x in curve.X)Column(id==25?pressure(x):x.ToString(),width);
+                for(int i=0;i<curve.X.Length;i++){
+                    grid.Columns[i+1].Width=width;
+                    Put(0,i+1,id==25?pressure(curve.X[i]):curve.X[i].ToString(),header);
+                }
+                var lo=curve.Values.Min();var hi=curve.Values.Max();
                 for(int r=0;r<curve.Y.Length;r++){
-                    var row=new object[curve.X.Length+1];
-                    row[0]=hasPressure?pressure(curve.Y[r]):id==25?"cc/min":"ms";
-                    for(int i=0;i<curve.X.Length;i++)row[i+1]=curve.Values[r*curve.X.Length+i];
-                    int rowIndex=grid.Rows.Add(row);
-                    grid[0,rowIndex].Style.BackColor=Color.FromArgb(233,237,245);
+                    grid.Rows[r+1].Height=23;
+                    Put(r+1,0,hasPressure?pressure(curve.Y[r]):id==25?"cc/min":"ms",header);
                     for(int i=0;i<curve.X.Length;i++){
-                        var style=grid[i+1,rowIndex].Style;
-                        style.BackColor=TableShade((decimal)row[i+1],curve.Values.Min(),curve.Values.Max());
-                        style.SelectionBackColor=Color.FromArgb(189,182,251);
-                        style.SelectionForeColor=Color.Black;
+                        var value=curve.Values[r*curve.X.Length+i];
+                        Put(r+1,i+1,value,TableShade(value,lo,hi));
                     }
                 }
-                grid.Height=30+grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible)+
+                grid.Height=30+23*curve.Y.Length+
                     (130+width*curve.X.Length>640?SystemInformation.HorizontalScrollBarHeight:0);
                 grid.AccessibleName=F(id);
             }
@@ -455,6 +465,8 @@ internal sealed partial class StartWindow
             if(secondary)n.Name="sec_"+n.Name;
             pulseBox.Controls.Add(n);
         }
+        var pulseBands=new List<MatrixCanvas>();
+        int lastColumns=0;
         fitPulse=width=>{
             const int start=26;
             int available=width-start-10;
@@ -465,6 +477,11 @@ internal sealed partial class StartWindow
             int cellWidth=Math.Min(66,available/columns);
             int h=Math.Max(23,pulseTimes[0].PreferredHeight);
             pulseBox.SuspendLayout();
+            if(lastColumns!=columns){
+                foreach(var old in pulseBands)old.Dispose();
+                pulseBands.Clear();
+                lastColumns=columns;
+            }
             for(int i=0;i<count;i++){
                 int x=start+i%columns*cellWidth,y=34+i/columns*(2*h+6);
                 pulseValues[i].SetBounds(x,y,cellWidth,h);
@@ -474,6 +491,13 @@ internal sealed partial class StartWindow
             pulseUnit.Width=pulseAxis.Width=columns*cellWidth;
             pulseAxis.Top=pulseTimes[^1].Bottom+1;
             pulseBox.Size=new Size(width,pulseAxis.Bottom+7);
+            if(pulseBands.Count==0){
+                foreach(var row in pulseValues.Chunk(columns)){
+                    var band=MatrixCanvas.AddBand(pulseBox,row);
+                    pulseBands.Add(band);
+                    band.Visible=true;
+                }
+            }else foreach(var band in pulseBands)band.SetBandBounds();
             pulseBox.ResumeLayout();pulseBox.Invalidate();
         };
         Add([pulseBox],()=>pulse.SelectedIndex==1);
