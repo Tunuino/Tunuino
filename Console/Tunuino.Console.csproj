@@ -32,6 +32,7 @@
     <PackageReference Include="System.Numerics.Vectors" Version="4.6.1" />
     <PackageReference Include="System.ValueTuple" Version="4.6.1" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <EmbeddedResource Include="Assets/Proteus.obj" LogicalName="Tunuino.Proteus.obj" />
     <EmbeddedResource Include="Start.xml" LogicalName="Tunuino.Start.xml" />
     <EmbeddedResource Include="Assets/*.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>

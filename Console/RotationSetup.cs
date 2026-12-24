@@ -95,11 +95,62 @@ internal sealed class RotationSetup : Form
 
     private sealed class Viewport : Panel
     {
-        internal Quaternion Rotation;
+        System.Windows.Forms.Integration.ElementHost? host;
+        object? model;
+        Quaternion orientation;
+        internal Quaternion Rotation {
+            get=>orientation;
+            set{
+                orientation=value;
+                if(model==null)return;
+                var r=value*Quaternion.Inverse(Compose(270,0,180));
+                try{
+                    model.GetType().GetMethod("SetModelRotation")!.Invoke(model,new object[]{
+                        new System.Windows.Media.Media3D.Quaternion(r.X,r.Y,r.Z,r.W)});
+                }catch(Exception e){ReleaseModel(e);}
+            }
+        }
+        void ReleaseModel(Exception e){
+            System.Diagnostics.Trace.WriteLine(e);
+            model=null;
+            host?.Dispose();
+            host=null;
+            Invalidate();
+        }
+        static System.Reflection.Assembly Local(string file,string expected){
+            var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),"MaxxECU MTune");
+            var path=Path.Combine(dir,file);
+            using var stream=File.OpenRead(path);
+            using var hash=System.Security.Cryptography.SHA256.Create();
+            if(FrameworkApi.ToHexString(hash.ComputeHash(stream))!=expected)throw new InvalidDataException(file);
+            return System.Reflection.Assembly.LoadFrom(path);
+        }
+        void InitModel(){
+            // The licensed controls stay in the local installation. Never package them.
+            try{
+                Local("HelixToolkit.Wpf.dll","A7F99949686B4DD75825F409C0AABB2D9F5AA2703AD815AF567E611E36403A09");
+                var type=Local("ECU3dViewControl.dll","22DD53BC9F1D6B0A854D4695B35174B3A4B9E3141E32DC1AB0269CF64DC0474E")
+                    .GetType("ECU3dViewControl.UserControl1",true)!;
+                model=Activator.CreateInstance(type);
+                string file=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".obj");
+                try{
+                    using(var resource=typeof(RotationSetup).Assembly.GetManifestResourceStream("Tunuino.Proteus.obj")!)
+                    using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                        resource.CopyTo(output);
+                    type.GetMethod("LoadModel")!.Invoke(model,new object[]{file});
+                }finally{File.Delete(file);}
+                type.GetProperty("AllowDragRotation")!.SetValue(model,true);
+                type.GetProperty("DragRotatesModel")!.SetValue(model,false);
+                host=new System.Windows.Forms.Integration.ElementHost{
+                    Dock=DockStyle.Fill,Child=(System.Windows.UIElement)model,Name="ProteusOrientation"};
+                Controls.Add(host);
+            }catch(Exception e){ReleaseModel(e);}
+        }
         private Quaternion camera=Quaternion.Identity;
         private string title="";
         private Point last;
         internal Viewport(){
+            InitModel();
             DoubleBuffered=true;ResizeRedraw=true;Cursor=Cursors.SizeAll;
             MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left){last=e.Location;Capture=true;}};
             MouseUp+=(_,_)=>Capture=false;
@@ -111,6 +162,13 @@ internal sealed class RotationSetup : Form
         }
         internal void Camera(int i,string name){
             title=name;
+            if(model!=null){
+                try{
+                    var method=model.GetType().GetMethod("SetCamera")!;
+                    var side=Enum.Parse(method.GetParameters()[0].ParameterType,new[]{"TOP","RIGHT","BACK"}[i]);
+                    method.Invoke(model,new[]{side});
+                }catch(Exception e){ReleaseModel(e);}
+            }
             camera=i==1?Quaternion.CreateFromRotationMatrix(new Matrix4x4(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1)):
                 i==2?Quaternion.CreateFromAxisAngle(Vector3.UnitX,-(float)Math.PI/2):Quaternion.Identity;
             Invalidate();

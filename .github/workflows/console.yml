@@ -25,8 +25,8 @@ jobs:
           $stream = [IO.File]::Create("$pwd/Console/Assets/tunuino.ico")
           $icon.Save($stream)
           $stream.Dispose()
-      - name: Publish standalone Windows x64
-        run: dotnet publish Console/Tunuino.Console.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=0.1.$env:GITHUB_RUN_NUMBER -o dist
+      - name: Compile Tunuino for .NET Framework 4.6.2
+        run: dotnet build Console/Tunuino.Console.csproj -c Release -p:Version=0.1.$env:GITHUB_RUN_NUMBER -o dist
       - name: Check offline startup and Proteus F4 selection
         run: |
           $process = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
@@ -35,7 +35,6 @@ jobs:
             if (Test-Path verify-error.txt) { Get-Content verify-error.txt }
             throw "Start verification failed ($($process.ExitCode))"
           }
-          Get-Content screens/navigation.txt
           foreach ($shot in 'calibration') { Write-Host ($shot + ' ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes("screens/$shot.png"))) }
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
       - name: Build and verify Windows installer

@@ -25,6 +25,7 @@ internal sealed partial class StartWindow : Form
         Text = "Tunuino " + VersionText + "  DISCONNECTED";
         BackColor = Canvas;
         ForeColor = Color.WhiteSmoke;
+        Font=new Font("Segoe UI",9f);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(1080, 620);

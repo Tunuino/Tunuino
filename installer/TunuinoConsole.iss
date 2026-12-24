@@ -50,6 +50,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\Firmware\Tunuino-Proteus-0.1.5.firmware"; DestDir: "{app}\Firmware"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\setup-panel.bmp"; Flags: dontcopy
+Source: "{#AppSource}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#AppSource}\{#AppExe}.config"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppSource}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\Console\Assets\tunuino.ico"; DestDir: "{app}"; DestName: "Tunuino-Desktop.ico"; Flags: ignoreversion
 

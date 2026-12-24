@@ -458,7 +458,7 @@ internal sealed partial class StartWindow
         fitPulse=width=>{
             const int start=26;
             int available=width-start-10;
-            int minimum=TextRenderer.MeasureText("0.000",pulseTimes[0].Font,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width+22;
+            int minimum=TextRenderer.MeasureText("0.000",pulseTimes[0].Font,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width+14;
             int count=pulseTimes.Length;
             int bands=(int)Math.Ceiling(count/(double)Math.Max(1,available/minimum));
             int columns=(count+bands-1)/bands;
