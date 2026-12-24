@@ -3027,6 +3027,24 @@ internal static class StartChecks
                 ((ComboBox)Find("sec_inj14")).Items.Count!=99)
                 throw new InvalidOperationException("Secondary defaults");
             SelectSetting("sec_inj36",1);Application.DoEvents();CheckPulse("sec_");
+            if(code=="en"){
+                var originalClient=form.ClientSize;
+                foreach(var size in new[]{new Size(960,650),new Size(1600,900),originalClient}){
+                    tree.SelectedNode=fuelNodes[0];Application.DoEvents();
+                    form.ClientSize=size;Application.DoEvents();
+                    int passes=-1;
+                    form.RecordStagedSwitch=(hide,show,count)=>passes=count;
+                    var elapsed=System.Diagnostics.Stopwatch.StartNew();
+                    tree.SelectedNode=fuelNodes[1];viewport.Update();Application.DoEvents();
+                    elapsed.Stop();
+                    form.RecordStagedSwitch=null;
+                    File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Staged switch {size.Width}x{size.Height} layouts {passes}, painted {elapsed.ElapsedMilliseconds} ms\n");
+                    if(passes!=0||Find("stagedPage").Bounds!=viewport.ClientRectangle||
+                        Inj("sec_deadMs0").Value!=1.63m||Inj("sec_pulseY1").Value!=0.291m)
+                        throw new InvalidOperationException($"Staged viewport {size} layouts {passes}");
+                    CheckPulse("sec_");
+                }
+            }
             SelectSetting("sec_inj36",0);
             Capture(form,Path.Combine(directory,code+"-staged.png"));
             if(!alert.Visible || problems.Rows.Count!=2)throw new InvalidOperationException("Missing warning");
