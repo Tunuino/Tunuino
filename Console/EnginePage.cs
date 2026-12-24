@@ -81,7 +81,7 @@ internal sealed partial class StartWindow
         decimal displacement=cc.Value;
         bool changing=false;
         bool Imperial()=>prefs["volumeUnit"]=="US gal / in³";
-        cc.ValueChanged+=(_,_)=>{ if(!changing) displacement=Imperial()?Math.Clamp(CubicCm(cc.Value),1m,100000m):cc.Value; };
+        cc.ValueChanged+=(_,_)=>{ if(!changing) displacement=Imperial()?FrameworkApi.Clamp(CubicCm(cc.Value),1m,100000m):cc.Value; };
         void Volume()
         {
             changing=true;
@@ -105,7 +105,7 @@ internal sealed partial class StartWindow
             var ok=new Button {Text="OK",Location=new Point(178,16),DialogResult=DialogResult.OK,FlatStyle=FlatStyle.Flat};
             dialog.Controls.AddRange([input,Caption("in³",142,16,34,25),ok]);
             dialog.AcceptButton=ok;
-            if(dialog.ShowDialog(this)==DialogResult.OK) cc.Value=Math.Clamp(CubicCm(input.Value),1m,cc.Maximum);
+            if(dialog.ShowDialog(this)==DialogResult.OK) cc.Value=FrameworkApi.Clamp(CubicCm(input.Value),1m,cc.Maximum);
         };
         var mode=Pick("angleMode",[L("automatic"),L("manual")]);
         Row(timing,0,L("calc"),mode);

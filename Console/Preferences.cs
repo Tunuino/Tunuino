@@ -48,7 +48,7 @@ internal sealed class Preferences
         try {
             new XElement("TunuinoSettings",new XAttribute("version",1),
                 values.Select(x=>new XAttribute(x.Key,x.Value))).Save(tmp);
-            File.Move(tmp,path,true);
+            FrameworkApi.Move(tmp,path,true);
         }
         finally { if(File.Exists(tmp)) File.Delete(tmp); }
     }

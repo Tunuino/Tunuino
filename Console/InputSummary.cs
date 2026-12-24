@@ -58,7 +58,7 @@ internal sealed partial class StartWindow
                             string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
                             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
                             state.Values[key]=0;
-                            try{File.WriteAllText(temp,JsonSerializer.Serialize(state));File.Move(temp,path,true);}
+                            try{File.WriteAllText(temp,JsonSerializer.Serialize(state));FrameworkApi.Move(temp,path,true);}
                             finally{if(File.Exists(temp))File.Delete(temp);}
                         });
                     }

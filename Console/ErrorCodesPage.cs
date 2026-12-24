@@ -16,7 +16,7 @@ internal sealed partial class StartWindow
         title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
         title.Dock=DockStyle.Top;
         var box=new Panel{BackColor=PanelColor,Padding=new Padding(18,24,12,12)};
-        page.Resize+=(_,_)=>box.SetBounds(10,26,Math.Max(1,page.ClientSize.Width-22),Math.Clamp(page.ClientSize.Height-42,100,506));
+        page.Resize+=(_,_)=>box.SetBounds(10,26,Math.Max(1,page.ClientSize.Width-22),FrameworkApi.Clamp(page.ClientSize.Height-42,100,506));
         box.Paint+=(_,e)=>{
             if(box.Width<8||box.Height<16)return;
             using var pen=new Pen(Accent,1.4f);

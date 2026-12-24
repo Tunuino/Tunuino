@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 
@@ -50,11 +51,11 @@ internal static class Updates
                 if (owner.IsDisposed) return;
             }
             var bytes = buffer.ToArray();
-            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(bytes),Convert.FromHexString(release.Sha256)))
+            if (!FrameworkApi.Hash(bytes).SequenceEqual(FrameworkApi.FromHexString(release.Sha256)))
                 throw new InvalidDataException("SHA-256");
             if(owner.IsDisposed) return;
-            var file = Path.Combine(Directory.CreateTempSubdirectory("Tunuino-").FullName,name);
-            await File.WriteAllBytesAsync(file,bytes);
+            var file = Path.Combine(FrameworkApi.Temp("Tunuino-").FullName,name);
+            await Task.Run(()=>File.WriteAllBytes(file,bytes));
             if(owner.IsDisposed) return;
             Process.Start(new ProcessStartInfo(file,"/NORESTART") { UseShellExecute=true });
             owner.Close();

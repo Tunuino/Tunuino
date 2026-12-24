@@ -31,7 +31,7 @@ internal sealed partial class StartWindow
             dx=[-40,-20,0,20,40,50,60,70,80,90,100,110];
             dv=[12,8.7m,5.3m,2,0,-1,-2.2m,-3.3m,-4.5m,-5.7m,-6.8m,-8];
         }
-        int count=frequency?6:baro?8:(int)Math.Clamp(data.GetValueOrDefault(prefix+"Count",dx.Length),1,64);
+        int count=frequency?6:baro?8:(int)FrameworkApi.Clamp(data.GetValueOrDefault(prefix+"Count",dx.Length),1,64);
         for(int i=0;i<count;i++){
             x.Add(data.GetValueOrDefault(key+"x"+i,i<dx.Length?dx[i]:i+90));
             v.Add(data.GetValueOrDefault(key+"v"+i,i<dv.Length?dv[i]:0));

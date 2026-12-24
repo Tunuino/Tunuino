@@ -89,7 +89,7 @@ internal sealed partial class StartWindow
         };
         generate.Click+=(_,_)=>{
             if(wifi) network.Controls["wifiPassword"]!.Text =
-                System.Security.Cryptography.RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789",16);
+                FrameworkApi.RandomText("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789",16);
         };
         network.Controls.Add(generate);
         var bt = Section(L("btGroup"),3);

@@ -16,7 +16,7 @@ internal sealed partial class StartWindow
         void AlignAlert(){
             int width=header.ClientSize.Width-brand.Width;
             int desired=TextRenderer.MeasureText(alert.Text,alert.Font).Width+24;
-            connection.Width=!hasProblem?210:Math.Clamp(width-connection.Left-desired,110,210);
+            connection.Width=!hasProblem?210:FrameworkApi.Clamp(width-connection.Left-desired,110,210);
             alert.SetBounds(connection.Right+4,0,Math.Max(1,width-connection.Right-4),header.Height);
         }
         header.Resize+=(_,_)=>AlignAlert();
@@ -67,7 +67,7 @@ internal sealed partial class StartWindow
         };
         box.Controls.AddRange([grid,caption]);
         page.Controls.AddRange([box,title]);
-        void Fit()=>grid.Size=new Size(Math.Clamp(box.ClientSize.Width-32,1,849),Math.Max(1,box.ClientSize.Height-36));
+        void Fit()=>grid.Size=new Size(FrameworkApi.Clamp(box.ClientSize.Width-32,1,849),Math.Max(1,box.ClientSize.Height-36));
         box.Resize+=(_,_)=>Fit();Fit();
         List<TuneIssue> previous=new();
         showProblem=issues=>{

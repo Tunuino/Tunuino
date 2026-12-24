@@ -89,7 +89,7 @@ internal sealed partial class StartWindow
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 File.WriteAllText(tmp,JsonSerializer.Serialize(data));
-                File.Move(tmp,file,true);status.Text=F(44);
+                FrameworkApi.Move(tmp,file,true);status.Text=F(44);
             } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){status.Text=L("revError");}
             finally {try {File.Delete(tmp);} catch(IOException){} catch(UnauthorizedAccessException){}}
         }
@@ -226,7 +226,7 @@ internal sealed partial class StartWindow
             Sync();if(pressure)units.Add(Sync);
             n.ValueChanged+=(_,_)=>{
                 if(syncing)return;
-                data[key]=pressure?Math.Clamp(Math.Round(n.Value/prefs.PressureFactor,5),min,max):n.Value;
+                data[key]=pressure?FrameworkApi.Clamp(Math.Round(n.Value/prefs.PressureFactor,5),min,max):n.Value;
                 Save();
             };
             return n;
@@ -333,7 +333,7 @@ internal sealed partial class StartWindow
                 }
                 bool hasPressure=curve.Y.Length>1 || curve.Y[0]!=0;
                 Column((hasPressure?prefs["pressureUnit"]+" / ":"")+(id==25?prefs["pressureUnit"]:id==35?"V":"ms"),130);
-                int width=Math.Clamp(512/curve.X.Length,65,112);
+                int width=FrameworkApi.Clamp(512/curve.X.Length,65,112);
                 foreach(var x in curve.X)Column(id==25?pressure(x):x.ToString(),width);
                 for(int r=0;r<curve.Y.Length;r++){
                     var row=new object[curve.X.Length+1];

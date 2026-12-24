@@ -21,10 +21,10 @@ internal sealed class RotationSetup : Form
     internal static decimal[] Decompose(Quaternion input){
         var q=Quaternion.Normalize(input);
         double x=q.X,y=q.Y,z=q.Z,w=q.W;
-        double sin=Math.Clamp(2*(w*y-z*x),-1,1);
+        double sin=FrameworkApi.Clamp(2*(w*y-z*x),-1,1);
         bool pole=Math.Abs(sin)>.9999999;
         double yaw=pole?2*Math.Atan2(z,w):Math.Atan2(2*(w*z+x*y),1-2*(y*y+z*z));
-        double pitch=pole?Math.CopySign(Math.PI/2,sin):Math.Asin(sin);
+        double pitch=pole?(sin<0?-Math.PI/2:Math.PI/2):Math.Asin(sin);
         double roll=pole?0:Math.Atan2(2*(w*x+y*z),1-2*(x*x+y*y));
         decimal Degrees(double a)=>(decimal.Round((decimal)(a*180/Math.PI),2)+360)%360;
         return [Degrees(yaw),Degrees(pitch),Degrees(roll)];
@@ -112,7 +112,7 @@ internal sealed class RotationSetup : Form
         internal void Camera(int i,string name){
             title=name;
             camera=i==1?Quaternion.CreateFromRotationMatrix(new Matrix4x4(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1)):
-                i==2?Quaternion.CreateFromAxisAngle(Vector3.UnitX,-MathF.PI/2):Quaternion.Identity;
+                i==2?Quaternion.CreateFromAxisAngle(Vector3.UnitX,-(float)Math.PI/2):Quaternion.Identity;
             Invalidate();
         }
         protected override void OnPaint(PaintEventArgs e){

@@ -12,7 +12,7 @@ internal sealed partial class ProteusUsb
     {
         var b=new byte[BodySize];
         command.CopyTo(b);
-        Convert.FromHexString(board.Serial).CopyTo(b,8);
+        FrameworkApi.FromHexString(board.Serial).CopyTo(b,8);
         BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(20),revision);
         return b;
     }
@@ -22,13 +22,13 @@ internal sealed partial class ProteusUsb
         if(packet.Length!=BodySize+6 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=BodySize)
             throw new InvalidDataException();
         var b=packet.AsSpan(2,BodySize);
-        if(!b.StartsWith("TNPOLI01"u8) || Convert.ToHexString(b.Slice(8,12))!=board.Serial ||
+        if(!b.StartsWith("TNPOLI01"u8) || FrameworkApi.ToHexString(b.Slice(8,12))!=board.Serial ||
             Crc(b)!=BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(BodySize+2)) ||
             b[24]>1 || b[25]>7 || b[234]>1 || b[105]!=0 || b[233]!=0 ||
             b[24]==0 && (b[25]!=0 || b[234]!=0)) throw new InvalidDataException();
         return new(BinaryPrimitives.ReadUInt32LittleEndian(b[20..]),b[24]==1,b[25],
-            Convert.ToHexString(b.Slice(26,16)),Utf8.GetString(b.Slice(42,64)).TrimEnd('\0'),
-            Utf8.GetString(b.Slice(106,128)).TrimEnd('\0'),b[234]==1,Convert.ToHexString(b.Slice(235,16)));
+            FrameworkApi.ToHexString(b.Slice(26,16)),Utf8.GetString(b.Slice(42,64)).TrimEnd('\0'),
+            Utf8.GetString(b.Slice(106,128)).TrimEnd('\0'),b[234]==1,FrameworkApi.ToHexString(b.Slice(235,16)));
     }
 
     Policy ReadPolicy(Identity board,byte[] request) =>
@@ -51,8 +51,8 @@ internal sealed partial class ProteusUsb
                 {
                     if(string.IsNullOrWhiteSpace(password)) throw new ArgumentException();
                     bool setup=change==LockChange.Set;
-                    byte[] salt=setup?RandomNumberGenerator.GetBytes(16):Convert.FromHexString(p.Salt);
-                    var key=Rfc2898DeriveBytes.Pbkdf2(password,salt,600000,HashAlgorithmName.SHA256,32);
+                    byte[] salt=setup?FrameworkApi.RandomBytes(16):FrameworkApi.FromHexString(p.Salt);
+                    var key=Microsoft.AspNetCore.Cryptography.KeyDerivation.KeyDerivation.Pbkdf2(password,salt,Microsoft.AspNetCore.Cryptography.KeyDerivation.KeyDerivationPrf.HMACSHA256,600000,32);
                     try {
                         if(setup) {
                             if(string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(contact) ||
@@ -64,17 +64,17 @@ internal sealed partial class ProteusUsb
                             key.CopyTo(b,234);
                         } else {
                             var input=new byte[40];
-                            Convert.FromHexString(p.Challenge).CopyTo(input,0);
+                            FrameworkApi.FromHexString(p.Challenge).CopyTo(input,0);
                             b.AsSpan(0,24).CopyTo(input.AsSpan(16));
-                            HMACSHA256.HashData(key,input).CopyTo(b,24);
+                            FrameworkApi.Mac(key,input).CopyTo(b,24);
                         }
-                    } finally { CryptographicOperations.ZeroMemory(key); }
+                    } finally { Array.Clear(key,0,key.Length); }
                 }
                 var result=ReadPolicy(ecu,b);
                 if(change==LockChange.Remove ? result.Active : !result.Open ||
                     change==LockChange.Mask && result.Mask!=mask) throw new IOException();
                 return state with {Access=result};
-            } finally { CryptographicOperations.ZeroMemory(b); }
+            } finally { Array.Clear(b,0,b.Length); }
         }
     }
 }

@@ -16,7 +16,7 @@ internal sealed class SurfacePanel : Panel
     internal bool KnockPalette;
     private static Color KnockColor(float level){
         ReadOnlySpan<int> colors=[0xADD8E6,0x008000,0xFFFF00,0xFF0000];
-        float position=Math.Clamp(level,0,1)*3;
+        float position=FrameworkApi.Clamp(level,0,1)*3;
         int i=Math.Min(2,(int)position);
         int a=colors[i],b=colors[i+1];
         int Mix(int shift)=>(int)(((a>>shift)&255)*(1-(position-i))+((b>>shift)&255)*(position-i));
@@ -38,10 +38,10 @@ internal sealed class SurfacePanel : Panel
         hits=new int[w*h];
         var pixels=new int[w*h];
         var depth=new float[w*h];
-        Array.Fill(depth,float.NegativeInfinity);
+        for(int i=0;i<depth.Length;i++)depth[i]=float.NegativeInfinity;
         decimal low=cells.Min(n=>n.Value),high=cells.Max(n=>n.Value);
-        float Ratio(decimal v,decimal a,decimal b)=>a==b ? .5f:Math.Clamp((float)((v-a)/(b-a)),0,1);
-        float ca=MathF.Cos(Angle),sa=MathF.Sin(Angle),ct=MathF.Cos(Tilt),st=MathF.Sin(Tilt);
+        float Ratio(decimal v,decimal a,decimal b)=>a==b ? .5f:FrameworkApi.Clamp((float)((v-a)/(b-a)),0,1);
+        float ca=(float)Math.Cos(Angle),sa=(float)Math.Sin(Angle),ct=(float)Math.Cos(Tilt),st=(float)Math.Sin(Tilt);
         var vertices=new Vector3[cells.Length];
         var levels=new float[cells.Length];
         // Unconfigured axes have identical breakpoints. Space the vertices by index
@@ -71,8 +71,8 @@ internal sealed class SurfacePanel : Panel
             if(Math.Abs(det)<.001f)return;
             int x0=(int)Math.Min(a.X,Math.Min(b.X,c.X)),x1=(int)Math.Max(a.X,Math.Max(b.X,c.X));
             int y0=(int)Math.Min(a.Y,Math.Min(b.Y,c.Y)),y1=(int)Math.Max(a.Y,Math.Max(b.Y,c.Y));
-            float edgeB=MathF.Sqrt(v.X*v.X+v.Y*v.Y)/Math.Abs(det)*.65f;
-            float edgeC=MathF.Sqrt(u.X*u.X+u.Y*u.Y)/Math.Abs(det)*.65f;
+            float edgeB=(float)Math.Sqrt(v.X*v.X+v.Y*v.Y)/Math.Abs(det)*.65f;
+            float edgeC=(float)Math.Sqrt(u.X*u.X+u.Y*u.Y)/Math.Abs(det)*.65f;
             for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
                 float s=((x-a.X)*v.Y-(y-a.Y)*v.X)/det;
                 float t=((y-a.Y)*u.X-(x-a.X)*u.Y)/det;
@@ -84,7 +84,7 @@ internal sealed class SurfacePanel : Panel
                 depth[k]=z;
                 hits[k]=1+(r>=s&&r>=t?ia:s>=t?ib:ic);
                 float level=r*levels[ia]+s*levels[ib]+t*levels[ic];
-                int red=Math.Clamp((int)(510*level),0,255),green=Math.Clamp((int)(440*(1-level)),0,220);
+                int red=FrameworkApi.Clamp((int)(510*level),0,255),green=FrameworkApi.Clamp((int)(440*(1-level)),0,220);
                 pixels[k]=s<edgeB||t<edgeC?Color.WhiteSmoke.ToArgb():Wire?BackColor.ToArgb():KnockPalette?KnockColor(level).ToArgb():low==0&&high==0&&ZeroSurfaceColor is Color flat?flat.ToArgb():Color.FromArgb(red,green,28).ToArgb();
             }
         }

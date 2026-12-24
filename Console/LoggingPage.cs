@@ -115,7 +115,7 @@ internal sealed partial class StartWindow
             map.DecimalPlaces=unit=="kPa"?0:2;
             map.Increment=unit=="bar"?0.01m:1m;
             map.Maximum=Math.Round(65535*prefs.PressureFactor,map.DecimalPlaces);
-            map.Value=Math.Clamp(Math.Round(kpa*prefs.PressureFactor,map.DecimalPlaces),0,map.Maximum);
+            map.Value=FrameworkApi.Clamp(Math.Round(kpa*prefs.PressureFactor,map.DecimalPlaces),0,map.Maximum);
             conditions.Controls["aboveMapUnit"]!.Text=unit;
             updating=false;
         }
@@ -184,7 +184,7 @@ internal sealed partial class StartWindow
     {
         using var dialog=new Form { Text=L("select"),ClientSize=new Size(355,440),StartPosition=FormStartPosition.CenterParent,
             BackColor=PanelColor,ForeColor=Color.White,MinimizeBox=false,MaximizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog };
-        var search=new TextBox { PlaceholderText=L("search"),Bounds=new Rectangle(10,10,335,24) };
+        var search=new CueBox{PlaceholderText=L("search"),Bounds=new Rectangle(10,10,335,24) };
         var tree=new TreeView { CheckBoxes=true,BackColor=PanelColor,ForeColor=Color.White,Bounds=new Rectangle(10,42,335,350) };
         var ok=new Button { Text="OK",DialogResult=DialogResult.OK,Bounds=new Rectangle(174,401,80,28),FlatStyle=FlatStyle.Flat };
         var cancel=new Button { Text=L("cancel"),DialogResult=DialogResult.Cancel,Bounds=new Rectangle(260,401,85,28),FlatStyle=FlatStyle.Flat };

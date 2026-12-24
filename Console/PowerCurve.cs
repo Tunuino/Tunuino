@@ -14,7 +14,7 @@ internal sealed partial class StartWindow
         while(i<end&&times[i]<sample)i++;
         decimal fraction=(sample-times[i-1])/(times[i]-times[i-1]);
         decimal v=profile[i-1]+fraction*(profile[i]-profile[i-1]);
-        return Math.Clamp(v*trap/profile[end],start,trap);
+        return FrameworkApi.Clamp(v*trap/profile[end],start,trap);
     }
 
     private void PowerCurveDialog(Panel page,bool wheels,decimal[] times,decimal[] profile)

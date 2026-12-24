@@ -174,6 +174,6 @@ internal sealed partial class StartWindow
             data[horizontal?"trimSourceX":"trimSourceY"]=ChannelGroups.Keys.ToList().IndexOf(key);SetAxis(line);
         });
         Sync(false);
-        return ()=>{Array.Clear(values);Sync();};
+        return ()=>{Array.Clear(values,0,values.Length);Sync();};
     }
 }

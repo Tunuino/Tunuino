@@ -13,7 +13,7 @@ internal sealed partial class ProteusUsb
     {
         byte[] body=new byte[BodySize];
         (edit==null?"TNREAD01"u8:"TNWRITE1"u8).CopyTo(body);
-        Convert.FromHexString(ecu.Serial).CopyTo(body,8);
+        FrameworkApi.FromHexString(ecu.Serial).CopyTo(body,8);
         if(edit!=null)
         {
             if(edit.Text.Contains('\0') || Utf8.GetByteCount(edit.Text)>2031)
@@ -28,7 +28,7 @@ internal sealed partial class ProteusUsb
         if(packet.Length!=BodySize+6 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=BodySize)
             throw new InvalidDataException();
         var body=packet.AsSpan(2,BodySize);
-        if(!body.StartsWith("TNNOTE01"u8) || Convert.ToHexString(body.Slice(8,12))!=ecu.Serial ||
+        if(!body.StartsWith("TNNOTE01"u8) || FrameworkApi.ToHexString(body.Slice(8,12))!=ecu.Serial ||
             Crc(body)!=BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(BodySize+2))) throw new InvalidDataException();
         var text=body[24..];
         int end=text.IndexOf((byte)0);

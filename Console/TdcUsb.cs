@@ -10,7 +10,7 @@ internal sealed partial class ProteusUsb
         if(packet.Length!=BodySize+6 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=BodySize)
             throw new InvalidDataException();
         var body=packet.AsSpan(2,BodySize);
-        if(!body.StartsWith("TNNOTE01"u8) || Convert.ToHexString(body[8..20])!=board.Serial ||
+        if(!body.StartsWith("TNNOTE01"u8) || FrameworkApi.ToHexString(body[8..20])!=board.Serial ||
            Crc(body)!=BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(BodySize+2)) ||
            body[36..].ContainsAnyExcept((byte)0)) throw new InvalidDataException("TDC response rejected");
         uint revision=BinaryPrimitives.ReadUInt32LittleEndian(body[20..]);
@@ -29,7 +29,7 @@ internal sealed partial class ProteusUsb
             Tdc Exchange(Tdc? write){
                 byte[] request=new byte[BodySize];
                 (write==null?"TNTDGET1"u8:"TNTDPUT1"u8).CopyTo(request);
-                Convert.FromHexString(board.Serial).CopyTo(request,8);
+                FrameworkApi.FromHexString(board.Serial).CopyTo(request,8);
                 if(write!=null){
                     BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(20),write.Revision);
                     write.Payload.CopyTo(request,24);

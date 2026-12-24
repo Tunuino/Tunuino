@@ -50,7 +50,7 @@ internal sealed partial class StartWindow
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 File.WriteAllText(tmp,JsonSerializer.Serialize(model));
-                File.Move(tmp,file,true);
+                FrameworkApi.Move(tmp,file,true);
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");}
             finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
@@ -236,7 +236,7 @@ internal sealed partial class StartWindow
             if((power||fuelTable||lambdaTable||ignitionTable)&&nx>13){
                 grid.AutoScroll=true;
                 grid.Height+=SystemInformation.HorizontalScrollBarHeight+2;
-                frame.Resize+=(_,_)=>grid.Width=90+cw*Math.Clamp((frame.Width-106)/cw,1,nx);
+                frame.Resize+=(_,_)=>grid.Width=90+cw*FrameworkApi.Clamp((frame.Width-106)/cw,1,nx);
             }
             MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
             grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
@@ -318,7 +318,7 @@ internal sealed partial class StartWindow
                 "Add +/- degrees to main Ignition table when input active",
                 "Add +/- degrees to main Ignition table with blending table",
                 $"Blend Main Ignition table to Extra table {extraIgnition} with blending table"];
-            var eiMode=Pick(Row($"Extra ign table {extraIgnition} function"),eiKey+"Mode",0,extraIgnition<=3?eiModes:eiModes[..2]);
+            var eiMode=Pick(Row($"Extra ign table {extraIgnition} function"),eiKey+"Mode",0,extraIgnition<=3?eiModes:eiModes.Take(2).ToArray());
             eiMode.Width=extraIgnition<=3?420:290;
             if(extraIgnition<=3){
                 decimal[] eiX=extraIgnition switch{
@@ -357,7 +357,7 @@ internal sealed partial class StartWindow
                 "Secondary injector fuel amount (% of theoretically required)",
                 "Primary/secondary injector distribution (0% = primary, 100% = secondary"];
             if(extraFuel>3)efModes=[efModes[0],efModes[1],efModes[4],efModes[5],efModes[8]];
-            else if(extraFuel>1)efModes=efModes[..10];
+            else if(extraFuel>1)efModes=efModes.Take(10).ToArray();
             var efMode=Pick(Row($"Extra table {extraFuel} function"),efKey+"Mode",0,efModes);
             efMode.Width=extraFuel==1?470:extraFuel<=3?405:265;
             if(extraFuel<=3){
@@ -1189,7 +1189,7 @@ internal sealed partial class StartWindow
                     row.Controls.AddRange([unit,inactive]);
                     void SetUnit(){
                         string name=field.Text;int p=name.LastIndexOf('(');
-                        unit.Text=name=="RPM"?"rpm":name.EndsWith("voltage",StringComparison.OrdinalIgnoreCase)?"V":p>=0&&name.EndsWith(')')?name[(p+1)..^1]:"";
+                        unit.Text=name=="RPM"?"rpm":name.EndsWith("voltage",StringComparison.OrdinalIgnoreCase)?"V":p>=0&&name.EndsWith(")")?name[(p+1)..^1]:"";
                         value.DecimalPlaces=name=="RPM"?0:3;
                     }
                     field.TextChanged+=(_,_)=>SetUnit();SetUnit();
@@ -1287,7 +1287,7 @@ internal sealed partial class StartWindow
                         string name=channel.Text;
                         int pos=name.LastIndexOf('(');
                         unit.Text=hystUnit.Text=name=="RPM"?"rpm":name.EndsWith("voltage",StringComparison.OrdinalIgnoreCase)?"V":
-                            pos>=0&&name.EndsWith(')')?name[(pos+1)..^1]:"";
+                            pos>=0&&name.EndsWith(")")?name[(pos+1)..^1]:"";
                         value.DecimalPlaces=hyst.DecimalPlaces=unit.Text=="rpm"?0:3;
                         Arrange();
                     }
@@ -1297,7 +1297,7 @@ internal sealed partial class StartWindow
                 }
                 for(int n=0;n<5;n++)Condition(n);
                 Section("Output configuration");
-                logic=Pick(Row("Output function"),"ioLogic",0,internalIndex<=5?functions:functions[..17]);
+                logic=Pick(Row("Output function"),"ioLogic",0,internalIndex<=5?functions:functions.Take(17).ToArray());
                 logic.Width=265;
                 logic.SelectedIndexChanged+=(_,_)=>Arrange();
                 InternalText(Row("Expression","",()=>logic.SelectedIndex>=17),"ioExpression");

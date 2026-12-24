@@ -35,7 +35,7 @@ internal sealed partial class StartWindow
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 File.WriteAllText(tmp,JsonSerializer.Serialize(data));
-                File.Move(tmp,file,true);
+                FrameworkApi.Move(tmp,file,true);
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");}
             finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }

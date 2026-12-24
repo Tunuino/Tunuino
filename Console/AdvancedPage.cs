@@ -12,7 +12,7 @@ internal sealed partial class StartWindow
         readonly decimal[,] elapsed=new decimal[8,3];
         internal bool Ordered()=>Main[0]==0 || Channels.Take((int)Main[2]).All(c=>
             c[1]%2==1?c[2]<=c[3]:c[2]>=c[3]);
-        internal void Reset()=>Array.Clear(elapsed);
+        internal void Reset()=>Array.Clear(elapsed,0,elapsed.Length);
         internal (int Level,bool Light1,bool Light2,bool Cel,bool Cut) Step(decimal?[] data,decimal run,
             bool launch,bool digital,decimal dt,bool phase)
         {
@@ -116,7 +116,7 @@ internal sealed partial class StartWindow
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 File.WriteAllText(tmp,JsonSerializer.Serialize(model));
-                File.Move(tmp,file,true);
+                FrameworkApi.Move(tmp,file,true);
                 status.ForeColor=ForeColor; status.Text=A(37);
             } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {status.Text=L("revError");}
             finally {try {File.Delete(tmp);} catch(IOException) {} catch(UnauthorizedAccessException) {}}

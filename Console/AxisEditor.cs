@@ -52,8 +52,8 @@ internal sealed partial class StartWindow
     private static Dictionary<string,string> ReadGroups(){
         var result=new Dictionary<string,string>();
         string group="";
-        foreach(var line in ChannelList.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)){
-            if(line.StartsWith('#'))group=line[1..];
+        foreach(var line in ChannelList.Split('\n').Select(x=>x.Trim()).Where(x=>x.Length!=0)){
+            if(line.StartsWith("#"))group=line[1..];
             else result.Add(line,group);
         }
         return result;
@@ -79,7 +79,7 @@ internal sealed partial class StartWindow
     private decimal[]? ScaleChannel(string key,int? fixedCount=null,decimal[]? existing=null,bool boundsOnly=false,decimal[]? defaults=null){
         var points=existing??defaults??Points(key);
         int count=fixedCount??points.Length;
-        string unit=key.EndsWith(')')?key[(key.LastIndexOf('(')+1)..^1]:key=="RPM"?"rpm":"";
+        string unit=key.EndsWith(")")?key[(key.LastIndexOf('(')+1)..^1]:key=="RPM"?"rpm":"";
         using var d=new Form{Text="Rescale axis",ClientSize=new Size(292,300),BackColor=PanelColor,ForeColor=Color.White,
             FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,MaximizeBox=false,MinimizeBox=false};
         var box=new GroupBox{Text=d.Text,ForeColor=Color.White,Bounds=new Rectangle(6,4,280,290)};
@@ -132,7 +132,7 @@ internal sealed partial class StartWindow
         using var dialog=new Form{Text="Select data channel",BackColor=PanelColor,ForeColor=Color.White,
             StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(342,462),FormBorderStyle=FormBorderStyle.FixedDialog,
             MinimizeBox=false,MaximizeBox=false};
-        var search=new TextBox{PlaceholderText="search",Left=12,Top=12,Width=318};
+        var search=new CueBox{PlaceholderText="search",Left=12,Top=12,Width=318};
         var tree=new TreeView{Left=12,Top=44,Width=318,Height=360,BackColor=PanelColor,ForeColor=Color.White,HideSelection=false};
         var ok=new Button{Text="OK",DialogResult=DialogResult.OK,Left=240,Top=416,Height=32,Width=90,BackColor=Color.Green};
         var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Left=140,Top=416,Height=32,Width=90,BackColor=Color.Firebrick};
@@ -190,7 +190,7 @@ internal sealed partial class StartWindow
             var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-                File.WriteAllText(temp,JsonSerializer.Serialize(m));File.Move(temp,path,true);return true;
+                File.WriteAllText(temp,JsonSerializer.Serialize(m));FrameworkApi.Move(temp,path,true);return true;
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return false;}
             finally{try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
@@ -398,7 +398,7 @@ internal sealed partial class StartWindow
                 BindHelp(help,mapHelp??HelpTopic.UserTables);panel.Controls.Add(help);
             }
             int nx=m.Columns.Length,ny=m.Rows.Length;
-            int cw=Math.Clamp((host.Width-130)/nx,54,80);
+            int cw=FrameworkApi.Clamp((host.Width-130)/nx,54,80);
             bool surface=nx>1&&ny>1;
             var grid=new Panel{Name=prefix+"Grid",AutoScroll=true,Top=34,Left=6,Height=Math.Min(320,ny*25+84)};
             if(id=="acc"&&!surface&&m.Layers.Length==1)grid.Top=1;

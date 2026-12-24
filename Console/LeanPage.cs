@@ -50,10 +50,10 @@ internal sealed partial class StartWindow
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 using(var writer=new BinaryWriter(File.Create(tmp))) {
-                    writer.Write("TNLC0001"u8);
+                    writer.Write("TNLC0001"u8.ToArray());
                     foreach(var x in v) writer.Write(x);
                 }
-                File.Move(tmp,file,true);
+                FrameworkApi.Move(tmp,file,true);
                 hint.Text=Notice(); hint.ForeColor=ForeColor;
             } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
                 hint.Text=L("revError");

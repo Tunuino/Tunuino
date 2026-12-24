@@ -7,10 +7,10 @@ internal static class StartChecks
     internal static void Run(XElement start, string directory)
     {
         Directory.CreateDirectory(directory);
-        var docs=Directory.CreateTempSubdirectory("Tunuino-Help-");
+        var docs=FrameworkApi.Temp("Tunuino-Help-");
         try{
             var folder=Directory.CreateDirectory(Path.Combine(docs.FullName,"GitHub","Tunuino","Tunuino_Documentation","webhelp"));
-            foreach(var topic in Enum.GetValues<StartWindow.HelpTopic>()){
+            foreach(var topic in ((StartWindow.HelpTopic[])Enum.GetValues(typeof(StartWindow.HelpTopic)))){
                 var filename=StartWindow.TopicFile(topic);
                 var topicPath=Path.Combine(folder.FullName,filename);
                 File.WriteAllText(topicPath,"""
@@ -29,7 +29,7 @@ internal static class StartChecks
         body[14]=2; body[15]=3; body[20]=42;
         var packet=ProteusUsb.Frame(body);
         var board=ProteusUsb.Decode(packet);
-        if(board?.Firmware!="0.2.3" || Convert.ToHexString(ProteusUsb.Frame("TUNUINO?"u8))!="000854554E55494E4F3F5D9D0668"
+        if(board?.Firmware!="0.2.3" || FrameworkApi.ToHexString(ProteusUsb.Frame("TUNUINO?"u8))!="000854554E55494E4F3F5D9D0668"
             || ProteusUsb.Matches("VID_0483&PID_DF11") || !ProteusUsb.Matches("VID_CAFE&PID_4001&MI_00"))
             throw new InvalidOperationException("USB protocol mismatch");
         packet[10]^=1;
@@ -78,7 +78,7 @@ internal static class StartChecks
         if(ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.2.firmware")).Version!="0.1.2") throw new InvalidDataException();
         var image=ProteusUsb.Validate(File.ReadAllBytes("Firmware/Tunuino-Proteus-0.1.3.firmware"));
         // TNINFO01 reply from the 0.1.3 ARM parser with a synthetic UID.
-        var fixture=Convert.FromHexString("0020544e494e464f3031bffdcbd90100030000000000000102030405060708090a0b541e4899");
+        var fixture=FrameworkApi.FromHexString("0020544e494e464f3031bffdcbd90100030000000000000102030405060708090a0b541e4899");
         var testBoard=new ProteusUsb.Identity("0.1.3","000102030405060708090A0B");
         var details=ProteusUsb.DecodeDetails(fixture,testBoard);
         if(image.Version!=testBoard.Firmware || details.Checksum!=BitConverter.ToUInt32(image.Bytes,20)
@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>!t.ToString().StartsWith("Problem",StringComparison.Ordinal)&&t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse&&t!=StartWindow.HelpTopic.TdcPulse&&t!=StartWindow.HelpTopic.BlipSolenoid&&t!=StartWindow.HelpTopic.WaterMeth&&t!=StartWindow.HelpTopic.NitrousPurge&&t!=StartWindow.HelpTopic.EcuErrors&&t!=StartWindow.HelpTopic.InjectionTest&&t!=StartWindow.HelpTopic.CylinderShutoff&&t!=StartWindow.HelpTopic.TriggerScope&&t!=StartWindow.HelpTopic.ExtraFuel&&t!=StartWindow.HelpTopic.ExtraIgnition).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=((StartWindow.HelpTopic[])Enum.GetValues(typeof(StartWindow.HelpTopic))).Where(t=>!t.ToString().StartsWith("Problem",StringComparison.Ordinal)&&t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse&&t!=StartWindow.HelpTopic.TdcPulse&&t!=StartWindow.HelpTopic.BlipSolenoid&&t!=StartWindow.HelpTopic.WaterMeth&&t!=StartWindow.HelpTopic.NitrousPurge&&t!=StartWindow.HelpTopic.EcuErrors&&t!=StartWindow.HelpTopic.InjectionTest&&t!=StartWindow.HelpTopic.CylinderShutoff&&t!=StartWindow.HelpTopic.TriggerScope&&t!=StartWindow.HelpTopic.ExtraFuel&&t!=StartWindow.HelpTopic.ExtraIgnition).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -3045,7 +3045,7 @@ internal static class StartChecks
         Put(20,ProteusUsb.Crc(b.AsSpan(512)));
         Put(28,ProteusUsb.Crc(b.AsSpan(0,28)));
         var img=ProteusUsb.Validate(b);
-        if(img.Version!="0.1.2" || Convert.ToHexString(ProteusUsb.Frame("TUNUINO:BOOT"u8))!="000C54554E55494E4F3A424F4F5493B2B640")
+        if(img.Version!="0.1.2" || FrameworkApi.ToHexString(ProteusUsb.Frame("TUNUINO:BOOT"u8))!="000C54554E55494E4F3A424F4F5493B2B640")
             throw new InvalidOperationException();
         foreach(int i in new[]{0,8,12,16,20,24,28,511,512,943})
         {

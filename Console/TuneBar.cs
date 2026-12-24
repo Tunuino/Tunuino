@@ -124,7 +124,7 @@ internal sealed partial class StartWindow
         try{
             File.WriteAllBytes(tmp,JsonSerializer.SerializeToUtf8Bytes(new{format="Tunuino-F4-1",settings}));
             ReadTune(tmp);
-            File.Move(tmp,path,true);
+            FrameworkApi.Move(tmp,path,true);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
 
@@ -179,7 +179,7 @@ internal sealed partial class StartWindow
                     view.Controls.Add(list);view.ShowDialog(this);return;
                 }
                 if(copy)return;
-                var folder=Directory.CreateTempSubdirectory("Tunuino-");
+                var folder=FrameworkApi.Temp("Tunuino-");
                 try{
                     string local=Path.Combine(folder.FullName,"preferences.xml");
                     foreach(var entry in incoming)File.WriteAllText(Path.ChangeExtension(local,entry.Key),entry.Value.GetRawText());
@@ -194,7 +194,7 @@ internal sealed partial class StartWindow
         }
     }
     internal static void VerifyToolbar(){
-        var folder=Directory.CreateTempSubdirectory("BarCheck-");
+        var folder=FrameworkApi.Temp("BarCheck-");
         try{
             var path=Path.Combine(folder.FullName,"preferences.xml");
             File.WriteAllText(Path.ChangeExtension(path,"fuel.json"),"{\"rpm\":1200}");

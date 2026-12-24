@@ -13,14 +13,14 @@ internal sealed partial class StartWindow
         internal event Action? Changed;
         internal ScopeDisplay(){
             DoubleBuffered=true;ResizeRedraw=true;
-            MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left&&zoom>1){center=Math.Clamp((double)e.X/Math.Max(1,Width),0,1);Invalidate();}};
+            MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left&&zoom>1){center=FrameworkApi.Clamp((double)e.X/Math.Max(1,Width),0,1);Invalidate();}};
         }
         internal void AddFrame(float[] trigger,float[] home){
             if(trigger.Length<2||trigger.Length!=home.Length)throw new ArgumentException("Invalid scope frame");
             history.Add((trigger.ToArray(),home.ToArray()));
             index=Frames-1;Changed?.Invoke();Invalidate();
         }
-        internal void SelectFrame(int n){index=Math.Clamp(n,0,Math.Max(0,Frames-1));Invalidate();}
+        internal void SelectFrame(int n){index=FrameworkApi.Clamp(n,0,Math.Max(0,Frames-1));Invalidate();}
         internal void ClearFrames(){history.Clear();index=0;zoom=1;center=.5;Changed?.Invoke();Invalidate();}
         internal void ToggleZoom(){zoom=zoom==1?2:1;center=.5;Invalidate();}
         internal void ToggleCombined(){Combined=!Combined;Invalidate();}
@@ -43,7 +43,7 @@ internal sealed partial class StartWindow
                 var frame=history[index];
                 var values=c==0?frame.Trigger:frame.Home;
                 int count=Math.Max(2,values.Length/zoom);
-                int start=Math.Clamp((int)(center*values.Length)-count/2,0,values.Length-count);
+                int start=FrameworkApi.Clamp((int)(center*values.Length)-count/2,0,values.Length-count);
                 float peak=1;
                 for(int i=start;i<start+count;i++)peak=Math.Max(peak,Math.Abs(values[i]));
                 PointF At(int i)=>new(r.Left+r.Width*(float)i/(count-1),r.Top+r.Height*(.5f-.46f*values[start+i]/peak));
@@ -133,7 +133,7 @@ internal sealed partial class StartWindow
             start.Location=new Point(18,99+extra);
             var pos=scroll.AutoScrollPosition;
             int w=Math.Max(470,scroll.ClientSize.Width-28);
-            int h=Math.Clamp(scroll.ClientSize.Height-240-extra,272,535);
+            int h=FrameworkApi.Clamp(scroll.ClientSize.Height-240-extra,272,535);
             settings.SetBounds(pos.X+10,pos.Y+2,w,138+extra);
             results.SetBounds(settings.Left,settings.Bottom+5,w,h);
             history.SetBounds(settings.Left,results.Bottom+5,w,80);

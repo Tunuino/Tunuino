@@ -5,7 +5,7 @@ namespace Tunuino;
 internal sealed record InjectorCurve(int Field,decimal[] X,decimal[] Y,decimal[] Values);
 internal sealed record InjectorProfile(string Name,decimal Flow,bool ExternalDriver,InjectorCurve[] Curves)
 {
-    internal static readonly InjectorProfile[] All=Catalog.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)
+    internal static readonly InjectorProfile[] All=Catalog.Split('\n').Select(x=>x.Trim()).Where(x=>x.Length!=0)
         .Select(Parse).OrderBy(p=>p.Name,StringComparer.OrdinalIgnoreCase).ToArray();
 
     static InjectorProfile Parse(string line)

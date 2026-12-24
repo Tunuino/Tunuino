@@ -17,7 +17,7 @@ internal sealed partial class ProteusUsb
         if(packet.Length!=38 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=32 ||
             !packet.AsSpan(2,8).SequenceEqual("TNINFO01"u8) ||
             BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(34))!=Crc(packet.AsSpan(2,32)) ||
-            Convert.ToHexString(packet.AsSpan(22,12))!=board.Serial) throw new IOException("TNINFO01");
+            FrameworkApi.ToHexString(packet.AsSpan(22,12))!=board.Serial) throw new IOException("TNINFO01");
         return new(BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(10)),packet[14],packet[15],packet[16]);
     }
     [DllImport("cfgmgr32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
@@ -76,7 +76,7 @@ internal sealed partial class ProteusUsb
            !body.StartsWith("\0TUNUINO\x01\x01\x01\0\x07"u8)) return null;
         var uid=body[20..];
         if(!uid.ContainsAnyExcept((byte)0) || !uid.ContainsAnyExcept((byte)255)) return null;
-        return new Identity($"{body[13]}.{body[14]}.{body[15]}",Convert.ToHexString(uid));
+        return new Identity($"{body[13]}.{body[14]}.{body[15]}",FrameworkApi.ToHexString(uid));
     }
 
     // TinyUSB CDC can overwrite queued TX bytes without DTR on multi-packet replies.
@@ -123,7 +123,7 @@ internal sealed partial class ProteusUsb
         port.DiscardInBuffer();
         var request=Frame(command);
         try { port.Write(request,0,request.Length); }
-        finally { Array.Clear(request); }
+        finally { Array.Clear(request,0,request.Length); }
         var packet=new byte[length];
         var timer=Stopwatch.StartNew();
         int received=0;

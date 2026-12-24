@@ -52,7 +52,7 @@ internal sealed partial class StartWindow
     internal sealed class OutputPicker:Form
     {
         internal readonly TreeView Choices=new(){CheckBoxes=true,BorderStyle=BorderStyle.None,HideSelection=false,Name="outputChoices"};
-        internal readonly TextBox Search=new(){PlaceholderText="search",Name="outputSearch"};
+        internal readonly TextBox Search=new CueBox(){PlaceholderText="search",Name="outputSearch"};
         internal string Choice {get;private set;}
         internal OutputPicker(string bank,string current){
             Choice=current;
@@ -212,7 +212,7 @@ internal sealed partial class StartWindow
                 try{
                     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                     File.WriteAllText(tmp,JsonSerializer.Serialize(new Dictionary<string,string>(outputAssignments){[id]=value}));
-                    File.Move(tmp,file,true);
+                    FrameworkApi.Move(tmp,file,true);
                 }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");return;}
                 finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
             }

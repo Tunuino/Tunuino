@@ -362,7 +362,7 @@ internal sealed partial class StartWindow
             dialog.Controls.AddRange([new RadioButton{Text="Celsius",Left=110,Top=170,Checked=true},fahrenheit]);
             fahrenheit.CheckedChanged+=(_,_)=>{
                 foreach(var n in values.Append(low).Append(high))
-                    n.Value=Math.Clamp(fahrenheit.Checked?n.Value*1.8m+32:(n.Value-32)/1.8m,n.Minimum,n.Maximum);
+                    n.Value=FrameworkApi.Clamp(fahrenheit.Checked?n.Value*1.8m+32:(n.Value-32)/1.8m,n.Minimum,n.Maximum);
             };
         }
         var cancel=new Button{Text="Cancel",Left=260,Top=218,DialogResult=DialogResult.Cancel};
@@ -385,7 +385,7 @@ internal sealed partial class StartWindow
                 if(ntc){
                     double f=(Scale(v)-Scale(t[k]))/(Scale(t[k+1])-Scale(t[k]));
                     double ohms=(double)r[k]*Math.Pow((double)(r[k+1]/r[k]),f);
-                    if(!double.IsFinite(ohms)||ohms<1||ohms>9999999){Invalid();return;}
+                    if((double.IsNaN(ohms)||double.IsInfinity(ohms))||ohms<1||ohms>9999999){Invalid();return;}
                     xx[i]=decimal.Round(v,1);yy[i]=(decimal)Math.Round(ohms);
                 }else{
                     xx[i]=decimal.Round(r[k]+(v-t[k])*(r[k+1]-r[k])/(t[k+1]-t[k]),3);

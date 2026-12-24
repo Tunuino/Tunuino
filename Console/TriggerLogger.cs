@@ -11,7 +11,7 @@ internal sealed partial class StartWindow
         internal event Action? SamplesChanged;
         internal int Count=>samples.Length;
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        internal int Offset {get=>first;set{first=Math.Clamp(value,0,Math.Max(0,Count-100));hover=-1;Invalidate();}}
+        internal int Offset {get=>first;set{first=FrameworkApi.Clamp(value,0,Math.Max(0,Count-100));hover=-1;Invalidate();}}
         internal void LoadSamples(IEnumerable<string> lines){
             var data=new List<(int,int)>();
             foreach(string line in lines){
@@ -109,7 +109,7 @@ internal sealed partial class StartWindow
         void LayoutLog(){
             int width=Math.Max(570,scroll.ClientSize.Width-28);
             settings.Width=actions.Width=results.Width=width;
-            results.Height=Math.Clamp(scroll.ClientSize.Height-142,290,486);
+            results.Height=FrameworkApi.Clamp(scroll.ClientSize.Height-142,290,486);
             chart.Size=new Size(width-36,results.Height-90);
             slider.Top=chart.Bottom+6;slider.Width=Math.Min(900,width-40);
         }

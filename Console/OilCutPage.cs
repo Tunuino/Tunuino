@@ -81,7 +81,7 @@ internal sealed partial class StartWindow
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 cfg.TableVersion=1;
                 File.WriteAllText(tmp,JsonSerializer.Serialize(cfg));
-                File.Move(tmp,file,true);
+                FrameworkApi.Move(tmp,file,true);
                 status.Text=L("aw37");
             } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){status.Text=L("revError");}
             finally {try {File.Delete(tmp);} catch(IOException){} catch(UnauthorizedAccessException){}}

@@ -5,7 +5,7 @@ internal sealed partial class StartWindow
     internal static Color TableShade(decimal value,decimal low,decimal high)
     {
         if(high==low)return Color.FromArgb(255,244,198);
-        decimal t=Math.Clamp((value-low)/(high-low),0,1);
+        decimal t=FrameworkApi.Clamp((value-low)/(high-low),0,1);
         Color a=t<0.5m?Color.FromArgb(155,230,123):Color.FromArgb(255,245,168);
         Color b=t<0.5m?Color.FromArgb(255,245,168):Color.FromArgb(255,147,152);
         decimal f=t<0.5m?t*2:t*2-1;

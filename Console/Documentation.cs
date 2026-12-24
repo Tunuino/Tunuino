@@ -148,7 +148,7 @@ internal sealed partial class StartWindow
     internal static string ReadTopic(string path)
     {
         string source=File.ReadAllText(path);
-        string body=source.Split("<!--ZOOMRESTART-->",2).Last().Split("<!-- hmpagebody_scroller -->",2).First();
+        string body=source.Split(new[]{"<!--ZOOMRESTART-->"},2,StringSplitOptions.None).Last().Split(new[]{"<!-- hmpagebody_scroller -->"},2,StringSplitOptions.None).First();
         if(body.Length==source.Length || !source.Contains("<!--ZOOMRESTART-->") ||
             !source.Contains("<!-- hmpagebody_scroller -->"))throw new InvalidDataException();
         string Plain(string html)=>WebUtility.HtmlEncode(WebUtility.HtmlDecode(
@@ -184,7 +184,7 @@ internal sealed partial class StartWindow
                 .Append(Convert.ToBase64String(File.ReadAllBytes(logo))).Append("\">");
         page.Append("Tunuino Documentation</header><div class=\"layout\"><nav><details open><summary>Contents</summary><div>");
         string previous="",section="";
-        foreach(var topic in Enum.GetValues<HelpTopic>()){
+        foreach(var topic in ((HelpTopic[])Enum.GetValues(typeof(HelpTopic)))){
             string file=TopicFile(topic),other=Path.Combine(folder,file);
             if(!File.Exists(other))continue;
             string group=file.StartsWith("settings-configuration")?"Configuration":file.StartsWith("settings-fuel")?"Fuel":file.StartsWith("settings-ignition")?"Ignition":"Limits";
@@ -216,7 +216,7 @@ internal sealed partial class StartWindow
                 closing=tag;
             }else if(part=="</p>")page.Append("</").Append(closing).Append('>');
             else if(part.StartsWith("<br"))page.Append("<br>");
-            else if(!part.StartsWith('<'))page.Append(WebUtility.HtmlEncode(WebUtility.HtmlDecode(part).Replace("OIl pressure cut","Oil pressure cut")));
+            else if(!part.StartsWith("<"))page.Append(WebUtility.HtmlEncode(WebUtility.HtmlDecode(part).Replace("OIl pressure cut","Oil pressure cut")));
         }
         return page.Append("</article></main></div></body></html>").ToString();
     }
@@ -231,7 +231,7 @@ internal sealed partial class StartWindow
                 string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tunuino","Help","reader2");
                 Directory.CreateDirectory(cache);
                 string root=Path.GetDirectoryName(local)!;
-                foreach(var entry in Enum.GetValues<HelpTopic>()){
+                foreach(var entry in ((HelpTopic[])Enum.GetValues(typeof(HelpTopic)))){
                     string name=TopicFile(entry),input=Path.Combine(root,name),output=Path.Combine(cache,name);
                     if(!File.Exists(input))continue;
                     if(name!=file && File.Exists(output) && File.GetLastWriteTimeUtc(output)>=File.GetLastWriteTimeUtc(input))continue;

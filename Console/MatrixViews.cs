@@ -119,7 +119,7 @@ internal sealed partial class StartWindow
         Item("Extended RT items");
         Toggle("Wire surface (less colors)",false,b=>surface.Wire=b);
         Item("Force Follow (CTRL)");
-        Toggle("Enable full rotation",full,b=>{full=b;if(!b)surface.Angle=Math.Clamp(surface.Angle,-1.45f,1.45f);});
+        Toggle("Enable full rotation",full,b=>{full=b;if(!b)surface.Angle=FrameworkApi.Clamp(surface.Angle,-1.45f,1.45f);});
         Toggle("Inverted load axis",false,b=>surface.Invert=b);
         Item("Live autotune settings");
         if(prefix=="fuelVE")Item("Enable live auto tune with T");
@@ -145,8 +145,8 @@ internal sealed partial class StartWindow
             if(!graph.Capture||e.Button!=MouseButtons.Left)return;
             if(!rotating){SelectPoint(surface.Hit(e.Location),true);return;}
             float angle=surface.Angle+(e.X-previous.X)*.009f;
-            surface.Angle=full?angle:Math.Clamp(angle,-1.45f,1.45f);
-            surface.Tilt=Math.Clamp(surface.Tilt+(e.Y-previous.Y)*.009f,.06f,1.52f);
+            surface.Angle=full?angle:FrameworkApi.Clamp(angle,-1.45f,1.45f);
+            surface.Tilt=FrameworkApi.Clamp(surface.Tilt+(e.Y-previous.Y)*.009f,.06f,1.52f);
             previous=e.Location;graph.Invalidate();
         };
         graph.MouseUp+=(_,_)=>graph.Capture=false;
@@ -223,9 +223,9 @@ internal sealed partial class StartWindow
         
         void ArrangeView(){
             if(frame.Controls.ContainsKey(prefix+"ExtraPanel"))return;
-            section.SetBounds(8,grid.Bottom,Math.Clamp(frame.Width-16,200,530),208);
+            section.SetBounds(8,grid.Bottom,FrameworkApi.Clamp(frame.Width-16,200,530),208);
             section.Visible=view==0&&sectionIndex>=0;
-            frame.Height=view==0?grid.Bottom+5+(sectionIndex>=0?208:0):view==2?Math.Clamp(ClientSize.Height-296,grid.Bottom+250,Math.Max(640,grid.Bottom+250)):405;
+            frame.Height=view==0?grid.Bottom+5+(sectionIndex>=0?208:0):view==2?FrameworkApi.Clamp(ClientSize.Height-296,grid.Bottom+250,Math.Max(640,grid.Bottom+250)):405;
             grid.Visible=view!=1;graph.Visible=view!=0;
             info.Visible=view!=0;info.Top=view==2?grid.Bottom:32;
             int y=info.Bottom+3;
