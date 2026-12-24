@@ -100,20 +100,23 @@ internal sealed partial class StartWindow
             return t;
         }
         bool arranging=false,ready=false;
+        int lastWidth=-1;
         void Arrange(){
             if(!ready||arranging)return;
             arranging=true;
             try{
+                lastWidth=scroll.ClientSize.Width;
                 int top=scroll.AutoScrollPosition.Y+4;
                 foreach(var (box,fields) in groups){
                     bool visible=box==groups[0].box||data["faMode"]!=0&&(box!=range||data["faRange"]==1);
-                    box.Visible=visible;if(!visible)continue;
+                    if(!visible){box.Visible=false;continue;}
                     int y=23;
                     foreach(var (field,show) in fields){
                         bool on=show()&&(box!=groups[0].box||field==fields[0].field||data["faMode"]!=0);field.Visible=on;if(!on)continue;
                         field.Top=y;y+=field.Height+(field is TableFrame?8:1);
                     }
                     box.SetBounds(10+scroll.AutoScrollPosition.X,top,Math.Max(710,scroll.ClientSize.Width-28),y+7);
+                    box.Visible=true;
                     top=box.Bottom+5;
                 }
             }finally{arranging=false;}
@@ -195,8 +198,9 @@ internal sealed partial class StartWindow
             action.Controls.Add(button);groups[^1].box.Controls.Add(action);groups[^1].fields.Add((action,()=>true));
         }
         foreach(var c in new[]{mode,limits})c.SelectedIndexChanged+=(_,_)=>Arrange();
-        page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
-        scroll.Resize+=(_,_)=>Arrange();
+        void Fit(){if(lastWidth!=scroll.ClientSize.Width)Arrange();}
+        page.VisibleChanged+=(_,_)=>{if(page.Visible)Fit();};
+        scroll.Resize+=(_,_)=>Fit();
         ready=true;Arrange();return page;
     }
 }

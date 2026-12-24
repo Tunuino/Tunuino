@@ -14,15 +14,16 @@ internal sealed partial class StartWindow
         readonly Panel viewport;
         readonly Dictionary<TreeNode,Control> routes;
         readonly Stack<TreeNode> pending=new();
+        readonly Stack<TreeNode> priority=new();
         readonly Stack<Control> work=new();
         readonly HashSet<TreeNode> ready=new();
-        readonly System.Windows.Forms.Timer timer=new(){Interval=35};
+        readonly System.Windows.Forms.Timer timer=new(){Interval=16};
         TreeNode? current;
 
         internal PagePreparation(Panel viewport,Dictionary<TreeNode,Control> routes,params TreeNode[] initial){
             this.viewport=viewport;this.routes=routes;
             for(int i=initial.Length-1;i>=0;i--)pending.Push(initial[i]);
-            timer.Tick+=(_,_)=>Run(3);
+            timer.Tick+=(_,_)=>Run(2);
         }
 
         internal void Continue(){
@@ -30,11 +31,11 @@ internal sealed partial class StartWindow
         }
         internal void Prioritize(TreeNode? node){
             if(node==null||viewport.IsDisposed)return;
-            pending.Clear();
-            if(routes.ContainsKey(node))pending.Push(node);
+            priority.Clear();
+            if(routes.ContainsKey(node))priority.Push(node);
             else foreach(TreeNode child in node.Nodes.Cast<TreeNode>().Reverse())
-                if(routes.ContainsKey(child))pending.Push(child);
-            if(pending.Count>0)timer.Start();
+                if(routes.ContainsKey(child))priority.Push(child);
+            if(priority.Count>0)timer.Start();
         }
 
         internal void Run(int milliseconds){
@@ -43,16 +44,16 @@ internal sealed partial class StartWindow
             int batch=0;
             while(clock.ElapsedMilliseconds<milliseconds){
                 if(batch++%12==0&&(RecentEditors.Objects(1)>=5400||RecentEditors.Objects(0)>=5400)){
-                    timer.Stop();pending.Clear();work.Clear();current=null;return;
+                    timer.Stop();priority.Clear();pending.Clear();work.Clear();current=null;return;
                 }
                 if(work.Count==0){
                     if(current!=null)ready.Add(current);
                     current=null;
-                    if(pending.Count==0){timer.Stop();return;}
-                    var node=pending.Pop();
+                    if(priority.Count==0&&pending.Count==0){timer.Stop();return;}
+                    var node=priority.Count>0?priority.Pop():pending.Pop();
                     if(ready.Contains(node)||node.TreeView==null)continue;
                     var root=routes[node];
-                    if(root.IsDisposed||root.Visible||root.Parent!=viewport||!root.HasChildren)continue;
+                    if(root.Name=="outputConfigPage"||root.IsDisposed||root.Visible||root.Parent!=viewport||!root.HasChildren)continue;
                     current=node;
                     if(root.Dock==DockStyle.Fill)root.Bounds=viewport.ClientRectangle;
                     work.Push(root);

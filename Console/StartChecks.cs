@@ -197,10 +197,15 @@ internal static class StartChecks
                 if(code=="en")File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Painted submenu {node.Text} {elapsed.ElapsedMilliseconds} ms\n");
             }
             var firstVisits=new Dictionary<TreeNode,(string path,long ms)>();
-            var displayed=new List<(string path,long ticks)>();
+            var displayed=new List<(string path,long ticks,int gen0,int gen2)>();
             var switching=System.Diagnostics.Stopwatch.StartNew();
             if(code=="en"){
-                tree.BeforeSelect+=(_,e)=>{if(!e.Cancel)switching.Restart();};
+                int start0=0,start2=0;
+                tree.BeforeSelect+=(_,e)=>{
+                    if(e.Cancel)return;
+                    start0=GC.CollectionCount(0);start2=GC.CollectionCount(2);
+                    switching.Restart();
+                };
                 tree.AfterSelect+=(_,e)=>{
                     long elapsed=switching.ElapsedMilliseconds;
                     if(e.Node!=null&&!firstVisits.ContainsKey(e.Node)){
@@ -209,7 +214,7 @@ internal static class StartChecks
                         const uint updateNow=0x100,allChildren=0x80;
                         if(!RedrawWindow(viewport.Handle,IntPtr.Zero,IntPtr.Zero,updateNow|allChildren))
                             throw new InvalidOperationException("Viewport update "+pathName);
-                        displayed.Add((pathName,switching.ElapsedTicks));
+                        displayed.Add((pathName,switching.ElapsedTicks,GC.CollectionCount(0)-start0,GC.CollectionCount(2)-start2));
                     }
                 };
             }
@@ -3108,7 +3113,7 @@ internal static class StartChecks
                 var paints=displayed.OrderBy(p=>p.ticks).ToArray();
                 double Milliseconds(long ticks)=>ticks*1000d/System.Diagnostics.Stopwatch.Frequency;
                 results+=$"Under 30 ms selection {ordered.Count(p=>p.ms<30)}/{ordered.Length} paint {paints.Count(p=>Milliseconds(p.ticks)<30)}/{paints.Length}, median {Milliseconds(paints[paints.Length/2].ticks):F1} ms, p95 {Milliseconds(paints[(paints.Length-1)*95/100].ticks):F1} ms\n";
-                foreach(var item in paints.AsEnumerable().Reverse().Take(8))results+=$"Paint completed {Milliseconds(item.ticks):F1} ms {item.path}\n";
+                foreach(var item in paints.AsEnumerable().Reverse())results+=$"Paint completed {Milliseconds(item.ticks):F1} ms {item.path} GC0={item.gen0} GC2={item.gen2}\n";
                 foreach(var visit in ordered.Where(v=>v.path.EndsWith("Open loop Boost")||v.path.EndsWith("Power management")||v.path.EndsWith("Staged injection")))
                     results+=$"Target submenu {visit.ms} ms {visit.path}\n";
                 foreach(var visit in ordered.Where(v=>new[]{"Math channel 1","Internal output 1","Script RT-values","CAN Output 2","Launch control","Closed Loop Boost, Targets","Output Modes","Fuel general"}.Any(k=>v.path.EndsWith(k))))
