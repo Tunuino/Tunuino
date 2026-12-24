@@ -40,7 +40,19 @@ internal sealed partial class StartWindow
     private sealed class ScriptValueRow : Panel
     {
         private readonly string caption;
-        public ScriptValueRow(int slot){
+        readonly Action showHelp;
+        static readonly Rectangle NameHelp=new(116,0,18,21),ScaleHelp=new(451,0,18,21);
+        static bool IsHelp(Point p)=>NameHelp.Contains(p)||ScaleHelp.Contains(p);
+        protected override void OnMouseMove(MouseEventArgs e){
+            base.OnMouseMove(e);
+            Cursor=IsHelp(e.Location)?Cursors.Hand:Cursors.Default;
+        }
+        protected override void OnMouseClick(MouseEventArgs e){
+            base.OnMouseClick(e);
+            if(e.Button==MouseButtons.Left&&IsHelp(e.Location))showHelp();
+        }
+        public ScriptValueRow(int slot,Action showHelp){
+            this.showHelp=showHelp;
             DoubleBuffered=true;
             caption=$"RT-Val {slot} name";
             AccessibleName=caption;
@@ -52,6 +64,9 @@ internal sealed partial class StartWindow
             Draw(caption,0,115);
             Draw("Unit:",251,41);
             Draw("Scale:",405,45);
+            const TextFormatFlags flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine;
+            TextRenderer.DrawText(e.Graphics,"?",Font,NameHelp,Color.DeepSkyBlue,flags);
+            TextRenderer.DrawText(e.Graphics,"?",Font,ScaleHelp,Color.DeepSkyBlue,flags);
         }
     }
     private sealed class OpenBoostData
@@ -1347,18 +1362,16 @@ internal sealed partial class StartWindow
                 string[] scales=["1 (-32768 to 32767)","0.1 (-3276.8 to 3276.7)","0.01 (-327.68 to 327.67)","0.001 (-32.768 to 32.767)"];
                 for(int i=1;i<=96;i++){
                     int slot=i;
-                    var row=new ScriptValueRow(slot){Left=10,Width=680,Height=25,Visible=false};
+                    var row=new ScriptValueRow(slot,()=>OpenDocumentation(ScriptHelp[3])){Left=10,Width=680,Height=25,Visible=false};
                     groups[^1].box.Controls.Add(row);
                     groups[^1].fields.Add((row,()=>true));
                     buildRows.Add(row,()=>{
                         row.SuspendLayout();
                         try{
-                        Help(row,116,0);
                         ScriptField(row,"usName"+slot,137,100);
                         
                         ScriptField(row,"usUnit"+slot,295,100);
                         
-                        Help(row,451,0);
                         var scale=Pick(row,"usScale"+slot,1,scales);
                         scale.SetBounds(470,scale.Top,205,scale.Height);
                         }finally{row.ResumeLayout(true);}

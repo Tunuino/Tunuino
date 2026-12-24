@@ -858,13 +858,20 @@ internal sealed partial class StartWindow : Form
         void SelectScriptPage(){
             int next=tree.SelectedNode?.Parent==scriptsGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedScriptPage)return;
-            recentEditors.Park(scriptsHost,selectedScriptPage);
-            selectedScriptPage=next;
-            ShowPage(scriptsHost,next!=0);
-            if(next==0 || recentEditors.Restore(scriptsHost,next))return;
-            var content=OpenBoostPage(scriptPage:next);
-            scriptsHost.Controls.Add(content);
-            content.Visible=true;
+            var incoming=next!=0&&!recentEditors.Contains(scriptsHost,next)?OpenBoostPage(scriptPage:next):null;
+            scriptsHost.SuspendLayout();
+            try{
+                recentEditors.Park(scriptsHost,selectedScriptPage);
+                selectedScriptPage=next;
+                if(next!=0){
+                    if(incoming!=null||!recentEditors.Restore(scriptsHost,next)){
+                        var content=incoming??OpenBoostPage(scriptPage:next);
+                        scriptsHost.Controls.Add(content);
+                        content.Visible=true;
+                    }
+                }
+                ShowPage(scriptsHost,next!=0);
+            }finally{scriptsHost.ResumeLayout(true);}
         }
         var userTablesGroup=advancedGroup.Nodes.Add("User tables");
         for(int n=1;n<=20;n++)userTablesGroup.Nodes.Add($"User table {n}");
