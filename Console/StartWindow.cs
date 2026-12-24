@@ -473,6 +473,8 @@ internal sealed partial class StartWindow : Form
         var celNode=diagnostics.Nodes.Add(celTitle);
         var outputTestNode=diagnostics.Nodes.Add("Injection and ignition output test");
         var outputTestHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var shutoffNode=diagnostics.Nodes.Add("Temporary cylinder shutoff");
+        var shutoffHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var problemsNode=diagnostics.Nodes.Add(L("tp1"));
         var problemsPage=TuneProblemsPage(header,offline,brand,()=>{
             diagnostics.Expand();
@@ -827,6 +829,15 @@ internal sealed partial class StartWindow : Form
             advancedPage.Visible=tree.SelectedNode==advanced;
             injectionPage.Visible=tree.SelectedNode==injectionNode;
             celPage.Visible=tree.SelectedNode==celNode;
+            bool viewShutoff=tree.SelectedNode==shutoffNode;
+            if(viewShutoff&&shutoffHost.Controls.Count==0){
+                int cylinders=((ComboBox)editor.Controls.Find("count",true).Single()).SelectedIndex+1;
+                var shutoffPage=OpenBoostPage(shutoffCylinders:Math.Max(1,cylinders));
+                shutoffHost.Controls.Add(shutoffPage);
+                shutoffPage.Visible=true;
+            }
+            shutoffHost.Visible=viewShutoff;
+            if(!viewShutoff&&shutoffHost.Controls.Count>0)shutoffHost.Controls[0].Dispose();
             bool viewTest=tree.SelectedNode==outputTestNode;
             if(viewTest&&outputTestHost.Controls.Count==0){
                 int testCount=((ComboBox)editor.Controls.Find("count",true).Single()).SelectedIndex+1;
@@ -988,6 +999,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(advancedPage);
         Controls.Add(celPage);
         Controls.Add(outputTestHost);
+        Controls.Add(shutoffHost);
         Controls.Add(problemsPage);
         Controls.Add(accPage);
         Controls.Add(baroPage);
