@@ -52,7 +52,7 @@ internal sealed partial class StartWindow
         }
     }
 
-    private Panel TriggerScopePage(){
+    private Panel TriggerScopePage(int[] selection){
         var page=new Panel{Name="scopePage",Dock=DockStyle.Fill,Visible=false};
         var title=Caption("Trigger oscilloscope",10,0,350,25);
         title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);
@@ -74,13 +74,15 @@ internal sealed partial class StartWindow
         var settings=Group("Trigger/Home Oscilloscope",2,138);
         var results=Group("Result",145,535);
         var history=Group("History",685,80);
+        int field=0;
         ComboBox Pick(string label,string name,int top,int width,int initial,string[] values){
             var row=new Panel{Left=10,Top=top,Height=25,Width=420};
             row.Controls.Add(Caption(label,0,0,100,23));
             var help=Caption("?",105,0,18,23);help.ForeColor=Color.DeepSkyBlue;
             BindHelp(help,HelpTopic.TriggerScope);row.Controls.Add(help);
             var pick=new ComboBox{Name=name,Left=124,Width=width,DropDownWidth=190,DropDownStyle=ComboBoxStyle.DropDownList};
-            pick.Items.AddRange(values);pick.SelectedIndex=initial;row.Controls.Add(pick);settings.Controls.Add(row);return pick;
+            pick.Items.AddRange(values);int slot=field++;pick.SelectedIndex=selection[slot];
+            pick.SelectedIndexChanged+=(_,_)=>selection[slot]=pick.SelectedIndex;row.Controls.Add(pick);settings.Controls.Add(row);return pick;
         }
         Pick("Sample time","scopeTime",24,155,3,["10 ms","25 ms","50 ms","100 ms","200 ms","400 ms","800 ms","Auto, RPM based 360°","Auto, RPM based 720°"]);
         Pick("Start mode","scopeMode",49,130,0,["Single","Continuous"]);
