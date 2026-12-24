@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -918,6 +918,35 @@ internal static class StartChecks
                 pwmTarget.SelectedIndex=0;pwmWarmup.SelectedIndex=0;
                 form.AssignOutput("GP1","Disabled");Application.DoEvents();
                 if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("PWM pump removal");
+                form.AssignOutput("GP1","Engine starter motor");
+                if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="Starter motor control"||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.StarterMotor)
+                    throw new InvalidOperationException("Starter navigation");
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                var startChoice=(ComboBox)Find("starterMode");
+                var startSafety=(ComboBox)Find("starterSafety");
+                var startDuration=(NumericUpDown)Find("starterDuration");
+                if(startChoice.Text!="Auto engine start button"||startSafety.Text!="None"||
+                    !startSafety.Items.Cast<string>().SequenceEqual(new[]{"None","Brake input","Clutch input","Neutral switch input"})||
+                    ((NumericUpDown)Find("starterRpm")).Value!=300||!startDuration.Visible||startDuration.Value!=4||
+                    Find("starterStop").Text!="Enabled"||!Find("starterTest").Visible||Find("starterTest").Enabled)
+                    throw new InvalidOperationException("Starter defaults");
+                Capture(form,Path.Combine(directory,"starter-auto.png"));
+                startChoice.SelectedIndex=0;
+                foreach(int safetyIndex in new[]{0,1,2,3}){
+                    startSafety.SelectedIndex=safetyIndex;Application.DoEvents();
+                    if(startChoice.Text!="Manual starter control"||startDuration.Visible||!Find("starterStop").Visible||Find("starterTest").Enabled)
+                        throw new InvalidOperationException("Manual starter");
+                }
+                ((ComboBox)Find("starterStop")).SelectedIndex=0;
+                Capture(form,Path.Combine(directory,"starter-manual.png"));
+                tree.SelectedNode=outputTree.Nodes[0];Application.DoEvents();
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                if(Find("starterDuration").Visible||Find("starterSafety").Text!="Neutral switch input"||Find("starterStop").Text!="Disabled")
+                    throw new InvalidOperationException("Starter persistence");
+                ((ComboBox)Find("starterMode")).SelectedIndex=1;Application.DoEvents();
+                if(!Find("starterDuration").Visible||((NumericUpDown)Find("starterDuration")).Value!=4)throw new InvalidOperationException("Starter duration");
+                form.AssignOutput("GP1","Disabled");Application.DoEvents();
+                if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Starter removal");
                 form.AssignOutput("GP1","AC magnetic clutch");
                 if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="AirCon Control")throw new InvalidOperationException("AirCon assignment");
                 tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();

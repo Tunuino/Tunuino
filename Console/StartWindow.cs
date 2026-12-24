@@ -478,6 +478,8 @@ internal sealed partial class StartWindow : Form
         bool stagedEnabled=false;
         var airConNode=new TreeNode("AirCon Control");
         var airConPage=OpenBoostPage(airCon:true);
+        var starterNode=new TreeNode("Starter motor control");
+        var starterHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var alternatorNode=new TreeNode("Alternator control");
         var alternatorHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var holdNode=new TreeNode("Power hold");
@@ -512,6 +514,12 @@ internal sealed partial class StartWindow : Form
         }
         void RefreshOutputMenus(){
             RefreshBsd();
+            bool showStarter=outputAssignments.Values.Contains("Engine starter motor");
+            if(showStarter&&starterNode.Parent==null)outputs.Nodes.Add(starterNode);
+            if(!showStarter&&starterNode.Parent!=null){
+                if(tree.SelectedNode==starterNode)tree.SelectedNode=outputs.Nodes[0];
+                starterNode.Remove();
+            }
             bool showAlternator=outputAssignments.Values.Contains("Alternator voltage control");
             if(showAlternator&&alternatorNode.Parent==null)outputs.Nodes.Add(alternatorNode);
             if(!showAlternator&&alternatorNode.Parent!=null){
@@ -854,6 +862,14 @@ internal sealed partial class StartWindow : Form
             }
             holdHost.Visible=viewingHold;
             if(!viewingHold&&holdHost.Controls.Count!=0)holdHost.Controls[0].Dispose();
+            bool viewingStarter=tree.SelectedNode==starterNode;
+            if(viewingStarter&&starterHost.Controls.Count==0){
+                var editorPage=OpenBoostPage(starterMotor:true);
+                starterHost.Controls.Add(editorPage);
+                editorPage.Visible=true;
+            }
+            starterHost.Visible=viewingStarter;
+            if(!viewingStarter&&starterHost.Controls.Count!=0)starterHost.Controls[0].Dispose();
             bool viewingAlternator=tree.SelectedNode==alternatorNode;
             if(viewingAlternator&&alternatorHost.Controls.Count==0){
                 var editorPage=OpenBoostPage(alternator:true);
@@ -943,6 +959,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(airConPage);
         Controls.Add(holdHost);
         Controls.Add(bsdHost);Controls.Add(pumpHost);
+        Controls.Add(starterHost);
         Controls.Add(alternatorHost);
         Controls.Add(iatPage);
         Controls.Add(primePage);
