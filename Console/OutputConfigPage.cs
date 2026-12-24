@@ -117,6 +117,7 @@ internal sealed partial class StartWindow
     private readonly Dictionary<string,string> outputAssignments=new();
     private Action<string,string>? assignOutput;
     internal HelpTopic OutputHelpTopic(string id)=>
+        outputAssignments.GetValueOrDefault(id)=="Lambda module relay"?HelpTopic.LambdaRelay:
         outputAssignments.GetValueOrDefault(id)=="Engine starter motor"?HelpTopic.StarterMotor:
         outputAssignments.GetValueOrDefault(id)=="Electric waterpump control (PWM)"?HelpTopic.PumpPwm:
         outputAssignments.GetValueOrDefault(id)=="Electric waterpump control (on/off)"?HelpTopic.PumpRelay:
