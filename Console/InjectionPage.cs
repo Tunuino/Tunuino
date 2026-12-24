@@ -60,8 +60,10 @@ internal sealed partial class StartWindow
         bool syncing=false;
         Action<int>? fitPulse=null;
         var layouts=new List<Action>();
-        Size arrangedSize=Size.Empty;
-        Point arrangedOffset=Point.Empty;
+        // A hidden AutoScroll panel can temporarily drop its scrollbar. Reserve
+        // its width on the secondary page so showing it cannot rewrap the pulse rows.
+        int LayoutWidth()=>Math.Max(680,(secondary?page.ClientSize.Width-SystemInformation.VerticalScrollBarWidth:scroll.ClientSize.Width)-28);
+        int arrangedWidth=-1;
         bool arranging=false;
         void Arrange(){
             if(arranging)return;
@@ -69,20 +71,19 @@ internal sealed partial class StartWindow
             try{
                 // Adding the vertical scrollbar can change the usable width once.
                 for(int pass=0;pass<2;pass++){
-                    var before=scroll.ClientSize;
+                    var before=LayoutWidth();
                     if(secondary)StagedLayouts++;
                     scroll.SuspendLayout();
                     try{ArrangeRows();}
                     finally{scroll.ResumeLayout(true);}
-                    if(scroll.ClientSize==before)break;
+                    if(LayoutWidth()==before)break;
                 }
-                arrangedSize=scroll.ClientSize;
-                arrangedOffset=scroll.AutoScrollPosition;
+                arrangedWidth=LayoutWidth();
             }finally{arranging=false;}
         }
         void ArrangeRows()
         {
-            fitPulse?.Invoke(Math.Max(680,scroll.ClientSize.Width-28)-24);
+            fitPulse?.Invoke(LayoutWidth()-24);
             foreach(var layout in layouts)layout();
             int y=scroll.AutoScrollPosition.Y;
             foreach(var (box,rows) in groups) {
@@ -99,7 +100,7 @@ internal sealed partial class StartWindow
                 }
                 box.Visible=top>23;
                 if(top==23)continue;
-                box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(Math.Max(680,scroll.ClientSize.Width-28),minimumWidth),top+6);
+                box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(LayoutWidth(),minimumWidth),top+6);
                 y+=box.Height+4;
             }
         }
@@ -558,11 +559,13 @@ internal sealed partial class StartWindow
             Arrange,pulseValues.Concat(pulseTimes).Select(n=>n.ContextMenuStrip));
         RenderProfile();
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
-        scroll.Resize+=(_,_)=>{if(arrangedSize!=scroll.ClientSize)Arrange();};
+        void FitWidth(){if(arrangedWidth!=LayoutWidth())Arrange();}
+        if(secondary)page.ClientSizeChanged+=(_,_)=>FitWidth();
+        else scroll.Resize+=(_,_)=>FitWidth();
         page.VisibleChanged+=(_,_)=>{
             // Settings, units and resize already trigger layout. Do not rebuild
             // an unchanged injection page when returning to the same viewport.
-            if(page.Visible&&(arrangedSize!=scroll.ClientSize||arrangedOffset!=scroll.AutoScrollPosition))Arrange();
+            if(page.Visible)FitWidth();
         };
         Arrange();return page;
     }
