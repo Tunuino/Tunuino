@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -987,6 +987,49 @@ internal static class StartChecks
                     throw new InvalidOperationException("Speedometer persistence");
                 form.AssignOutput("GP1","Disabled");Application.DoEvents();
                 if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Speedometer removal");
+                form.AssignOutput("GP1","Sync Pulse Output 1 [GEN2 only]");
+                if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="Sync Pulse Out 1"||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.SyncPulse)
+                    throw new InvalidOperationException("Sync pulse assignment");
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                var syncCountBox=(ComboBox)Find("syncCount");
+                var syncUnitsBox=(ComboBox)Find("syncUnits");
+                if(syncCountBox.Items.Count!=13||syncCountBox.SelectedIndex!=0||Find("syncEnabled").Text!="Disabled"||
+                    Find("syncPolarity").Text!="Idle off"||Find("syncDirection").Text!="After base angle"||
+                    syncUnitsBox.Text!="Time"||Find("syncBase1").Visible||Find("syncAngleExtraValue0").Visible)
+                    throw new InvalidOperationException("Sync pulse defaults");
+                Capture(form,Path.Combine(directory,"sync-one.png"));
+                for(int syncN=1;syncN<=12;syncN++){
+                    syncCountBox.SelectedIndex=syncN;Application.DoEvents();
+                    for(int syncK=1;syncK<=12;syncK++)
+                        if(Find("syncBase"+syncK).Visible!=(syncK<=syncN))throw new InvalidOperationException("Sync pulse count");
+                }
+                ((NumericUpDown)Find("syncBase12")).Value=42.5m;
+                ((ComboBox)Find("syncPolarity")).SelectedIndex=1;
+                ((ComboBox)Find("syncDirection")).SelectedIndex=1;
+                syncUnitsBox.SelectedIndex=1;Application.DoEvents();
+                if(Find("syncTimeExtraValue0").Visible)throw new InvalidOperationException("Sync pulse units");
+                Capture(form,Path.Combine(directory,"sync-one-angle.png"));
+                syncCountBox.SelectedIndex=0;
+                foreach(string syncId in new[]{"syncOffset","syncTime","syncAngle"}){
+                    syncUnitsBox.SelectedIndex=syncId=="syncAngle"?1:0;Application.DoEvents();
+                    var syncCell=(NumericUpDown)Find(syncId+"ExtraValue0");
+                    if(!syncCell.Visible||syncCell.Value!=0||syncCell.DecimalPlaces!=(syncId=="syncTime"?3:1)||syncCell.ContextMenuStrip==null)
+                        throw new InvalidOperationException("Sync table "+syncId);
+                    ((StartWindow.AxisButton)Find(syncId+"ExtraExpandedXSlot")).AddSource("RPM");
+                    ((StartWindow.AxisButton)Find(syncId+"ExtraExpandedYSlot")).AddSource("Throttle position (%)");
+                    foreach(int view in new[]{1,2,0}){
+                        ((Button)Find(syncId+"ExtraView"+view)).PerformClick();Application.DoEvents();
+                        if(Find(syncId+"ExtraGraph").Visible!=(view!=0))throw new InvalidOperationException("Sync view "+syncId);
+                    }
+                }
+                syncCountBox.SelectedIndex=12;
+                Find("syncDescription").Text="Pulse 1";
+                tree.SelectedNode=outputTree.Nodes[0];Application.DoEvents();
+                tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
+                if(Find("syncDescription").Text!="Pulse 1"||Find("syncUnits").Text!="Angle"||((NumericUpDown)Find("syncBase12")).Value!=42.5m)
+                    throw new InvalidOperationException("Sync pulse persistence");
+                form.AssignOutput("GP1","Disabled");Application.DoEvents();
+                if(outputTree.Nodes.Count!=2||tree.SelectedNode!=outputTree.Nodes[0])throw new InvalidOperationException("Sync pulse removal");
                 form.AssignOutput("GP1","AC magnetic clutch");
                 if(outputTree.Nodes.Count!=3||outputTree.Nodes[2].Text!="AirCon Control")throw new InvalidOperationException("AirCon assignment");
                 tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
