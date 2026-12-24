@@ -103,7 +103,7 @@ internal sealed partial class StartWindow
         }
         Panel Row(string text,string unit="",Func<bool>? show=null){
             var row=new Panel{Left=10,Width=680,Height=25};
-            row.Controls.Add(Caption(text,0,0,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag)?218:174,23));if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag)?220:176,0);
+            if(!accelerometer||text.Length!=0)row.Controls.Add(Caption(text,0,0,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag)?218:174,23));if(!ecuSupply&&(!accelerometer||text=="Exponential smoothing alpha")&&(canOutput==0||text!="Description")&&(!modules||!text.StartsWith("Expansion module ")))Help(row,(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag)?220:176,0);
             if(launch&&unit.Length>50){
                 row.Height=41;
                 var note=Caption(unit,306,0,370,40);

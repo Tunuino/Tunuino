@@ -1818,19 +1818,41 @@ internal static class StartChecks
                 var baseRotation=RotationSetup.Compose(270,0,180);
                 if(!RotationSetup.Decompose(baseRotation).SequenceEqual(new decimal[]{270,0,180}))
                     throw new InvalidOperationException("Rotation angles");
-                using(var rotation=new RotationSetup(baseRotation)){
-                    rotation.Show(form);Application.DoEvents();
-                    Control Rot(string id)=>rotation.Controls.Find(id,true).Single();
-                    Capture(rotation,Path.Combine(directory,"rotation.png"));
-                    foreach(int viewIndex in new[]{1,2,0})((Button)Rot("camera"+viewIndex)).PerformClick();
-                    if(Rot("alignGravity").Enabled||Math.Abs(System.Numerics.Quaternion.Dot(rotation.Orientation,baseRotation))<.99999f)
-                        throw new InvalidOperationException("Rotation view");
-                    ((TrackBar)Rot("sliderYaw")).Value=45;
-                    if(((NumericUpDown)Rot("rotationYaw")).Value!=45)throw new InvalidOperationException("Yaw slider");
-                    ((Button)Rot("rotationCancel")).PerformClick();
-                    rotation.Close();
+                var setupButton=(Button)Find("accRotation");
+                var setupRow=setupButton.Parent!;
+                foreach(int x in new[]{3,setupButton.Width/2,setupButton.Width-4})
+                    if(setupRow.GetChildAtPoint(new Point(setupButton.Left+x,setupButton.Top+setupButton.Height/2))!=setupButton)
+                        throw new InvalidOperationException("Rotation setup is covered");
+                void CheckRotationDialog(bool save){
+                    bool opened=false;
+                    Exception? failure=null;
+                    using var timer=new System.Windows.Forms.Timer{Interval=150};
+                    timer.Tick+=(_,_)=>{
+                        var rotation=Application.OpenForms.OfType<RotationSetup>().FirstOrDefault();
+                        if(rotation==null||!rotation.Visible)return;
+                        timer.Stop();
+                        opened=true;
+                        try{
+                            Control Rot(string id)=>rotation.Controls.Find(id,true).Single();
+                            if(!save)Capture(rotation,Path.Combine(directory,"rotation.png"));
+                            foreach(int viewIndex in new[]{1,2,0})((Button)Rot("camera"+viewIndex)).PerformClick();
+                            if(Rot("alignGravity").Enabled||Math.Abs(System.Numerics.Quaternion.Dot(rotation.Orientation,baseRotation))<.99999f)
+                                throw new InvalidOperationException("Rotation view");
+                            ((TrackBar)Rot("sliderYaw")).Value=45;
+                            if(((NumericUpDown)Rot("rotationYaw")).Value!=45)throw new InvalidOperationException("Yaw slider");
+                            ((Button)Rot(save?"rotationSave":"rotationCancel")).PerformClick();
+                        }catch(Exception error){failure=error;rotation.Close();}
+                    };
+                    timer.Start();
+                    setupButton.PerformClick();
+                    timer.Stop();
+                    if(failure!=null)throw failure;
+                    if(!opened)throw new InvalidOperationException("Rotation button did not open dialog");
                 }
+                CheckRotationDialog(false);
                 if(((NumericUpDown)Find("accQX")).Value!=-.707m)throw new InvalidOperationException("Rotation cancel");
+                CheckRotationDialog(true);
+                if(((NumericUpDown)Find("accQX")).Value!=.924m)throw new InvalidOperationException("Rotation save");
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
