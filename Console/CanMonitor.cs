@@ -21,27 +21,23 @@ internal sealed class CanMonitor : Panel
     internal record Frame(int Bus,string Dir,int Id,long TimeUs,byte[] Bytes);
     readonly List<Frame> history=new();
     readonly HashSet<int> hidden=new();
-    readonly DataGridView grid=new(){Name="caGrid",ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,BackgroundColor=Color.FromArgb(28,28,30),BorderStyle=BorderStyle.None,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
+    readonly ReportGrid grid=new(headers,headers.Select(name=>name.StartsWith("D")?39:45).ToArray(),fill:true){
+        Name="caGrid",SelectionMode=SourceGrid.GridSelectionMode.Row,BackColor=Color.FromArgb(28,28,30)};
     readonly Label counter=new(){AutoSize=true,ForeColor=Color.White};
     readonly ComboBox ids=new(){Name="caId",DropDownStyle=ComboBoxStyle.DropDownList};
     readonly ComboBox bytes=new(){Name="caMessage",DropDownStyle=ComboBoxStyle.DropDownList};
     static readonly string[] headers=["Bus","Dir","ID","Count","Time","Len","D0","D1","D2","D3","D4","D5","D6","D7","Period"];
     public CanMonitor(){
         Name="caMonitor";
-        grid.DefaultCellStyle.ForeColor=Color.Black;
-        grid.ColumnHeadersDefaultCellStyle.ForeColor=Color.Black;
-        foreach(string name in headers){
-            int index=grid.Columns.Add(name,name);
-            grid.Columns[index].MinimumWidth=name.StartsWith("D")?39:45;
-        }
         var filter=new ContextMenuStrip();
         filter.Items.Add("Filter selected IDs",null,(_,_)=>{
-            foreach(DataGridViewRow row in grid.SelectedRows)if(hidden.Count<128&&row.Tag is int id)hidden.Add(id);
+            for(int i=0;i<grid.Items.Count;i++)if(grid.Selection.IsSelectedRow(i+1)&&hidden.Count<128&&grid.Items[i].Tag is int id)hidden.Add(id);
             Render();
         });
-        grid.CellMouseDown+=(_,e)=>{
-            if(e.Button!=MouseButtons.Right||e.RowIndex<0)return;
-            if(!grid.Rows[e.RowIndex].Selected){grid.ClearSelection();grid.Rows[e.RowIndex].Selected=true;}
+        grid.MouseDown+=(_,e)=>{
+            var p=grid.PositionAtPoint(e.Location);
+            if(e.Button!=MouseButtons.Right||p.Row<1)return;
+            if(!grid.Selection.IsSelectedRow(p.Row))grid.Selection.Focus(p,true);
             filter.Show(Cursor.Position);
         };
         Disposed+=(_,_)=>filter.Dispose();
@@ -98,14 +94,15 @@ internal sealed class CanMonitor : Panel
         }
     }
     void Render(){
-        grid.Rows.Clear();
-        grid.Columns[2].MinimumWidth=83;
-        for(int i=6;i<14;i++)grid.Columns[i].MinimumWidth=bytes.SelectedIndex==2?76:36;
+        grid.Items.Clear();
+        grid.Widths[2]=83;
+        for(int i=6;i<14;i++)grid.Widths[i]=bytes.SelectedIndex==2?76:36;
         foreach(var group in history.Where(f=>!hidden.Contains(f.Id)).GroupBy(f=>(f.Bus,f.Dir,f.Id))){
             var last=group.TakeLast(2).ToArray();
-            var row=grid.Rows[grid.Rows.Add(Values(last[^1],group.Count(),last[^1].TimeUs-last[0].TimeUs))];
+            var row=grid.Add(Values(last[^1],group.Count(),last[^1].TimeUs-last[0].TimeUs));
             row.Tag=last[^1].Id;
         }
+        grid.RenderRows();
         counter.Text=$"Saved last {history.Count} CAN messages";
     }
 }

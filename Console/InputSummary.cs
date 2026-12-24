@@ -21,26 +21,12 @@ internal sealed partial class StartWindow
         };
         scroll.Controls.Add(box);
         scroll.Resize+=(_,_)=>{box.Width=Math.Max(790,scroll.ClientSize.Width-28);box.Invalidate();};
-        var grid=new DataGridView{Name="usedInputs",Left=19,Top=25,Width=750,ReadOnly=true,
-            RowHeadersVisible=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
-            AllowUserToResizeRows=false,AllowUserToResizeColumns=false,MultiSelect=false,
-            ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-            ColumnHeadersHeight=21,BorderStyle=BorderStyle.None,GridColor=Color.LightGray,
-            BackgroundColor=PanelColor,ScrollBars=ScrollBars.None,EnableHeadersVisualStyles=false};
-        grid.DefaultCellStyle.ForeColor=Color.Black;
-        grid.DefaultCellStyle.BackColor=Color.White;
-        grid.ColumnHeadersDefaultCellStyle.ForeColor=Color.Black;
-        grid.ColumnHeadersDefaultCellStyle.BackColor=Color.LightGray;
-        grid.RowTemplate.Height=21;
-        grid.Columns.Add("channel","Name");grid.Columns.Add("function","Function");grid.Columns.Add("setting","Setting");
-        grid.Columns.Add(new DataGridViewButtonColumn{Name="disable",HeaderText="Disable",Text="Disable input",UseColumnTextForButtonValue=true,
-            DefaultCellStyle=new DataGridViewCellStyle{Alignment=DataGridViewContentAlignment.MiddleLeft,ForeColor=Color.Black,BackColor=Color.Gainsboro}});
-        int[] widths=[250,238,114,148];
-        foreach(DataGridViewColumn col in grid.Columns){col.Width=widths[col.Index];col.SortMode=DataGridViewColumnSortMode.NotSortable;}
+        var grid=new ReportGrid(["Name","Function","Setting","Disable"],[250,238,114,148],3){
+            Name="usedInputs",Left=19,Top=25,Width=750,BackColor=PanelColor};
         box.Controls.Add(grid);
         var defaults=new OpenBoostData();
         void RefreshRows(){
-            grid.Rows.Clear();
+            grid.Items.Clear();
             bool failed=false;
             void Source(string file,Action<Dictionary<string,decimal>,Action<string,string,string,string>> list){
                 var path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,file+".json");
@@ -51,7 +37,7 @@ internal sealed partial class StartWindow
                     var state=original==null?defaults:JsonSerializer.Deserialize<OpenBoostData>(original);
                     if(state?.Values==null)throw new InvalidDataException();
                     void Add(string key,string name,string function,string setting){
-                        var row=grid.Rows[grid.Rows.Add(name,function,setting)];
+                        var row=grid.Add(name,function,setting,"Disable input");
                         row.Tag=(Action)(()=>{
                             if(path==null){state.Values[key]=0;return;}
                             if((File.Exists(path)?File.ReadAllText(path):null)!=original)throw new IOException();
@@ -118,17 +104,17 @@ internal sealed partial class StartWindow
                 }
             });
             for(int i=1;i<=20;i++)Functions($"user-table-{i}",add=>add("utAnalog",$"User table {i}",ScriptAnalog,"utEnable",0));
-            grid.CurrentCell=null;
-            grid.Height=grid.ColumnHeadersHeight+grid.RowCount*grid.RowTemplate.Height;
+            grid.Height=(grid.Items.Count+1)*21;
+            grid.RenderRows();
             box.Height=grid.Bottom+10;
             if(failed)MessageBox.Show(this,L("revError"));
         }
         void Disable(int index){
-            if(index<0||index>=grid.RowCount||grid.Rows[index].Tag is not Action disable)return;
+            if(index<0||index>=grid.Items.Count||grid.Items[index].Tag is not Action disable)return;
             try{disable();}catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));}
             RefreshRows();
         }
-        grid.CellContentClick+=(_,e)=>{if(e.ColumnIndex==3)Disable(e.RowIndex);};
+        grid.Invoked+=Disable;
         page.VisibleChanged+=(_,_)=>{if(page.Visible)RefreshRows();};
         return page;
     }

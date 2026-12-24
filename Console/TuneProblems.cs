@@ -41,30 +41,9 @@ internal sealed partial class StartWindow
             e.Graphics.DrawRoundedRectangle(pen,new Rectangle(1,8,box.Width-3,box.Height-10),new Size(7,7));
         };
         box.Resize+=(_,_)=>box.Invalidate();
-        var grid=new DataGridView {
-            Name="tuneProblemList",Left=18,Top=24,ReadOnly=true,
-            AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
-            RowHeadersVisible=false,BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,
-            AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells,
-            AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,
-            ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-            EnableHeadersVisualStyles=false,GridColor=Color.LightGray,
-            ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle {BackColor=Color.Silver,ForeColor=Color.Black},
-            DefaultCellStyle=new DataGridViewCellStyle {BackColor=Color.WhiteSmoke,ForeColor=Color.Black,
-                WrapMode=DataGridViewTriState.True,Padding=new Padding(3),SelectionBackColor=Color.AliceBlue,SelectionForeColor=Color.Black}
-        };
-        for(int i=0;i<4;i++){
-            DataGridViewColumn col=i==3?new DataGridViewButtonColumn {Text=L("tp7"),UseColumnTextForButtonValue=true}:new DataGridViewTextBoxColumn();
-            col.HeaderText=L("tp"+(4+i));
-            col.SortMode=DataGridViewColumnSortMode.NotSortable;
-            col.FillWeight=new float[]{226,391,122,110}[i];
-            col.MinimumWidth=new int[]{130,185,76,68}[i];
-            grid.Columns.Add(col);
-        }
-        grid.CellContentClick+=(_,e)=>{
-            if(e.RowIndex>=0 && e.ColumnIndex==3)
-                if(grid.Rows[e.RowIndex].Tag is HelpTopic topic)OpenDocumentation(topic);
-        };
+        var grid=new ReportGrid([L("tp4"),L("tp5"),L("tp6"),L("tp7")],[226,391,122,110],3,true,true){
+            Name="tuneProblemList",Left=18,Top=24,BackColor=PanelColor};
+        grid.Invoked+=i=>{if(grid.Items[i].Tag is HelpTopic topic)OpenDocumentation(topic);};
         box.Controls.AddRange([grid,caption]);
         page.Controls.AddRange([box,title]);
         void Fit()=>grid.Size=new Size(FrameworkApi.Clamp(box.ClientSize.Width-32,1,849),Math.Max(1,box.ClientSize.Height-36));
@@ -73,12 +52,11 @@ internal sealed partial class StartWindow
         showProblem=issues=>{
             if(previous.SequenceEqual(issues))return;
             previous=issues;
-            grid.Rows.Clear();
+            grid.Items.Clear();
             foreach(var issue in issues){
-                int row=grid.Rows.Add(issue.Title,issue.Description,"",L("tp7"));
-                grid.Rows[row].Tag=issue.Topic;
+                grid.Add(issue.Title,issue.Description,"",L("tp7")).Tag=issue.Topic;
             }
-            grid.ClearSelection();
+            grid.RenderRows();
             if(hasProblem==(issues.Count!=0))return;
             hasProblem=issues.Count!=0;
             AlignAlert();

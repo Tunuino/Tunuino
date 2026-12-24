@@ -438,21 +438,11 @@ internal sealed partial class StartWindow
             groups[^1].fields.Add((measurement,()=>true));
             Section("Results");
             var resultsPanel=new Panel{Left=18,Width=300,Height=342};
-            var readings=new DataGridView{
-                Name="injectorResistanceResults",Dock=DockStyle.Fill,ReadOnly=true,
-                AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,AllowUserToResizeColumns=false,
-                RowHeadersVisible=false,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-                ColumnHeadersHeight=20,EnableHeadersVisualStyles=false,GridColor=Color.LightGray,
-                BackgroundColor=Color.White,BorderStyle=BorderStyle.FixedSingle,
-                ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle{BackColor=Color.LightGreen,ForeColor=Color.Black,
-                    SelectionBackColor=Color.LightGreen,SelectionForeColor=Color.Black,Font=new Font(Font,FontStyle.Bold|FontStyle.Underline)},
-                DefaultCellStyle=new DataGridViewCellStyle{ForeColor=Color.Black,BackColor=Color.White}
-            };
-            readings.RowTemplate.Height=20;
-            readings.Columns.Add(new DataGridViewTextBoxColumn{HeaderText="Output",Width=137,SortMode=DataGridViewColumnSortMode.NotSortable});
-            readings.Columns.Add(new DataGridViewTextBoxColumn{HeaderText="Resistance",AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,SortMode=DataGridViewColumnSortMode.NotSortable});
-            for(int n=1;n<=16;n++)readings.Rows.Add($"INJ {n}",null);
-            readings.VisibleChanged+=(_,_)=>{if(readings.Visible)readings.CurrentCell=null;};
+            var readings=new ReportGrid(["Output","Resistance"],[137,137],headingColor:Color.LightGreen,height:20){
+                Name="injectorResistanceResults",Dock=DockStyle.Fill,BackColor=Color.White,BorderStyle=BorderStyle.FixedSingle};
+            for(int n=1;n<=16;n++)readings.Add($"INJ {n}",null);
+            readings.RenderRows();
+            readings.Resize+=(_,_)=>readings.Columns[1].Width=Math.Max(65,readings.ClientSize.Width-137);
             resultsPanel.Controls.Add(readings);
             groups[^1].box.Controls.Add(resultsPanel);
             groups[^1].fields.Add((resultsPanel,()=>true));

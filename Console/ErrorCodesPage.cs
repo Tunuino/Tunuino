@@ -26,24 +26,9 @@ internal sealed partial class StartWindow
         box.Resize+=(_,_)=>box.Invalidate();
         var caption=Caption(heading+" (CEL)",10,0,200,18);
         caption.AutoSize=true;caption.BackColor=PanelColor;caption.Padding=new Padding(5,0,5,0);
-        var grid=new DataGridView{
-            Name="ecuErrorList",Dock=DockStyle.Fill,ReadOnly=true,RowHeadersVisible=false,
-            AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
-            BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,EnableHeadersVisualStyles=false,
-            ColumnHeadersHeight=21,ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle{
-                BackColor=Color.Silver,ForeColor=Color.Black,Font=new Font(Font,FontStyle.Underline)},
-            DefaultCellStyle=new DataGridViewCellStyle{ForeColor=Color.Black,BackColor=Color.WhiteSmoke,WrapMode=DataGridViewTriState.True},
-            AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells
-        };
-        int[] widths=[30,120,400,44];
-        for(int i=0;i<4;i++){
-            DataGridViewColumn column=i==3?new DataGridViewButtonColumn{Text=labels[3],UseColumnTextForButtonValue=true}:new DataGridViewTextBoxColumn();
-            column.HeaderText=i==0?"#":labels[i];
-            column.Width=widths[i];
-            if(i<3)column.SortMode=DataGridViewColumnSortMode.Automatic;
-            grid.Columns.Add(column);
-        }
-        grid.CellContentClick+=(_,e)=>{if(e.RowIndex>=0&&e.ColumnIndex==3)OpenDocumentation(HelpTopic.EcuErrors);};
+        var grid=new ReportGrid(["#",labels[1],labels[2],labels[3]],[30,120,400,44],3){
+            Name="ecuErrorList",Dock=DockStyle.Fill,BackColor=PanelColor};
+        grid.Invoked+=_=>OpenDocumentation(HelpTopic.EcuErrors);
         var footer=new Panel{Dock=DockStyle.Bottom,Height=30};
         // Proteus currently exposes no CEL read/reset command. Never clear a local copy as a substitute.
         var reset=new Button{Name="resetEcuErrors",Text=labels[4],Enabled=false,FlatStyle=FlatStyle.Flat,

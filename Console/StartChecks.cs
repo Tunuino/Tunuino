@@ -214,13 +214,13 @@ internal static class StartChecks
                     if(choice==0)Capture(form,Path.Combine(directory,"cylinder-shutoff.png"));
                 }
                 tree.SelectedNode=tree.Nodes[13].Nodes[3];Application.DoEvents();
-                var resistances=(DataGridView)Find("injectorResistanceResults");
-                if(!resistances.Visible||!resistances.ReadOnly||resistances.Rows.Count!=16||resistances.Columns.Count!=2||
-                    resistances.Columns[0].HeaderText!="Output"||resistances.Columns[1].HeaderText!="Resistance"||
+                var resistances=(ReportGrid)Find("injectorResistanceResults");
+                if(!resistances.Visible||!resistances.ReadOnly||resistances.Rows.Count!=17||resistances.Columns.Count!=2||
+                    resistances.Headers[0]!="Output"||resistances.Headers[1]!="Resistance"||
                     Find("measureInjectors").Enabled||!Find("measureInjectors").Visible)
                     throw new InvalidOperationException("Offline injector resistance");
                 for(int ir=0;ir<16;ir++)
-                    if(resistances[0,ir].Value?.ToString()!=$"INJ {ir+1}"||resistances[1,ir].Value!=null)
+                    if(resistances[ir+1,0].Value?.ToString()!=$"INJ {ir+1}"||resistances[ir+1,1].Value!=null)
                         throw new InvalidOperationException("Unexpected injector reading");
                 Capture(form,Path.Combine(directory,"injector-resistance.png"));
                 var f9Event=new KeyEventArgs(Keys.F9);
@@ -912,8 +912,8 @@ internal static class StartChecks
                 StartWindow.CheckTune(false,new Dictionary<string,string>(),[],[],[1],true,"","").Single().Topic!=StartWindow.HelpTopic.ProblemSpark)
                 throw new InvalidOperationException("Multiple tune problems");
             var alert=(Button)Find("configurationAlert");
-            var problems=(DataGridView)Find("tuneProblemList");
-            if(alert.Visible || problems.Rows.Count!=0)throw new InvalidOperationException("Unexpected warning");
+            var problems=(ReportGrid)Find("tuneProblemList");
+            if(alert.Visible || problems.Rows.Count!=1)throw new InvalidOperationException("Unexpected warning");
             tree.SelectedNode=tree.Nodes[4].Nodes[0];Application.DoEvents();
             if(!Find("igTime").Visible||Find("igDuty").Visible||Find("igBank1").Visible||Find("igEvent1").Visible||
                ReadCell("igVoltageValue0")!=150||ReadCell("igMapX5")!=199.9m||ReadCell("igFixed")!=10)
@@ -2034,13 +2034,13 @@ internal static class StartChecks
                 var canTools=canBusGroup.Nodes[4];
                 tree.SelectedNode=canTools;Application.DoEvents();
                 var monitor=(CanMonitor)Find("caMonitor");
-                var canTable=(DataGridView)Find("caGrid");
+                var canTable=(ReportGrid)Find("caGrid");
                 if(canTools.Nodes.Count!=5||canTable.Columns.Count!=15||((ComboBox)Find("caMode")).Items.Count!=5)throw new InvalidOperationException("CAN Analyzer");
                 Capture(form,Path.Combine(directory,"can-analyzer.png"));
                 monitor.Record(new(1,"RX",123,1000,[255]));
                 monitor.Record(new(1,"RX",123,3000,[10]));
                 SelectSetting("caId",1);SelectSetting("caMessage",2);
-                if(canTable.Rows.Count!=1||monitor.Export().Count()!=3||!monitor.Export().Last().StartsWith("1;RX;123;2;3000;1;00001010;"))throw new InvalidOperationException("Analyzer format");
+                if(canTable.Rows.Count!=2||monitor.Export().Count()!=3||!monitor.Export().Last().StartsWith("1;RX;123;2;3000;1;00001010;"))throw new InvalidOperationException("Analyzer format");
                 for(int pkg=1;pkg<=4;pkg++){
                     tree.SelectedNode=canTools.Nodes[pkg];Application.DoEvents();
                     if(Find("ctId").Text!="0x"+pkg||TargetValue("ctLength")!=(pkg==1?8:1)||Find("ctD7").Visible!=(pkg==1)||!Find("ctSend").Visible||Find("ctSend").Enabled)throw new InvalidOperationException("Test package "+pkg);
@@ -2306,18 +2306,18 @@ internal static class StartChecks
                 var inputNodes=tree.Nodes[11];
                 if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=8||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
                 inputNodes.Expand();tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
-                var summaryGrid=(DataGridView)Find("usedInputs");
+                var summaryGrid=(ReportGrid)Find("usedInputs");
                 if(!summaryGrid.Visible||summaryGrid.Columns.Count!=4||!summaryGrid.ReadOnly||
-                    summaryGrid.Rows[0].Cells[0].Value?.ToString()!="Coolant temperature sensor (CLT)"||
-                    summaryGrid.Rows[1].Cells[0].Value?.ToString()!="Intake air temperature sensor (IAT)")throw new InvalidOperationException("Summary defaults");
+                    summaryGrid[1,0].Value?.ToString()!="Coolant temperature sensor (CLT)"||
+                    summaryGrid[2,0].Value?.ToString()!="Intake air temperature sensor (IAT)")throw new InvalidOperationException("Summary defaults");
                 Capture(form,Path.Combine(directory,"input-summary.png"));
-                var scriptRow=summaryGrid.Rows.Cast<DataGridViewRow>().Single(r=>r.Cells[0].Value?.ToString()=="Script controlled AIN Function 12");
-                typeof(DataGridView).GetMethod("OnCellContentClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,[typeof(DataGridViewCellEventArgs)],null)!
+                var scriptRow=summaryGrid.Items.Single(r=>r.Values[0]=="Script controlled AIN Function 12");
+                typeof(ReportGrid).GetMethod("OnCellContentClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,[typeof(DataGridViewCellEventArgs)],null)!
                     .Invoke(summaryGrid,[new DataGridViewCellEventArgs(3,scriptRow.Index)]);
                 VisitScript(1);
                 if(FilterPick("usAIN12").SelectedIndex!=0)throw new InvalidOperationException("Summary disable");
                 tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
-                if(summaryGrid.Rows.Cast<DataGridViewRow>().Any(r=>r.Cells[0].Value?.ToString()=="Script controlled AIN Function 12"))
+                if(summaryGrid.Items.Any(r=>r.Values[0]=="Script controlled AIN Function 12"))
                     throw new InvalidOperationException("Summary refresh");
                 tree.SelectedNode=inputNodes.Nodes[1];Application.DoEvents();
                 var supplyTwo=FilterPick("supply2");
@@ -2415,7 +2415,7 @@ internal static class StartChecks
                     }
                 }
                 tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
-                if(!summaryGrid.Rows.Cast<DataGridViewRow>().Any(r=>r.Cells[0].Value?.ToString()=="Pulse 8"&&r.Cells[1].Value?.ToString()=="Vehicle speed sensor VSS (simple)"))
+                if(!summaryGrid.Items.Any(r=>r.Values[0]=="Pulse 8"&&r.Values[1]=="Vehicle speed sensor VSS (simple)"))
                     throw new InvalidOperationException("Pulse summary");
                 tree.SelectedNode=pulses.Nodes[7];Application.DoEvents();
                 if(Find("pulseDescription").Text!="Test"||FilterPick("pulseFunction").Text!="Vehicle speed sensor VSS (simple)")throw new InvalidOperationException("Pulse persistence");
@@ -2579,7 +2579,7 @@ internal static class StartChecks
                 ((NumericUpDown)Find("egtInput2Gain")).Value=101.5m;
                 Capture(form,Path.Combine(directory,"egt-individual.png"));
                 tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
-                if(!summaryGrid.Rows.Cast<DataGridViewRow>().Any(r=>r.Cells[0].Value?.ToString()=="EGT input 2"&&r.Cells[2].Value?.ToString()=="Type N"))
+                if(!summaryGrid.Items.Any(r=>r.Values[0]=="EGT input 2"&&r.Values[2]=="Type N"))
                     throw new InvalidOperationException("EGT summary");
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
@@ -2972,7 +2972,7 @@ internal static class StartChecks
             SelectSetting("sec_inj36",1);Application.DoEvents();CheckPulse("sec_");
             SelectSetting("sec_inj36",0);
             Capture(form,Path.Combine(directory,code+"-staged.png"));
-            if(!alert.Visible || problems.Rows.Count!=1)throw new InvalidOperationException("Missing warning");
+            if(!alert.Visible || problems.Rows.Count!=2)throw new InvalidOperationException("Missing warning");
             var initialColor=alert.ForeColor;
             var waitBlink=System.Diagnostics.Stopwatch.StartNew();
             while(alert.ForeColor==initialColor && waitBlink.ElapsedMilliseconds<2500){
@@ -2981,17 +2981,17 @@ internal static class StartChecks
             if(initialColor==alert.ForeColor)throw new InvalidOperationException("Alert timer");
             alert.PerformClick();
             Application.DoEvents();
-            if(problems.Rows[0].Tag is not StartWindow.HelpTopic.ProblemSecondary||!problems.Visible || tree.SelectedNode!=tree.Nodes[13].Nodes[6] || problems.Columns.Count!=4)
+            if(problems.Items[0].Tag is not StartWindow.HelpTopic.ProblemSecondary||!problems.Visible || tree.SelectedNode!=tree.Nodes[13].Nodes[6] || problems.Columns.Count!=4)
                 throw new InvalidOperationException("Tune problems navigation");
             Capture(form,Path.Combine(directory,code+"-problems.png"));
             tree.SelectedNode=tree.Nodes[13].Nodes[0];Application.DoEvents();
-            var celList=(DataGridView)Find("ecuErrorList");
-            if(!celList.Visible||!celList.ReadOnly||celList.Rows.Count!=0||celList.Columns.Count!=4||
-                celList.Columns[3] is not DataGridViewButtonColumn||Find("resetEcuErrors").Enabled||problems.Visible||
+            var celList=(ReportGrid)Find("ecuErrorList");
+            if(!celList.Visible||!celList.ReadOnly||celList.Rows.Count!=1||celList.Columns.Count!=4||
+                celList.ActionColumn!=3||Find("resetEcuErrors").Enabled||problems.Visible||
                 StartWindow.TopicFile(StartWindow.HelpTopic.EcuErrors)!="information-error_codes.html")
                 throw new InvalidOperationException("Offline CEL diagnostics");
             if(code=="en"){
-                if(!celList.Columns.Cast<DataGridViewColumn>().Select(c=>c.HeaderText).SequenceEqual(new[]{"#","State","Description","Help"}))
+                if(!celList.Headers.SequenceEqual(new[]{"#","State","Description","Help"}))
                     throw new InvalidOperationException("CEL headers");
                 Capture(form,Path.Combine(directory,"error-codes.png"));
 
@@ -3005,7 +3005,7 @@ internal static class StartChecks
             Inj("sec_inj25").Value=1688;
             tree.SelectedNode=fuelNodes[0];
             SelectSetting("inj6",0);
-            if(alert.Visible || problems.Rows.Count!=0 || fuelNodes.Count!=12 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
+            if(alert.Visible || problems.Rows.Count!=1 || fuelNodes.Count!=12 || Inj("inj25").Value!=481)throw new InvalidOperationException("Isolation");
             SelectSetting("inj6",1);
             tree.SelectedNode = tree.Nodes[0];
             if (!form.Ecu.Visible || form.SelectedProfile != "proteus-f4") throw new InvalidOperationException();
@@ -3062,7 +3062,7 @@ internal static class StartChecks
                 ((NumericUpDown)reopened.Controls.Find("sec_stageMin",true).Single()).Value!=0.25m ||
                 ((NumericUpDown)reopened.Controls.Find("sec_inj25",true).Single()).Value!=1688)
                 throw new InvalidOperationException("Secondary persistence");
-            if(((DataGridView)reopened.Controls.Find("tuneProblemList",true).Single()).Rows.Count!=1)
+            if(((ReportGrid)reopened.Controls.Find("tuneProblemList",true).Single()).Rows.Count!=2)
                 throw new InvalidOperationException("Restored staged warning");
             if(((ComboBox)reopened.Controls.Find("inj5",true).Single()).SelectedIndex!=(code=="de"?0:1) ||
                ((ComboBox)reopened.Controls.Find("inj18",true).Single()).SelectedIndex!=2)
