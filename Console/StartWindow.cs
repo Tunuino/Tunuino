@@ -200,12 +200,19 @@ internal sealed partial class StartWindow : Form
         // As with the PID editor, release native handles while the page is inactive.
         Panel TransientEditor(Func<Panel> create){
             var host=new Panel{Dock=DockStyle.Fill,Visible=false};
+            // Build once for startup help indexing. Rebuild only after navigation away.
+            void Populate(){
+                var child=create();
+                host.Controls.Add(child);
+                child.Visible=true;
+            }
+            Populate();
+            bool visited=false;
             host.VisibleChanged+=(_,_)=>{
-                if(host.Visible && host.Controls.Count==0){
-                    var child=create();
-                    host.Controls.Add(child);
-                    child.Visible=true;
-                }else if(!host.Visible && host.Controls.Count>0)host.Controls[0].Dispose();
+                if(host.Visible){
+                    visited=true;
+                    if(host.Controls.Count==0)Populate();
+                }else if(visited && host.Controls.Count>0)host.Controls[0].Dispose();
             };
             return host;
         }
