@@ -866,10 +866,18 @@ internal sealed partial class StartWindow : Form
         void SelectPulseInput(){
             int next=tree.SelectedNode?.Parent==pulseInputsGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedPulseInput)return;
-            recentEditors.Park(pulseInputsHost,selectedPulseInput);
+            if(next!=0&&selectedPulseInput!=0&&pulseInputsHost.Controls.Count==1&&pulseInputsHost.Controls[0].Tag is Action<int> bind){
+                bind(next);
+                selectedPulseInput=next;
+                return;
+            }
+            recentEditors.Park(pulseInputsHost);
             selectedPulseInput=next;
             ShowPage(pulseInputsHost,next!=0);
-            if(next==0 || recentEditors.Restore(pulseInputsHost,next))return;
+            if(next==0 || recentEditors.Restore(pulseInputsHost)){
+                if(next!=0&&pulseInputsHost.Controls[0].Tag is Action<int> restore)restore(next);
+                return;
+            }
             var content=OpenBoostPage(pulseInput:next,pulseChanged:UpdatePulseMenus);
             pulseInputsHost.Controls.Add(content);
             content.Visible=true;

@@ -2494,6 +2494,9 @@ internal static class StartChecks
                 tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 if(!summaryGrid.Items.Any(r=>r.Values[0]=="Pulse 8"&&r.Values[1]=="Vehicle speed sensor VSS (simple)"))
                     throw new InvalidOperationException("Pulse summary");
+                tree.SelectedNode=pulses.Nodes[0];Application.DoEvents();
+                if(Find("pulseDescription").Text=="Test"||FilterPick("pulseFunction").Text=="Vehicle speed sensor VSS (simple)")
+                    throw new InvalidOperationException("Pulse 8 leaked into Pulse 1");
                 tree.SelectedNode=pulses.Nodes[7];Application.DoEvents();
                 if(Find("pulseDescription").Text!="Test"||FilterPick("pulseFunction").Text!="Vehicle speed sensor VSS (simple)")throw new InvalidOperationException("Pulse persistence");
                 var pinMap=StartWindow.PulsePins.Concat(StartWindow.AnalogPins).ToArray();

@@ -168,6 +168,7 @@ internal sealed partial class StartWindow
             box.Bind(options,(int)Read(key,0,0,options.Length-1),index=>{data[key]=index;Save();});
             row.Controls.Add(box);return box;
         }
+        bool bindingPulse=false;
         static void SearchOnFocus(ComboBox selector){
             void Activate(object? sender,EventArgs args){
                 selector.Enter-=Activate;
@@ -179,7 +180,7 @@ internal sealed partial class StartWindow
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
             var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
             c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
-            c.SelectedIndexChanged+=(_,_)=>{data[key]=c.SelectedIndex;Save();};
+            c.SelectedIndexChanged+=(_,_)=>{if(bindingPulse)return;data[key]=c.SelectedIndex;Save();};
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){
@@ -1008,8 +1009,9 @@ internal sealed partial class StartWindow
         }else if(pulseInput>0){
             var pulsePin=PulsePins[pulseInput-1];
             Section($"{heading} Settings     {pulsePin}");
+            var bankTitle=groups[^1].box.Controls.OfType<Label>().First();
             var description=new TextBox{Name="pulseDescription",Left=200,Width=110,Text=model.Labels.GetValueOrDefault("pulseDescription","")};
-            description.TextChanged+=(_,_)=>{model.Labels[description.Name]=description.Text;Save();};
+            description.TextChanged+=(_,_)=>{if(bindingPulse)return;model.Labels[description.Name]=description.Text;Save();};
             Row("Description").Controls.Add(description);
             var functionRow=Row("Function");
             var choices=PulseFunctions.Where(s=>PulseAllowed(pulsePin,s)).ToArray();
@@ -1021,7 +1023,7 @@ internal sealed partial class StartWindow
             functionRow.Controls.Add(function);
             if(activeId==0&&storedFunction!=0)status.Text="Saved function incompatible with this input. Inactive. "+offline;
             function.SelectedIndexChanged+=(_,_)=>{
-                if(function.SelectedItem is not string selected)return;
+                if(bindingPulse||function.SelectedItem is not string selected)return;
                 data["pulseFunction"]=Array.IndexOf(PulseFunctions,selected);
                 Save();pulseChanged?.Invoke(pulseInput,selected);
             };
@@ -1031,13 +1033,56 @@ internal sealed partial class StartWindow
             var pulseHelp=new Button{Text="Help",Name="pulseHelp",Left=593,Width=66,Height=23,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
             pulseHelp.Click+=(_,_)=>OpenDocumentation(function.Text=="Starter motor input"?HelpTopic.StarterMotor:function.Text=="Ignition key"?HelpTopic.PowerHold:function.Text=="BMW BSD bus 1 Input"?HelpTopic.Bsd:HelpTopic.PulseInputs);
             functionRow.Controls.Add(pulseHelp);
-            Pick(Row("Active level"),"pulseLevel",0,["Active Low/Falling Edge","Active High/Rising Edge"]).Width=206;
+            var level=Pick(Row("Active level"),"pulseLevel",0,["Active Low/Falling Edge","Active High/Rising Edge"]);
+            level.Width=206;
             Section("Input Settings");
             // The input stage is wired on this board. No software VR threshold or supply selection.
             var fixedType=new ComboBox{Name="pulseType",Left=200,Width=165,Enabled=false,DropDownStyle=ComboBoxStyle.DropDownList};
             fixedType.Items.Add(pulsePin.IsVr?"VR input":"Digital input");
             fixedType.SelectedIndex=0;
             Row("Input type").Controls.Add(fixedType);
+            // Reuse the native editor between adjacent pulse channels. Each channel
+            // retains its own model, error state and destination file.
+            var channels=new Dictionary<int,(OpenBoostData settings,bool enabled,string message)>();
+            page.Tag=(Action<int>)(next=>{
+                if(next==pulseInput)return;
+                channels[pulseInput]=(model,scroll.Enabled,status.Text);
+                var nextFile=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,$"pulse-input-{next}.json");
+                if(!channels.TryGetValue(next,out var state)){
+                    state=(new OpenBoostData(),true,offline);
+                    try{
+                        if(nextFile!=null&&File.Exists(nextFile)){
+                            var saved=JsonSerializer.Deserialize<OpenBoostData>(File.ReadAllText(nextFile));
+                            if(saved?.Values==null||saved.Labels==null)throw new InvalidDataException();
+                            state.settings=saved;
+                        }
+                    }catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException){
+                        state=(new OpenBoostData(),false,L("revError"));
+                    }
+                }
+                bindingPulse=true;
+                function.BeginUpdate();
+                try{
+                    pulseInput=next;file=nextFile;model=state.settings;data=model.Values;
+                    scroll.Enabled=state.enabled;status.Text=state.message;
+                    var pin=PulsePins[next-1];
+                    page.Text=title.Text=$"Pulse {next}";
+                    bankTitle.Text=$"Pulse {next} Settings     {pin}";
+                    description.Text=model.Labels.GetValueOrDefault("pulseDescription","");
+                    var allowed=PulseFunctions.Where(x=>PulseAllowed(pin,x)).ToArray();
+                    if(!choices.SequenceEqual(allowed)){
+                        function.Items.Clear();function.Items.AddRange(allowed);choices=allowed;
+                    }
+                    var stored=data.GetValueOrDefault("pulseFunction");
+                    int id=PulseIndex(pin,stored);
+                    function.SelectedItem=PulseFunctions[id];
+                    if(id==0&&stored!=0&&scroll.Enabled)status.Text="Saved function incompatible with this input. Inactive. "+offline;
+                    level.SelectedIndex=(int)Read("pulseLevel",0,0,1);
+                    fixedType.Items[0]=pin.IsVr?"VR input":"Digital input";
+                    fixedType.SelectedIndex=0;
+                    scroll.AutoScrollPosition=Point.Empty;
+                }finally{function.EndUpdate();bindingPulse=false;}
+            });
         }else if(lambdaCount!=null){
             ComboBox LambdaPick(string label,string id,int initial,string[] options,int width,Func<bool>? show=null,bool help=true){
                 var row=Row(label,"",show);
