@@ -4,6 +4,7 @@ internal sealed partial class StartWindow
 {
     Action<int>? preparePages;
     internal void PreparePages(int milliseconds)=>preparePages?.Invoke(milliseconds);
+    internal Action ContinuePreparation=()=>{};
     internal int PreparedHandles {get;private set;}
     internal uint UserObjects=>RecentEditors.Objects(1);
 
@@ -24,6 +25,9 @@ internal sealed partial class StartWindow
             timer.Tick+=(_,_)=>Run(3);
         }
 
+        internal void Continue(){
+            if(!viewport.IsDisposed&&(pending.Count!=0||work.Count!=0))timer.Start();
+        }
         internal void Prioritize(TreeNode? node){
             if(node==null||viewport.IsDisposed)return;
             pending.Clear();

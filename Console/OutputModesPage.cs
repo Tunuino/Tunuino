@@ -39,6 +39,7 @@ internal sealed partial class StartWindow
         var fly=Group("Injector output flyback voltage",80);
         fly.Controls.Add(Caption("High closes solenoids quickly. Low can improve operation of some VVT solenoids.\nInjection uses High automatically. Only outputs assigned to other functions are shown.",10,20,625,46));
         var lines=Enumerable.Range(1,16).Select(i=>Row(fly,68,"modeINJ"+i,$"Injector out {i} flyback voltage",["High, 35V (fast close)","Low, 0.5V (slow close)"])).ToArray();
+        foreach(var line in lines)line.Visible=false;
         void Fit(){foreach(var box in groups)box.Width=Math.Max(640,scroll.ClientSize.Width-26);}
         scroll.Resize+=(_,_)=>Fit();
         page.VisibleChanged+=(_,_)=>{

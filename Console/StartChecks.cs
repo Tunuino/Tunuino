@@ -152,6 +152,7 @@ internal static class StartChecks
                     if(tick>=18&&slack>3)form.PreparePages(Math.Min(16,slack));
                 }
                 form.RecordPreparation=null;
+                form.ContinuePreparation();
                 if(prepared.Count!=6)throw new InvalidOperationException("Missing startup editor");
                 foreach(var entry in prepared)File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared editor {entry.Key} {entry.Value} ms\n");
                 foreach(var name in new[]{"openBoostPage","powerPage","stagedPage"}){
@@ -2119,7 +2120,7 @@ internal static class StartChecks
                 var coGroup=canBusGroup.Nodes[6];
                 if(coGroup.Nodes.Count!=10)throw new InvalidOperationException("CAN output count");
                 tree.SelectedNode=coGroup;Application.DoEvents();
-                if(Find("coEnable").Text!="Disabled"||Find("coId").Text!="0x7B"||Find("coRate").Text!="10Hz"||Find("co1Source").Text!="RPM"||Find("co2Type").Visible||Find("coTrigger").Visible)throw new InvalidOperationException("CAN output defaults");
+                if(Find("coEnable").Text!="Disabled"||Find("coId").Text!="0x7B"||Find("coRate").Text!="10Hz"||Find("co1Source").Text!="RPM"||form.Controls.Find("co2Type",true).Length!=0||Find("coTrigger").Visible)throw new InvalidOperationException("CAN output defaults");
                 Capture(form,Path.Combine(directory,"can-output.png"));
                 for(int output=1;output<=10;output++){
                     tree.SelectedNode=coGroup.Nodes[output-1];Application.DoEvents();
@@ -2195,7 +2196,7 @@ internal static class StartChecks
                 VisitOutput(1);
                 ExpandChannels("ioInput","ioAdditional");
                 if(FilterPick("ioLogic").Items.Count!=21||FilterPick("ioAOperator").Items.Count!=19||
-                    Find("ioASource").Text!="RPM"||((NumericUpDown)Find("ioAValue")).Value!=2000||Find("ioBSource").Visible||
+                    Find("ioASource").Text!="RPM"||((NumericUpDown)Find("ioAValue")).Value!=2000||form.Controls.Find("ioBSource",true).Length!=0||
                     FilterPick("ioInput").Items.Count!=167||FilterPick("ioAdditional").Text!="No direct function")
                     throw new InvalidOperationException("Internal output defaults");
                 FilterPick("ioLogic").SelectedIndex=20;
@@ -2301,12 +2302,16 @@ internal static class StartChecks
                 Find("usOut10").Text="Test output";
                 Capture(form,Path.Combine(directory,"script-outputs.png"));
                 VisitScript(3);
-                if(FilterPick("usScale96").SelectedIndex!=1||FilterPick("usScale1").Items.Count!=4)throw new InvalidOperationException("RT defaults");
+                Panel ScrollScriptEnd(){
+                    var area=(Panel)Find("usName1").Parent!.Parent!.Parent!;
+                    area.AutoScrollPosition=new Point(0,area.VerticalScroll.Maximum);
+                    Application.DoEvents();
+                    return area;
+                }
+                if(form.Controls.Find("usName96",true).Length!=0)throw new InvalidOperationException("Script rows created outside viewport");
+                var scriptScroll=ScrollScriptEnd();
                 var lastScriptRow=Find("usName96");
-                var scriptScroll=(Panel)lastScriptRow.Parent!.Parent!.Parent!;
-                if(lastScriptRow.IsHandleCreated)throw new InvalidOperationException("Script rows created outside viewport");
-                scriptScroll.AutoScrollPosition=new Point(0,scriptScroll.VerticalScroll.Maximum);
-                Application.DoEvents();
+                if(FilterPick("usScale96").SelectedIndex!=1||FilterPick("usScale1").Items.Count!=4)throw new InvalidOperationException("RT defaults");
                 if(!lastScriptRow.Visible||!lastScriptRow.IsHandleCreated)throw new InvalidOperationException("Script row 96 not displayed");
                 scriptScroll.AutoScrollPosition=Point.Empty;Application.DoEvents();
                 if(!Find("usName1").Visible)throw new InvalidOperationException("Script row 1 not restored");
@@ -2319,7 +2324,7 @@ internal static class StartChecks
                 if(FilterPick("usAIN12").SelectedIndex!=3)throw new InvalidOperationException("Script inputs persistence");
                 VisitScript(2);
                 if(Find("usOut10").Text!="Test output")throw new InvalidOperationException("Script output persistence");
-                VisitScript(3);
+                VisitScript(3);ScrollScriptEnd();
                 if(Find("usName96").Text!="Speed"||Find("usUnit96").Text!="rpm"||FilterPick("usScale96").SelectedIndex!=0)
                     throw new InvalidOperationException("RT persistence");
                 scriptNodes.Collapse();

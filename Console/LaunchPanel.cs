@@ -47,6 +47,7 @@ internal sealed class LaunchPanel : Form
                 else await Task.Yield();
             }
             Close();
+            if(window is StartWindow start&&!start.IsDisposed)start.ContinuePreparation();
         };
         window.Opacity = 0;
         FormClosed += (_, _) => { if (!window.IsDisposed) window.Opacity = 1; };

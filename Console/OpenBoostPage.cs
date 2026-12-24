@@ -155,6 +155,7 @@ internal sealed partial class StartWindow
         bool arranging=false,ready=false;
         // Keep row models available to persistence and keyboard navigation. Limit
         // native controls to the viewport plus a margin for tab and wheel movement.
+        var buildRows=new Dictionary<Panel,Action>();
         bool windowRows=scriptPage==2 || scriptPage==4;
         bool updatingRows=false;
         void RevealRows(){
@@ -168,6 +169,11 @@ internal sealed partial class StartWindow
                             int top=box.Top+field.Top;
                             bool show=top<scroll.ClientSize.Height+52 && top+field.Height>=-52;
                             if(!show&&field.ContainsFocus)continue;
+                            if(show&&buildRows.TryGetValue(field,out var create)){
+                                field.SuspendLayout();
+                                try{create();buildRows.Remove(field);}
+                                finally{field.ResumeLayout(true);}
+                            }
                             field.Visible=show;
                         }
                     }finally{box.ResumeLayout(false);}
@@ -1157,15 +1163,18 @@ internal sealed partial class StartWindow
                 Section("User Script RealTime Data Values");
                 string[] scales=["1 (-32768 to 32767)","0.1 (-3276.8 to 3276.7)","0.01 (-327.68 to 327.67)","0.001 (-32.768 to 32.767)"];
                 for(int i=1;i<=96;i++){
-                    var row=Row($"RT-Val {i} name");
-                    row.Controls[0].Width=115;row.Controls[1].Left=116;
-                    ScriptField(row,"usName"+i,137,100);
-                    row.Controls.Add(Caption("Unit:",251,0,41,23));
-                    ScriptField(row,"usUnit"+i,295,100);
-                    row.Controls.Add(Caption("Scale:",405,0,45,23));
-                    Help(row,451,0);
-                    var scale=Pick(row,"usScale"+i,1,scales);
-                    scale.Left=470;scale.Width=205;
+                    int slot=i;
+                    var row=Row($"RT-Val {slot} name");
+                    buildRows.Add(row,()=>{
+                        row.Controls[0].Width=115;row.Controls[1].Left=116;
+                        ScriptField(row,"usName"+slot,137,100);
+                        row.Controls.Add(Caption("Unit:",251,0,41,23));
+                        ScriptField(row,"usUnit"+slot,295,100);
+                        row.Controls.Add(Caption("Scale:",405,0,45,23));
+                        Help(row,451,0);
+                        var scale=Pick(row,"usScale"+slot,1,scales);
+                        scale.Left=470;scale.Width=205;
+                    });
                 }
             }
         }else if(mathIndex>0){
@@ -1298,6 +1307,7 @@ internal sealed partial class StartWindow
                 int CountInputs()=> (logic?.SelectedIndex??0) switch {
                     0=>1,1 or 2 or 7 or 17=>2,3 or 4 or 5 or 6 or 18=>3,8 or 9 or 10 or 11 or 19=>4,_=>5
                 };
+                bool buildingConditions=false;
                 void Condition(int index){
                     string key="io"+(char)('A'+index);
                     bool rpm=index==0&&internalIndex<=6;
@@ -1329,17 +1339,31 @@ internal sealed partial class StartWindow
                         unit.Text=hystUnit.Text=name=="RPM"?"rpm":name.EndsWith("voltage",StringComparison.OrdinalIgnoreCase)?"V":
                             pos>=0&&name.EndsWith(")")?name[(pos+1)..^1]:"";
                         value.DecimalPlaces=hyst.DecimalPlaces=unit.Text=="rpm"?0:3;
-                        Arrange();
+                        if(!buildingConditions)Arrange();
                     }
                     comparison.SelectedIndexChanged+=(_,_)=>RefreshCondition();
                     channel.TextChanged+=(_,_)=>RefreshCondition();
                     RefreshCondition();
                 }
-                for(int n=0;n<5;n++)Condition(n);
+                int conditionStart=groups.Count,conditionCount=0;
+                void EnsureConditions(){
+                    buildingConditions=true;
+                    try{
+                        while(conditionCount<CountInputs()){
+                            Condition(conditionCount);
+                            var added=groups[^1];
+                            groups.RemoveAt(groups.Count-1);
+                            groups.Insert(conditionStart+conditionCount,added);
+                            added.box.TabIndex=conditionStart+conditionCount++;
+                        }
+                        for(int i=conditionStart+conditionCount;i<groups.Count;i++)groups[i].box.TabIndex=i;
+                    }finally{buildingConditions=false;}
+                    Arrange();
+                }
                 Section("Output configuration");
                 logic=Pick(Row("Output function"),"ioLogic",0,internalIndex<=5?functions:functions.Take(17).ToArray());
                 logic.Width=265;
-                logic.SelectedIndexChanged+=(_,_)=>Arrange();
+                logic.SelectedIndexChanged+=(_,_)=>EnsureConditions();
                 InternalText(Row("Expression","",()=>logic.SelectedIndex>=17),"ioExpression");
                 Cell(Row("Turn on delay","s"),"ioOn",0,1,0,65535);
                 Cell(Row("Turn off delay","s"),"ioOff",0,1,0,65535);
@@ -1349,6 +1373,7 @@ internal sealed partial class StartWindow
                 InputAction("ioInput");
                 Section("Additional input to control");
                 InputAction("ioAdditional");
+                EnsureConditions();
             }
         }else if(filterCodes){
             Section("Filters/error codes");
@@ -1457,7 +1482,8 @@ internal sealed partial class StartWindow
             rateBox.AutoCompleteMode=AutoCompleteMode.SuggestAppend;
             OutputSource(Row("Trigger RT-value","",()=>rateBox.SelectedIndex is >=7 and <=14),"coTrigger","TPS input voltage");
             string[] formats=["Variable - signed 8 bit","Variable - unsigned 8 bit","Variable - signed 16 bit","Variable - unsigned 16 bit","Variable - signed 32 bit","Variable - unsigned 32 bit","Fixed value - signed 8 bit","Fixed value - unsigned 8 bit","Fixed value - signed 16 bit","Fixed value - unsigned 16 bit","Fixed value - signed 32 bit","Fixed value - unsigned 32 bit"];
-            for(int j=1;j<=8;j++){
+            int builtValues=0;
+            void AddValue(int j){
                 int position=j;
                 string prefix=$"co{j}";
                 Section($"Data value {j}",()=>countBox.SelectedIndex>=position-1);
@@ -1478,7 +1504,12 @@ internal sealed partial class StartWindow
                 }
                 kind.SelectedIndexChanged+=(_,_)=>Arrange();
             }
-            countBox.SelectedIndexChanged+=(_,_)=>Arrange();
+            void EnsureValues(){
+                while(builtValues<=countBox.SelectedIndex)AddValue(++builtValues);
+                Arrange();
+            }
+            EnsureValues();
+            countBox.SelectedIndexChanged+=(_,_)=>EnsureValues();
             rateBox.SelectedIndexChanged+=(_,_)=>Arrange();
         }else if(canInput>0){
             bool full=canInput<=12;

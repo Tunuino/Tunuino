@@ -1034,6 +1034,7 @@ internal sealed partial class StartWindow : Form
         foreach(var mounted in routes.Values)if(mounted!=page)mounted.Visible=false;
         var preparation=new PagePreparation(workspace,routes,rev,warmupNode,injectionNode,boost,oilCut);
         preparePages=preparation.Run;
+        ContinuePreparation=preparation.Continue;
         tree.AfterExpand+=(_,e)=>preparation.Prioritize(e.Node);
         tree.NodeMouseHover+=(_,e)=>preparation.Prioritize(e.Node);
         Disposed+=(_,_)=>preparation.Dispose();
