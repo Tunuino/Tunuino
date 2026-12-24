@@ -12,10 +12,7 @@ internal sealed partial class StartWindow
         bool nearest=data.GetValueOrDefault("trimNearest")==1;
         string X()=>ChannelGroups.Keys.ElementAtOrDefault((int)data.GetValueOrDefault("trimSourceX",-1))??"RPM";
         string Y()=>ChannelGroups.Keys.ElementAtOrDefault((int)data.GetValueOrDefault("trimSourceY",-1))??"MAP (kPa)";
-        var grid=new DataGridView{Name="faTrim",Left=31,Top=39,Width=480,Height=165,RowHeadersVisible=false,ColumnHeadersVisible=false,
-            AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeColumns=false,AllowUserToResizeRows=false,
-            SelectionMode=DataGridViewSelectionMode.CellSelect,MultiSelect=true,BackgroundColor=frame.BackColor,BorderStyle=BorderStyle.None,
-            DefaultCellStyle=new DataGridViewCellStyle{Alignment=DataGridViewContentAlignment.MiddleCenter,ForeColor=Color.Black,BackColor=Color.WhiteSmoke}};
+        var grid=new CalibrationGrid{Name="faTrim",Left=31,Top=39,Width=480,Height=165,BackColor=frame.BackColor};
         var bottom=Caption("",36,204,440,20);bottom.TextAlign=ContentAlignment.MiddleCenter;
         var title=Caption("Fuel trim %",36,16,440,20);title.TextAlign=ContentAlignment.MiddleCenter;
         frame.Controls.AddRange([grid,bottom,title]);
@@ -27,21 +24,19 @@ internal sealed partial class StartWindow
         int pos=0;
         void Sync(bool persist=true){
             loading=true;
-            grid.ColumnCount=nx+1;grid.RowCount=ny+1;
-            foreach(DataGridViewColumn col in grid.Columns){col.Width=col.Index==0?68:63;col.SortMode=DataGridViewColumnSortMode.NotSortable;}
-            foreach(DataGridViewRow row in grid.Rows)row.Height=23;
+            grid.Configure(nx+1,ny+1,63,23,"F3",68);
             decimal lo=values.Min(),hi=values.Max();
             for(int j=0;j<=ny;j++)for(int i=0;i<=nx;i++){
-                var cell=grid[i,j];
+                var cell=grid.At(i,j);
                 bool corner=i==0&&j==ny,body=i>0&&j<ny;
                 cell.ReadOnly=corner;cell.ContextMenuStrip=corner?null:body?menu:axis;
-                cell.Style.Format=body?"F3":j==ny&&X()=="RPM"?"F0":"F1";
+                cell.Format=body?"F3":j==ny&&X()=="RPM"?"F0":"F1";
                 cell.Value=corner?null:body?values[j*nx+i-1]:i==0?y[ny-1-j]:x[i-1];
                 cell.Style.BackColor=body?TableShade(values[j*nx+i-1],lo,hi):Color.FromArgb(233,237,245);
             }
             grid.Width=68+nx*63+2;grid.Height=(ny+1)*23+2;
             bottom.Top=grid.Bottom;bottom.Text=X()=="RPM"?"RPM (rpm)":X();bottom.Left=title.Left=grid.Left+68;bottom.Width=title.Width=nx*63;
-            frame.Invalidate();loading=false;
+            frame.Invalidate();loading=false;grid.Invalidate();
             if(!persist)return;
             data["trimWidth"]=nx;data["trimHeight"]=ny;data["trimNearest"]=nearest?1:0;
             void Store(string key,decimal[] a){for(int i=0;i<a.Length;i++)data[key+i]=a[i];}
@@ -49,7 +44,7 @@ internal sealed partial class StartWindow
         }
         bool Parse(string? t,out decimal n)=>decimal.TryParse(t?.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out n);
         bool Valid(decimal v)=>v>=-100&&v<=100;
-        grid.CellValidating+=(_,e)=>{
+        grid.ValidatePoint+=(_,e)=>{
             int i=e.ColumnIndex,j=e.RowIndex;
             if(loading||!grid.IsCurrentCellInEditMode||i<0||j<0||i==0&&j==ny)return;
             if(!Parse(e.FormattedValue?.ToString(),out var n)){e.Cancel=true;return;}
@@ -57,19 +52,19 @@ internal sealed partial class StartWindow
                 var a=(i==0?y:x).ToArray();a[i==0?ny-1-j:i-1]=n;e.Cancel=!AxisMap.Ordered(a);
             }else e.Cancel=!Valid(n);
         };
-        grid.CellEndEdit+=(_,e)=>{
+        grid.CommitPoint+=(_,e)=>{
             int i=e.ColumnIndex,j=e.RowIndex;
-            if(loading||i<0||j<0||!Parse(grid[i,j].Value?.ToString(),out var n))return;
+            if(loading||i<0||j<0||!Parse(e.FormattedValue,out var n))return;
             if(i==0)y[ny-1-j]=n;else if(j==ny)x[i-1]=n;else values[j*nx+i-1]=Math.Round(n,3);
             Sync();
         };
-        grid.CellMouseDown+=(_,e)=>{
+        grid.PointPressed+=(_,e)=>{
             if(e.Button!=MouseButtons.Right||e.RowIndex<0||e.ColumnIndex<0)return;
-            var target=grid[e.ColumnIndex,e.RowIndex];
+            var target=grid.At(e.ColumnIndex,e.RowIndex);
             horizontal=e.RowIndex==ny;pos=horizontal?e.ColumnIndex-1:ny-1-e.RowIndex;
             if(!target.Selected){grid.ClearSelection();grid.CurrentCell=target;target.Selected=true;}
         };
-        int[] Selected()=>grid.SelectedCells.Cast<DataGridViewCell>().Where(c=>c.ColumnIndex>0&&c.RowIndex<ny)
+        int[] Selected()=>grid.SelectedCells.Where(c=>c.ColumnIndex>0&&c.RowIndex<ny)
             .Select(c=>c.RowIndex*nx+c.ColumnIndex-1).Order().ToArray();
         void Modify(Func<int,decimal> fn){
             var next=values.ToArray();

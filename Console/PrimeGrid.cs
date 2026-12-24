@@ -12,12 +12,7 @@ internal sealed partial class StartWindow
         decimal Display(decimal c)=>fahrenheit?Math.Round(c*1.8m+32,1):c;
         decimal Celsius(decimal t)=>fahrenheit?Math.Round((t-32)/1.8m,1):t;
         string Unit()=>frequency?"rpm":baro?"kPa":fahrenheit?"°F":"°C";
-        var grid=new DataGridView{Name=prefix+"Grid",Left=58,Top=iat?34:38,Width=608,Height=68,
-            RowHeadersVisible=false,ColumnHeadersVisible=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
-            AllowUserToResizeRows=false,AllowUserToResizeColumns=false,MultiSelect=true,SelectionMode=DataGridViewSelectionMode.CellSelect,
-            ScrollBars=ScrollBars.Horizontal,BackgroundColor=host.BackColor,BorderStyle=BorderStyle.None,
-            EditMode=DataGridViewEditMode.EditOnKeystrokeOrF2,DefaultCellStyle=new DataGridViewCellStyle{
-                ForeColor=Color.Black,BackColor=Color.WhiteSmoke,Alignment=DataGridViewContentAlignment.MiddleCenter,Format=frequency?"F0":"F1"}};
+        var grid=new CalibrationGrid{Name=prefix+"Grid",Left=58,Top=iat?34:38,Width=608,Height=68,BackColor=host.BackColor};
         host.Controls.Add(grid);
         var x=new List<decimal>();var v=new List<decimal>();var locked=new List<bool>();
         decimal[] dx=[-30,-10,5,20,40,55,75,90],dv=[120,110,100,80,60,30,20,10];
@@ -44,19 +39,17 @@ internal sealed partial class StartWindow
         void Sync(bool persist=true){
             loading=true;
             if(grid.ColumnCount!=x.Count){
-                grid.ColumnCount=x.Count;grid.RowCount=2;
-                foreach(DataGridViewColumn col in grid.Columns){col.Width=iat?50:75;col.SortMode=DataGridViewColumnSortMode.NotSortable;}
-                foreach(DataGridViewRow row in grid.Rows)row.Height=24;
+                grid.Configure(x.Count,2,iat?50:75,24,frequency?"F0":"F1");
             }
             data[prefix+"Count"]=x.Count;
             for(int i=0;i<x.Count;i++){
-                var cell=grid[i,0];cell.Value=data[key+"v"+i]=v[i];data[key+"x"+i]=x[i];grid[i,1].Value=Display(x[i]);
+                var cell=grid.At(i,0);cell.Value=data[key+"v"+i]=v[i];data[key+"x"+i]=x[i];grid.At(i,1).Value=Display(x[i]);
                 cell.ReadOnly=locked[i];data[prefix+"Lock"+i]=locked[i]?1:0;
                 cell.Style.BackColor=TableShade(v[i],v.Min(),v.Max());
                 cell.Style.ForeColor=locked[i]?Color.DarkRed:Color.Black;
-                cell.ToolTipText=locked[i]?"Locked":"";
+
             }
-            loading=false;if(persist)save();
+            loading=false;grid.Invalidate();if(persist)save();
         }
         if(iatAxis!=null){
             string caption=iatAxis.Text;
@@ -70,16 +63,16 @@ internal sealed partial class StartWindow
         }else Sync(false);
         bool Parse(string? s,out decimal d)=>decimal.TryParse(s?.Replace(',','.'),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out d);
         decimal Round(decimal d)=>Math.Round(d,frequency?0:1);
-        grid.CellValidating+=(_,e)=>{
+        grid.ValidatePoint+=(_,e)=>{
             if(loading||!grid.IsCurrentCellInEditMode)return;
             bool ok=Parse(e.FormattedValue?.ToString(),out var n);
             var axis=x.ToArray();axis[e.ColumnIndex]=Celsius(n);
             e.Cancel=!ok||Round(n)!=n||(e.RowIndex==1?!Valid(axis):n<minimum||n>maximum);
-            grid[e.ColumnIndex,e.RowIndex].ErrorText=e.Cancel?"Invalid value (Esc)":"";
+
         };
-        grid.CellEndEdit+=(_,e)=>{
-            var cell=grid[e.ColumnIndex,e.RowIndex];cell.ErrorText="";
-            if(!loading && Parse(cell.Value?.ToString(),out var n)){
+        grid.CommitPoint+=(_,e)=>{
+
+            if(!loading && Parse(e.FormattedValue,out var n)){
                 if(e.RowIndex==1)x[e.ColumnIndex]=Celsius(n);else v[e.ColumnIndex]=n;Sync();
             }
         };
@@ -98,7 +91,7 @@ internal sealed partial class StartWindow
             if(i<0)return v[^1];if(i==0||x[i]==t)return v[i];
             return step?v[i-1]:Round(v[i-1]+(v[i]-v[i-1])*(t-x[i-1])/(x[i]-x[i-1]));
         }
-        int[] Selection()=>grid.SelectedCells.Cast<DataGridViewCell>().Where(c=>c.RowIndex==0).Select(c=>c.ColumnIndex).Order().ToArray();
+        int[] Selection()=>grid.SelectedCells.Where(c=>c.RowIndex==0).Select(c=>c.ColumnIndex).Order().ToArray();
         void Apply(Func<int,decimal> transform){
             var next=Selection().Where(i=>!locked[i]).Select(i=>(i,n:Round(transform(i)))).ToArray();
             if(next.Any(p=>p.n<minimum||p.n>maximum)){MessageBox.Show(this,$"{minimum} – {maximum} %");return;}
@@ -151,12 +144,12 @@ internal sealed partial class StartWindow
                 v=scaled.Select(At).ToList();x=scaled;Sync();
             });
             for(int j=0;j<count;j++){
-                grid[j,0].ContextMenuStrip=cells;
-                grid[j,1].ContextMenuStrip=axisMenu;
+                grid.At(j,0).ContextMenuStrip=cells;
+                grid.At(j,1).ContextMenuStrip=axisMenu;
             }
-            grid.CellMouseDown+=(_,e)=>{
+            grid.PointPressed+=(_,e)=>{
                 if(e.Button!=MouseButtons.Right||e.ColumnIndex<0||e.RowIndex<0)return;
-                pos=e.ColumnIndex;var target=grid[pos,e.RowIndex];
+                pos=e.ColumnIndex;var target=grid.At(pos,e.RowIndex);
                 if(!target.Selected){grid.ClearSelection();grid.CurrentCell=target;target.Selected=true;}
             };
             grid.KeyDown+=(_,e)=>{
@@ -207,9 +200,9 @@ internal sealed partial class StartWindow
             remove.Enabled=x.Count>1&&!locked[pos];drop.Enabled=x.Count>1&&!locked.Contains(true);
             scale.Enabled=!locked.Contains(true);before.Enabled=after.Enabled=x.Count<64;
         };
-        grid.CellMouseDown+=(_,e)=>{
+        grid.PointPressed+=(_,e)=>{
             if(e.Button!=MouseButtons.Right||e.ColumnIndex<0||e.RowIndex<0||!grid.EndEdit())return;
-            pos=e.ColumnIndex;var target=grid[pos,e.RowIndex];
+            pos=e.ColumnIndex;var target=grid.At(pos,e.RowIndex);
             if(!target.Selected){grid.ClearSelection();grid.CurrentCell=target;target.Selected=true;}
             (e.RowIndex==0?cells:axisMenu).Show(Cursor.Position);
         };
@@ -222,5 +215,127 @@ internal sealed partial class StartWindow
             if(e.KeyCode==Keys.H)Interpolate();else if(e.KeyCode==Keys.S)Smooth();else return;
             e.SuppressKeyPress=true;
         };
+    }
+}
+
+// SourceGrid owns selection, scrolling and painting. Calibration data stays decimal
+// even when the displayed precision or pressure/temperature units change.
+internal sealed class CalibrationGrid : SourceGrid.Grid
+{
+    internal sealed class PointData
+    {
+        readonly CalibrationGrid owner;
+        readonly SourceGrid.Cells.Cell cell=new();
+        internal readonly SourceGrid.Cells.Views.Cell Style=new(){
+            TextAlignment=DevAge.Drawing.ContentAlignment.MiddleCenter,
+            BackColor=Color.WhiteSmoke,ForeColor=Color.Black};
+        internal readonly SourceGrid.Position Position;
+        internal int ColumnIndex=>Position.Column;
+        internal int RowIndex=>Position.Row;
+        internal bool ReadOnly;
+        internal string Format;
+        internal ContextMenuStrip? ContextMenuStrip;
+        internal decimal? Value{
+            get=>valueModel;
+            set{valueModel=value;cell.Value=value?.ToString(Format);}
+        }
+        decimal? valueModel;
+        internal bool Selected{
+            get=>owner.Selection.IsSelectedCell(Position);
+            set=>owner.Selection.SelectCell(Position,value);
+        }
+        internal PointData(CalibrationGrid host,int x,int y,string format){
+            owner=host;Position=new SourceGrid.Position(y,x);Format=format;
+            cell.View=Style;host[y,x]=cell;
+        }
+    }
+    internal sealed class PointEvent : EventArgs
+    {
+        internal readonly int ColumnIndex,RowIndex;
+        internal readonly MouseButtons Button;
+        internal readonly string FormattedValue;
+        internal bool Cancel;
+        internal PointEvent(PointData p,string text="",MouseButtons button=MouseButtons.None){
+            ColumnIndex=p.ColumnIndex;RowIndex=p.RowIndex;FormattedValue=text;Button=button;
+        }
+    }
+    internal event EventHandler<PointEvent>? ValidatePoint,CommitPoint,PointPressed;
+    PointData[,] points=new PointData[0,0];
+    internal int ColumnCount=>points.GetLength(0);
+    internal int RowCount=>points.GetLength(1);
+    internal PointData At(int x,int y)=>points[x,y];
+    internal IEnumerable<PointData> SelectedCells=>points.Cast<PointData>().Where(p=>p.Selected);
+    internal void ClearSelection()=>Selection.ResetSelection(true);
+    internal void Configure(int count,int rows,int width,int height,string format,int firstWidth=0){
+        if(ColumnCount==count&&RowCount==rows)return;
+        CancelInput();
+        Selection.ResetSelection(false);
+        Redim(rows,count);
+        points=new PointData[count,rows];
+        for(int x=0;x<count;x++){
+            Columns[x].Width=x==0&&firstWidth>0?firstWidth:width;
+            for(int y=0;y<rows;y++)points[x,y]=new PointData(this,x,y,format);
+        }
+        for(int y=0;y<rows;y++)Rows[y].Height=height;
+    }
+    readonly TextBox input=new(){Visible=false,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle,TabStop=false};
+    readonly ToolTip hint=new();
+    PointData? editing;
+    internal bool IsCurrentCellInEditMode=>editing!=null;
+    internal TextBox EditingControl=>input;
+    internal PointData CurrentCell{set=>Selection.Focus(value.Position,true);}
+    PointData? Lookup(SourceGrid.Position p)=>p.Column>=0&&p.Row>=0&&p.Column<ColumnCount&&p.Row<RowCount?At(p.Column,p.Row):null;
+    internal CalibrationGrid(){
+        BorderStyle=BorderStyle.None;
+        Controls.Add(input);
+        Disposed+=(_,_)=>hint.Dispose();
+        input.Validating+=(_,e)=>e.Cancel=!EndEdit();
+        input.KeyDown+=(_,e)=>{
+            if(e.KeyCode==Keys.Escape){CancelInput();Focus();e.SuppressKeyPress=true;}
+            else if(e.KeyCode==Keys.Enter){if(EndEdit())Focus();e.SuppressKeyPress=true;}
+        };
+        MouseDoubleClick+=(_,e)=>{if(e.Button==MouseButtons.Left)BeginEdit(true);};
+        KeyDown+=(_,e)=>{if(e.KeyCode==Keys.F2||e.KeyCode==Keys.Enter){BeginEdit(true);e.SuppressKeyPress=true;}};
+        KeyPress+=(_,e)=>{
+            if((char.IsDigit(e.KeyChar)||"-+.,".IndexOf(e.KeyChar)>=0)&&BeginEdit(true)){
+                input.SelectedText=e.KeyChar.ToString();e.Handled=true;
+            }
+        };
+        MouseMove+=(_,e)=>{
+            var p=Lookup(PositionAtPoint(e.Location));
+            var msg=p?.ReadOnly==true&&p.Value!=null?"Locked":"";
+            if(hint.GetToolTip(this)!=msg)hint.SetToolTip(this,msg);
+        };
+    }
+    protected override void OnMouseDown(MouseEventArgs e){
+        if(!EndEdit())return;
+        if(e.Button!=MouseButtons.Right){base.OnMouseDown(e);return;}
+        var p=Lookup(PositionAtPoint(e.Location));
+        if(p==null)return;
+        Focus();
+        PointPressed?.Invoke(this,new PointEvent(p,button:e.Button));
+        p.ContextMenuStrip?.Show(this,e.Location);
+    }
+    internal bool BeginEdit(bool select){
+        var p=Lookup(Selection.ActivePosition);
+        if(p==null||p.ReadOnly)return false;
+        ShowCell(p.Position,false);
+        editing=p;
+        input.Bounds=PositionToRectangle(p.Position);
+        input.Text=p.Value?.ToString(p.Format)??"";
+        input.Visible=true;input.BringToFront();input.Focus();
+        if(select)input.SelectAll();
+        return true;
+    }
+    void CancelInput(){editing=null;input.Visible=false;input.BackColor=Color.White;}
+    internal bool EndEdit(){
+        if(editing is not {} p)return true;
+        var args=new PointEvent(p,input.Text);
+        ValidatePoint?.Invoke(this,args);
+        if(args.Cancel){input.BackColor=Color.MistyRose;return false;}
+        CancelInput();
+        CommitPoint?.Invoke(this,args);
+        Invalidate();
+        return true;
     }
 }

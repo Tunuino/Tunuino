@@ -2691,32 +2691,32 @@ internal static class StartChecks
             if(Find("ocFuel").Visible||Find("ocAngle").Visible||ReadCell("ocRpm1")!=2571)throw new InvalidOperationException("Overrun options");
             SelectSetting("ocRetard",1);SelectSetting("ocEnrich",1);
             tree.SelectedNode=fuelNodes[7];Application.DoEvents();
-            var trimGrid=(DataGridView)Find("faTrim");
+            var trimGrid=(CalibrationGrid)Find("faTrim");
             if(!trimGrid.Visible||trimGrid.ColumnCount!=7||trimGrid.RowCount!=7||
-                trimGrid[1,0].ContextMenuStrip!.Items.Count!=8||trimGrid[0,0].ContextMenuStrip!.Items.Count!=6||
+                trimGrid.At(1,0).ContextMenuStrip!.Items.Count!=8||trimGrid.At(0,0).ContextMenuStrip!.Items.Count!=6||
                 ReadCell("faRateValue0")!=.60m||ReadCell("faRateValue35")!=.70m||Find("faApply").Enabled||
                 Find("faNeg").Visible)throw new InvalidOperationException("Adaptation initial");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"adaptation.png"));
-                var trimAxis=trimGrid[0,0].ContextMenuStrip!.Items;
+                var trimAxis=trimGrid.At(0,0).ContextMenuStrip!.Items;
                 trimAxis[3].PerformClick();
                 if(trimGrid.RowCount!=7)throw new InvalidOperationException("Trim maximum");
                 trimAxis[2].PerformClick();
                 if(trimGrid.RowCount!=6)throw new InvalidOperationException("Trim remove");
                 trimAxis[4].PerformClick();
                 if(trimGrid.RowCount!=7)throw new InvalidOperationException("Trim insert");
-                trimGrid.CurrentCell=trimGrid[1,0];
+                trimGrid.CurrentCell=trimGrid.At(1,0);
                 trimGrid.BeginEdit(true);
                 ((TextBox)trimGrid.EditingControl!).Text="3";
-                if(!trimGrid.EndEdit()||Convert.ToDecimal(trimGrid[1,0].Value)!=3)throw new InvalidOperationException("Trim edit");
+                if(!trimGrid.EndEdit()||Convert.ToDecimal(trimGrid.At(1,0).Value)!=3)throw new InvalidOperationException("Trim edit");
                 trimGrid.ClearSelection();
-                trimGrid[1,0].Selected=true;
-                for(int col=2;col<=4;col++)trimGrid[col,1].Selected=true;
-                trimGrid[1,0].ContextMenuStrip!.Items[3].PerformClick();
-                if(Convert.ToDecimal(trimGrid[2,1].Value)!=0||Convert.ToDecimal(trimGrid[1,0].Value)!=3)throw new InvalidOperationException("Trim selection");
+                trimGrid.At(1,0).Selected=true;
+                for(int col=2;col<=4;col++)trimGrid.At(col,1).Selected=true;
+                trimGrid.At(1,0).ContextMenuStrip!.Items[3].PerformClick();
+                if(Convert.ToDecimal(trimGrid.At(2,1).Value)!=0||Convert.ToDecimal(trimGrid.At(1,0).Value)!=3)throw new InvalidOperationException("Trim selection");
                 form.ResetLocalTrim();
                 trimGrid.ClearSelection();
-                if(Convert.ToDecimal(trimGrid[1,0].Value)!=0||Convert.ToDecimal(trimGrid[0,0].Value)!=120)throw new InvalidOperationException("Trim reset");
+                if(Convert.ToDecimal(trimGrid.At(1,0).Value)!=0||Convert.ToDecimal(trimGrid.At(0,0).Value)!=120)throw new InvalidOperationException("Trim reset");
             }
             SelectSetting("faMode",0);
             if(trimGrid.Visible||Find("faEdge").Visible)throw new InvalidOperationException("Adaptation off");
@@ -2735,9 +2735,9 @@ internal static class StartChecks
             }
             ((NumericUpDown)Find("faRateValue0")).Value=.55m;
             tree.SelectedNode=fuelNodes[6];Application.DoEvents();
-            var hz=(DataGridView)Find("lcFreqGrid");
-            if(!hz.Visible||hz.ColumnCount!=6||!Enumerable.Range(0,6).Select(i=>(decimal)hz[i,0].Value!).SequenceEqual(new decimal[]{3,4,5,6,6,6})
-                ||Find("lcFreqCorner").ContextMenuStrip!=null||hz[1,1].ContextMenuStrip!.Items.Count!=2||
+            var hz=(CalibrationGrid)Find("lcFreqGrid");
+            if(!hz.Visible||hz.ColumnCount!=6||!Enumerable.Range(0,6).Select(i=>(decimal)hz.At(i,0).Value!).SequenceEqual(new decimal[]{3,4,5,6,6,6})
+                ||Find("lcFreqCorner").ContextMenuStrip!=null||hz.At(1,1).ContextMenuStrip!.Items.Count!=2||
                 ReadCell("lcNegValue30")!=-35||ReadCell("lcPosValue35")!=30||ReadCell("lcTime1")!=.4m)
                 throw new InvalidOperationException("Lambda defaults");
             if(code=="en")Capture(form,Path.Combine(directory,"lambda.png"));
@@ -2777,20 +2777,20 @@ internal static class StartChecks
             }
             ((NumericUpDown)Find("lcPosValue0")).Value=29;
             tree.SelectedNode=fuelNodes[5];Application.DoEvents();
-            var baroTable=(DataGridView)Find("baroGrid");
+            var baroTable=(CalibrationGrid)Find("baroGrid");
             if(baroTable.Visible||!Find("baroEnable").Visible)throw new InvalidOperationException("Baro off");
             if(code=="en")Capture(form,Path.Combine(directory,"baro-off.png"));
             SelectSetting("baroEnable",1);
             if(!baroTable.Visible||baroTable.ColumnCount!=8||
-                !Enumerable.Range(0,8).Select(i=>(decimal)baroTable[i,0].Value!).SequenceEqual(new decimal[]{-40.8m,-32.7m,-24.5m,-16.3m,-8.2m,0,6.7m,13.4m})||
-                !Enumerable.Range(0,8).Select(i=>(decimal)baroTable[i,1].Value!).SequenceEqual(new decimal[]{60,68.2m,76.5m,84.8m,93.1m,101.4m,108.2m,115.1m}))
+                !Enumerable.Range(0,8).Select(i=>(decimal)baroTable.At(i,0).Value!).SequenceEqual(new decimal[]{-40.8m,-32.7m,-24.5m,-16.3m,-8.2m,0,6.7m,13.4m})||
+                !Enumerable.Range(0,8).Select(i=>(decimal)baroTable.At(i,1).Value!).SequenceEqual(new decimal[]{60,68.2m,76.5m,84.8m,93.1m,101.4m,108.2m,115.1m}))
                 throw new InvalidOperationException("Baro reference");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"baro.png"));
                 if(Find("baroCorner").ContextMenuStrip!=null||form.Controls.Find("baroExtraYSlot",true).Length>0||
                     form.Controls.Find("baroExtraView1",true).Length>0)throw new InvalidOperationException("Baro fixed dimension");
-                var baroCells=baroTable[0,0].ContextMenuStrip!;
-                var baroAxis=baroTable[0,1].ContextMenuStrip!;
+                var baroCells=baroTable.At(0,0).ContextMenuStrip!;
+                var baroAxis=baroTable.At(0,1).ContextMenuStrip!;
                 if(!baroCells.Items.Cast<ToolStripItem>().Select(t=>t.Text).SequenceEqual(new[]{"Interpolate horizontal ('H')","Load from file..."})||
                     !baroAxis.Items.Cast<ToolStripItem>().Select(t=>t.Text).SequenceEqual(new[]{"Edit...","Rescale axis..."}))
                     throw new InvalidOperationException("Baro menus");
@@ -2802,17 +2802,17 @@ internal static class StartChecks
                     dialog.DialogResult=DialogResult.OK;
                 };
                 baroAxis.Items[1].PerformClick();form.InspectAxisDialog=null;
-                if(!boundsChecked||baroTable.ColumnCount!=8||(decimal)baroTable[0,1].Value! !=20||(decimal)baroTable[7,1].Value! !=120)
+                if(!boundsChecked||baroTable.ColumnCount!=8||(decimal)baroTable.At(0,1).Value! !=20||(decimal)baroTable.At(7,1).Value! !=120)
                     throw new InvalidOperationException("Baro rescale");
                 SelectSetting("baroEnable",0);
                 if(baroTable.Visible)throw new InvalidOperationException("Baro toggle");
                 SelectSetting("baroEnable",1);
             }
             tree.SelectedNode=fuelNodes[4];Application.DoEvents();
-            var coolantGrid=(DataGridView)Find("accCltGrid");
+            var coolantGrid=(CalibrationGrid)Find("accCltGrid");
             if(!Find("accEvents").Visible||Find("accHold").Visible||ReadCell("accEvents")!=2||
                ReadCell("accValue30")!=32||ReadCell("accValue0")!=80||ReadCell("accValue35")!=2||
-               coolantGrid.ColumnCount!=8||(decimal)coolantGrid[0,0].Value! !=120||ReadCell("accCorrection2")!=0)
+               coolantGrid.ColumnCount!=8||(decimal)coolantGrid.At(0,0).Value! !=120||ReadCell("accCorrection2")!=0)
                 throw new InvalidOperationException("Acceleration defaults");
             Capture(form,Path.Combine(directory,code+"-acceleration.png"));
             SelectSetting("accMode",0);
@@ -2891,16 +2891,16 @@ internal static class StartChecks
             ((StartWindow.AxisButton)Find("accCorrection2ExtraExpandedYSlot")).AddSource("Throttle position (%)");
             if(!Find("accCorrection2ExtraView2").Visible)throw new InvalidOperationException("Scalar expansion");
             tree.SelectedNode=fuelNodes[3];Application.DoEvents();
-            var iat=(DataGridView)Find("iatGrid");
-            if(!iat.Visible||iat.ColumnCount!=12||iat.RowCount!=2||(decimal)iat[0,0].Value! !=12||
-                (decimal)iat[6,0].Value! !=-2.2m||(decimal)iat[11,0].Value! !=-8||
-                (decimal)iat[11,1].Value! !=110||iat.Parent is not TableFrame)
+            var iat=(CalibrationGrid)Find("iatGrid");
+            if(!iat.Visible||iat.ColumnCount!=12||iat.RowCount!=2||(decimal)iat.At(0,0).Value! !=12||
+                (decimal)iat.At(6,0).Value! !=-2.2m||(decimal)iat.At(11,0).Value! !=-8||
+                (decimal)iat.At(11,1).Value! !=110||iat.Parent is not TableFrame)
                 throw new InvalidOperationException("IAT curve");
             Capture(form,Path.Combine(directory,code+"-iat.png"));
             SelectSetting("tempUnit",1);
-            if((decimal)iat[2,1].Value! !=32)throw new InvalidOperationException("IAT Fahrenheit");
+            if((decimal)iat.At(2,1).Value! !=32)throw new InvalidOperationException("IAT Fahrenheit");
             SelectSetting("tempUnit",0);
-            if((decimal)iat[2,1].Value! !=0)throw new InvalidOperationException("IAT Celsius");
+            if((decimal)iat.At(2,1).Value! !=0)throw new InvalidOperationException("IAT Celsius");
             var slot=(StartWindow.AxisButton)Find("iatExtraYSlot");
             StartWindow.CheckChannels();slot.AddSource("RPM");slot.AddLayer();
             SelectSetting("iatExtraLayer",1);
@@ -2923,8 +2923,8 @@ internal static class StartChecks
             }
             foreach(var name in new[]{"revValue28","revValue64","bcValue9","bcValue14","oilRpm0","deadV0","sec_stageVolts4","angleR0","wu4x0","wu10y0"})
                 if(Find(name).ContextMenuStrip?.Name!="axisMenu")throw new InvalidOperationException("Axis menu: "+name);
-            var primeGrid=(DataGridView)Find("primeGrid");
-            if(!Find("primePage").Visible || !primeGrid.Visible || (decimal)primeGrid[7,0].Value! !=10 || Inj("manualPump").Visible)
+            var primeGrid=(CalibrationGrid)Find("primeGrid");
+            if(!Find("primePage").Visible || !primeGrid.Visible || (decimal)primeGrid.At(7,0).Value! !=10 || Inj("manualPump").Visible)
                 throw new InvalidOperationException("Prime defaults");
             Capture(form,Path.Combine(directory,code+"-priming.png"));
             SelectSetting("primeMode14",0);SelectSetting("primeMode20",1);
@@ -3025,7 +3025,7 @@ internal static class StartChecks
                 if(((NumericUpDown)restored.Controls.Find("accExtraY5",true).Single()).Value!=100)
                     throw new InvalidOperationException("Acceleration channel persistence");
                 nav.SelectedNode=nav.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="Baro Trim");Application.DoEvents();
-                if((decimal)((DataGridView)restored.Controls.Find("baroGrid",true).Single())[7,1].Value! !=120)throw new InvalidOperationException("Baro persistence");
+                if((decimal)((CalibrationGrid)restored.Controls.Find("baroGrid",true).Single()).At(7,1).Value! !=120)throw new InvalidOperationException("Baro persistence");
                 restored.Close();
             }
             using var reopened = new StartWindow(start, code,Preferences.Load(path),path);
