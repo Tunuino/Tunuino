@@ -7,7 +7,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings, IgnitionCorrection, IgnitionIdle, IgnitionAcc, CylinderTrim, KnockSensors, KnockSensing, KnockControl, IdleTarget, IdleSettings, OutputConfig, OutputModes, OpenBoost, BoostPid, BoostSolenoids, BoostTargets, AntiLag, Launch, RollingLaunch, Shiftcut, ThrottleBlip, PowerManagement, SpeedGear, WheelSetup, SensorSetup, SpeedLimit, DistanceCounters, TractionSetup, TargetSlip, CanSettings, CanModules, CanProtocols, ObdInput, CanAnalyzer, CanTest, CanInput, CanOutput, SensorCalibration, FilterCodes, InternalOutputs, MathChannels, BitBuilder, RateChange, ScriptCode, ScriptInputs, ScriptOutputs, ScriptValues, UserTables, TriggerHome, LambdaSensors, PulseInputs, AnalogInputs, Accelerometer, EgtSensors, AirCon, Alternator, AntiLagSolenoid, Bsd, PowerHold, PumpRelay, PumpPwm, StarterMotor, LambdaRelay, LinOutput, PwmTest, Speedometer, SyncPulse, TdcPulse, BlipSolenoid, WaterMeth, NitrousPurge, EcuErrors, InjectionTest, CylinderShutoff, TriggerLogger, TriggerScope }
+    internal enum HelpTopic { Engine, Logging, Wireless, Firmware, Rev, Boost, Lean, Egt, Warning, Advanced, OilCut, Injection, Secondary, Warmup, Priming, Iat, Acceleration, Baro, Lambda, Adaptation, Overrun, EgtCorrection, CylinderAdjustments, FuelUsage, IgnitionSettings, IgnitionCorrection, IgnitionIdle, IgnitionAcc, CylinderTrim, KnockSensors, KnockSensing, KnockControl, IdleTarget, IdleSettings, OutputConfig, OutputModes, OpenBoost, BoostPid, BoostSolenoids, BoostTargets, AntiLag, Launch, RollingLaunch, Shiftcut, ThrottleBlip, PowerManagement, SpeedGear, WheelSetup, SensorSetup, SpeedLimit, DistanceCounters, TractionSetup, TargetSlip, CanSettings, CanModules, CanProtocols, ObdInput, CanAnalyzer, CanTest, CanInput, CanOutput, SensorCalibration, FilterCodes, InternalOutputs, MathChannels, BitBuilder, RateChange, ScriptCode, ScriptInputs, ScriptOutputs, ScriptValues, UserTables, TriggerHome, LambdaSensors, PulseInputs, AnalogInputs, Accelerometer, EgtSensors, AirCon, Alternator, AntiLagSolenoid, Bsd, PowerHold, PumpRelay, PumpPwm, StarterMotor, LambdaRelay, LinOutput, PwmTest, Speedometer, SyncPulse, TdcPulse, BlipSolenoid, WaterMeth, NitrousPurge, EcuErrors, InjectionTest, CylinderShutoff, TriggerLogger, TriggerScope, ProblemAin, ProblemOrder, ProblemSecondary, ProblemOutput, ProblemPulse, ProblemSpark }
 
     internal static string TopicFile(HelpTopic topic)=>topic switch {
         HelpTopic.Engine=>"settings-configuration-engine_settings.html",
@@ -24,6 +24,12 @@ internal sealed partial class StartWindow
         HelpTopic.Injection=>"settings-fuel-fuel_inj_general.html",
         HelpTopic.BoostSolenoids=>"settings-boost_control-closed_loop_solenoids.html",
         HelpTopic.CanAnalyzer=>"settings-can-tools-analyzer.html",
+        HelpTopic.ProblemAin=>"settings-diagnostics-tune_problems-ain_class_used_on_2_inputs.html",
+        HelpTopic.ProblemOrder=>"settings-diagnostics-tune_problems-invalid_engine_firing_order.html",
+        HelpTopic.ProblemSecondary=>"settings-diagnostics-tune_problems-no_secondary_injector_outputs_set.html",
+        HelpTopic.ProblemOutput=>"settings-diagnostics-tune_problems-output_function_used_on_more_than_4_outputs.html",
+        HelpTopic.ProblemPulse=>"settings-diagnostics-tune_problems-pulse_function_used_on_2_inputs.html",
+        HelpTopic.ProblemSpark=>"settings-diagnostics-tune_problem-1cyl_wastedspark.html",
         HelpTopic.TriggerScope=>"settings-diagnostics-trigger_oscilloscope.html",
         HelpTopic.TriggerLogger=>"settings-diagnostics-trigger_logger.html",
         HelpTopic.CylinderShutoff=>"settings-diagnostics-temporary_cylinder_shutoff.html",

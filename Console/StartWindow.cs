@@ -619,15 +619,34 @@ internal sealed partial class StartWindow : Form
                 openNode.Remove();
             }
         }
+        var tuneCount=(ComboBox)editor.Controls.Find("count",true).Single();
+        var tuneType=(ComboBox)igPage.Controls.Find("igType",true).Single();
+        var tuneOrder=Enumerable.Range(0,12).Select(n=>(ComboBox)editor.Controls.Find("fire"+n,true).Single()).ToArray();
+        var tuneAnalog=new string[AnalogPins.Length];
+        var tunePulse=new string[PulsePins.Length];
+        for(int i=0;i<tunePulse.Length;i++){
+            int id=PulseIndex(PulsePins[i],SavedSetting($"pulse-input-{i+1}.json","pulseFunction"));
+            tunePulse[i]=id>0?PulseFunctions[id]:"";
+        }
+        for(int i=0;i<tuneAnalog.Length;i++){
+            string path=$"analog-input-{i+1}.json";
+            decimal id=SavedSetting(path,"aiFunction");
+            tuneAnalog[i]=SavedSetting(path,"aiMode")==0&&id>0&&id<AnalogFunctions.Length?AnalogFunctions[(int)id]:"";
+        }
+        void ValidateTune()=>showProblem(CheckTune(stagedEnabled,outputAssignments,tuneAnalog,tunePulse,
+            tuneOrder.Take(tuneCount.SelectedIndex+1).Select(c=>c.SelectedIndex+1).ToArray(),
+            tuneType.SelectedIndex==2,L("tp8"),L("tp9")));
+        foreach(var field in tuneOrder.Append(tuneCount).Append(tuneType))
+            field.SelectedIndexChanged+=(_,_)=>ValidateTune();
         void RefreshAssignments(){
             RefreshOutputMenus();
-            showProblem(stagedEnabled&&!outputAssignments.Any(p=>p.Key.StartsWith("INJ",StringComparison.Ordinal)&&p.Value.StartsWith("Secondary injector ",StringComparison.Ordinal)));
+            ValidateTune();
         }
         var outputPage=BuildOutputConfig(RefreshAssignments);
         var outputNode=outputs.Nodes.Add(outputPage.Text);
         var modesPage=BuildOutputModes();
         var modesNode=outputs.Nodes.Add(modesPage.Text);
-        RefreshOutputMenus();
+        RefreshAssignments();
         void ShowStaged(bool enabled){
             stagedEnabled=enabled;RefreshAssignments();
             if(enabled && stagedNode.Parent==null)fuelGroup.Nodes.Insert(1,stagedNode);
@@ -772,6 +791,7 @@ internal sealed partial class StartWindow : Form
         for(int n=1;n<=PulsePins.Length;n++)pulseInputsGroup.Nodes.Add($"Pulse {n}");
         var pulseInputsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
         void UpdatePulseMenus(int n,string value){
+            tunePulse[n-1]=value==PulseFunctions[0]?"":value;ValidateTune();
             bool assigned=value=="BMW BSD bus 1 Input";
             if(assigned)bsdInputs.Add(n);else bsdInputs.Remove(n);
             bool keyAssigned=value=="Ignition key";
@@ -805,6 +825,13 @@ internal sealed partial class StartWindow : Form
             analogInputsHost.Visible=next!=0;
             if(next==0)return;
             var content=OpenBoostPage(analogInput:next);
+            var modeA=(ComboBox)content.Controls.Find("aiMode",true).Single();
+            var funcA=(ComboBox)content.Controls.Find("aiFunction",true).Single();
+            void ReadAnalog(object? sender,EventArgs args){
+                tuneAnalog[next-1]=modeA.SelectedIndex==0&&funcA.SelectedIndex>0?funcA.Text:"";
+                ValidateTune();
+            }
+            modeA.SelectedIndexChanged+=ReadAnalog;funcA.SelectedIndexChanged+=ReadAnalog;
             analogInputsHost.Controls.Add(content);
             content.Visible=true;
         }

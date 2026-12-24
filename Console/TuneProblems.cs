@@ -2,7 +2,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    private Panel TuneProblemsPage(Panel header,Label connection,Label brand,Action navigate,out Action<bool> showProblem)
+    private Panel TuneProblemsPage(Panel header,Label connection,Label brand,Action navigate,out Action<List<TuneIssue>> showProblem)
     {
         var alert=new Button {
             Name="configurationAlert",Text=L("tp2"),FlatStyle=FlatStyle.Flat,
@@ -42,7 +42,7 @@ internal sealed partial class StartWindow
         };
         box.Resize+=(_,_)=>box.Invalidate();
         var grid=new DataGridView {
-            Name="tuneProblemList",Dock=DockStyle.Fill,ReadOnly=true,
+            Name="tuneProblemList",Left=18,Top=24,ReadOnly=true,
             AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
             RowHeadersVisible=false,BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,
             AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells,
@@ -57,29 +57,57 @@ internal sealed partial class StartWindow
             DataGridViewColumn col=i==3?new DataGridViewButtonColumn {Text=L("tp7"),UseColumnTextForButtonValue=true}:new DataGridViewTextBoxColumn();
             col.HeaderText=L("tp"+(4+i));
             col.SortMode=DataGridViewColumnSortMode.NotSortable;
-            col.FillWeight=new float[]{27,47,14,12}[i];
+            col.FillWeight=new float[]{226,391,122,110}[i];
             col.MinimumWidth=new int[]{130,185,76,68}[i];
             grid.Columns.Add(col);
         }
         grid.CellContentClick+=(_,e)=>{
             if(e.RowIndex>=0 && e.ColumnIndex==3)
-                MessageBox.Show(this,L("tp10"),L("tp8"),MessageBoxButtons.OK,MessageBoxIcon.Information);
+                if(grid.Rows[e.RowIndex].Tag is HelpTopic topic)OpenDocumentation(topic);
         };
         box.Controls.AddRange([grid,caption]);
         page.Controls.AddRange([box,title]);
-        showProblem=active=>{
-            blink.Stop();
-            hasProblem=active;
+        void Fit()=>grid.Size=new Size(Math.Clamp(box.ClientSize.Width-32,1,849),Math.Max(1,box.ClientSize.Height-36));
+        box.Resize+=(_,_)=>Fit();Fit();
+        List<TuneIssue> previous=new();
+        showProblem=issues=>{
+            if(previous.SequenceEqual(issues))return;
+            previous=issues;
+            grid.Rows.Clear();
+            foreach(var issue in issues){
+                int row=grid.Rows.Add(issue.Title,issue.Description,"",L("tp7"));
+                grid.Rows[row].Tag=issue.Topic;
+            }
+            grid.ClearSelection();
+            if(hasProblem==(issues.Count!=0))return;
+            hasProblem=issues.Count!=0;
             AlignAlert();
             alert.ForeColor=Color.Red;
-            alert.Visible=active;
-            grid.Rows.Clear();
-            if(active){
-                grid.Rows.Add(L("tp8"),L("tp9")," ",L("tp7"));
-                grid.ClearSelection();
-                blink.Start();
-            }
+            alert.Visible=hasProblem;
+            blink.Enabled=hasProblem;
         };
         return page;
+    }
+
+    internal sealed record TuneIssue(HelpTopic Topic,string Title,string Description);
+    internal static List<TuneIssue> CheckTune(bool staged,IDictionary<string,string> outputs,
+        string[] analog,string[] pulses,int[] order,bool wasted,string stagedTitle,string stagedText)
+    {
+        var issues=new List<TuneIssue>();
+        if(staged&&!outputs.Any(p=>p.Key.StartsWith("INJ",StringComparison.Ordinal)&&p.Value.StartsWith("Secondary injector ",StringComparison.Ordinal)))
+            issues.Add(new(HelpTopic.ProblemSecondary,stagedTitle,stagedText));
+        if(!order.OrderBy(n=>n).SequenceEqual(Enumerable.Range(1,order.Length)))
+            issues.Add(new(HelpTopic.ProblemOrder,"Invalid engine firing order","Each cylinder must appear exactly once in the firing order."));
+        if(wasted&&order.Length==1)
+            issues.Add(new(HelpTopic.ProblemSpark,"Wasted spark not supported on 1 cylinder engines","Check the ignition system type in Ignition settings."));
+        void CheckInputs(string[] functions,string bank,string title,HelpTopic topic){
+            foreach(var group in functions.Select((value,i)=>(value,i)).Where(x=>!string.IsNullOrEmpty(x.value)).GroupBy(x=>x.value).Where(g=>g.Count()>1))
+                issues.Add(new(topic,title,group.Key+" is assigned to "+string.Join(", ",group.Select(x=>bank+" "+(x.i+1)))+"."));
+        }
+        CheckInputs(analog,"AIN","AIN class used on 2 inputs",HelpTopic.ProblemAin);
+        CheckInputs(pulses,"Pulse","Pulse function used on 2 inputs",HelpTopic.ProblemPulse);
+        foreach(var group in outputs.Where(p=>p.Value is not ("Disabled" or "Injector output" or "Ignition output")).GroupBy(p=>p.Value).Where(g=>g.Count()>4))
+            issues.Add(new(HelpTopic.ProblemOutput,"Output function used on more than 4 outputs",group.Key+" is assigned to "+string.Join(", ",group.Select(p=>p.Key))+"."));
+        return issues;
     }
 }
