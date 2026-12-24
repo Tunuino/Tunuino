@@ -2312,8 +2312,10 @@ internal static class StartChecks
                     summaryGrid[2,0].Value?.ToString()!="Intake air temperature sensor (IAT)")throw new InvalidOperationException("Summary defaults");
                 Capture(form,Path.Combine(directory,"input-summary.png"));
                 var scriptRow=summaryGrid.Items.Single(r=>r.Values[0]=="Script controlled AIN Function 12");
-                typeof(ReportGrid).GetMethod("OnCellContentClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,[typeof(DataGridViewCellEventArgs)],null)!
-                    .Invoke(summaryGrid,[new DataGridViewCellEventArgs(3,scriptRow.Index)]);
+                var actionPosition=new SourceGrid.Position(summaryGrid.Items.IndexOf(scriptRow)+1,3);
+                var actionRect=summaryGrid.PositionToRectangle(actionPosition);
+                typeof(ReportGrid).GetMethod("OnMouseClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,[typeof(MouseEventArgs)],null)!
+                    .Invoke(summaryGrid,[new MouseEventArgs(MouseButtons.Left,1,actionRect.Left+5,actionRect.Top+5,0)]);
                 VisitScript(1);
                 if(FilterPick("usAIN12").SelectedIndex!=0)throw new InvalidOperationException("Summary disable");
                 tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
