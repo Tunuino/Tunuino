@@ -118,6 +118,7 @@ internal sealed partial class StartWindow
     private Action<string,string>? assignOutput;
     internal HelpTopic OutputHelpTopic(string id)=>
         outputAssignments.GetValueOrDefault(id) is "Sync Pulse Output 1 [GEN2 only]" or "Sync Pulse Output 2 [GEN2 only]"?HelpTopic.SyncPulse:
+        outputAssignments.GetValueOrDefault(id)=="Throttle blip solenoid"?HelpTopic.BlipSolenoid:
         outputAssignments.GetValueOrDefault(id)=="TDC Pulse"?HelpTopic.TdcPulse:
         outputAssignments.GetValueOrDefault(id)=="Speedometer output"?HelpTopic.Speedometer:
         outputAssignments.GetValueOrDefault(id)=="PWM test (20Hz 50%)"?HelpTopic.PwmTest:

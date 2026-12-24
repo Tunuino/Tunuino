@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse&&t!=StartWindow.HelpTopic.TdcPulse).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd&&t!=StartWindow.HelpTopic.PowerHold&&t!=StartWindow.HelpTopic.PumpRelay&&t!=StartWindow.HelpTopic.PumpPwm&&t!=StartWindow.HelpTopic.StarterMotor&&t!=StartWindow.HelpTopic.LambdaRelay&&t!=StartWindow.HelpTopic.LinOutput&&t!=StartWindow.HelpTopic.PwmTest&&t!=StartWindow.HelpTopic.Speedometer&&t!=StartWindow.HelpTopic.SyncPulse&&t!=StartWindow.HelpTopic.TdcPulse&&t!=StartWindow.HelpTopic.BlipSolenoid).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1413,14 +1413,19 @@ internal static class StartChecks
                 if(Find("scIgnValue").Visible||Find("scRpm").Visible)throw new InvalidOperationException("Shiftcut disabled");
                 tree.SelectedNode=tree.Nodes[0];
                 if(sport.Nodes.Count!=5)throw new InvalidOperationException("Blip visible without output");
+                tree.SelectedNode=tree.Nodes[12].Nodes[0];Application.DoEvents();
+                var blipOutputCount=tree.Nodes[12].Nodes.Count;
                 form.AssignOutput("GP1","Throttle blip solenoid");
+                if(tree.Nodes[12].Nodes.Count!=blipOutputCount||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.BlipSolenoid||
+                    StartWindow.TopicFile(form.OutputHelpTopic("GP1"))!="output_functions-blip_valve.html"||Find("outTestGP1").Enabled)
+                    throw new InvalidOperationException("Blip solenoid output/help");
                 if(sport.Nodes.Count!=6||sport.Nodes[4].Text!="Throttle Blip")throw new InvalidOperationException("Blip output");
                 tree.SelectedNode=sport.Nodes[4];Application.DoEvents();
                 var tbPage=Find("blipPage");
                 var tbScroll=tbPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
                 if(Find("tbAir").Visible||!HelpIcons(tbPage).Any()||HelpIcons(tbPage).Any(c=>c.Name!="topicHelpThrottleBlip"))throw new InvalidOperationException("Blip default/help");
                 SelectSetting("tbEnable",1);
-                if(TargetValue("tbTps")!=15||Find("tbGears").Visible||!Find("tbTargetGrid").Visible)throw new InvalidOperationException("Blip defaults");
+                if(Find("tbAir").Text!="E-Throttle"||TargetValue("tbDelay")!=0||TargetValue("tbTps")!=15||Find("tbGears").Visible||!Find("tbTargetGrid").Visible)throw new InvalidOperationException("Blip defaults");
                 Capture(form,Path.Combine(directory,"blip.png"));
                 SelectSetting("tbEnable",2);SelectSetting("tbFeedback",1);SelectSetting("tbMatch",1);
                 if(TargetValue("tbRatio6")!=.8m||Find("tbRatio7").Visible)throw new InvalidOperationException("Blip gear defaults");
@@ -1430,7 +1435,7 @@ internal static class StartChecks
                     for(int gearTb=1;gearTb<=8;gearTb++)if(Find("tbRatio"+gearTb).Visible!=(gearTb<=countTb))throw new InvalidOperationException("Blip ratios");
                 }
                 SelectSetting("tbAir",0);
-                if(Find("tbTargetGrid").Visible||!Find("tbTimeGrid").Visible)throw new InvalidOperationException("Blip solenoid");
+                if(Find("tbAir").Text!="Solenoid output"||Find("tbTargetGrid").Visible||!Find("tbTimeGrid").Visible)throw new InvalidOperationException("Blip solenoid");
                 Capture(form,Path.Combine(directory,"blip-match.png"));
                 SelectSetting("tbAir",1);
                 foreach(var tbId in new[]{"tbTime","tbTarget"}){
