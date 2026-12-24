@@ -687,6 +687,8 @@ internal sealed partial class StartWindow : Form
         }
         var accelerometerNode=inputsGroup.Nodes.Add("Accelerometer");
         var accelerometerPage=OpenBoostPage(accelerometer:true);
+        var egtSensorsNode=inputsGroup.Nodes.Add("EGT sensors");
+        var egtSensorsPage=OpenBoostPage(egtSensors:true);
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
             if(pdms.Contains(e.Node)||keypads.Contains(e.Node)){e.Cancel=true;return;}
@@ -755,6 +757,7 @@ internal sealed partial class StartWindow : Form
             SelectPulseInput();
             SelectAnalogInput();
             accelerometerPage.Visible=tree.SelectedNode==accelerometerNode;
+            egtSensorsPage.Visible=tree.SelectedNode==egtSensorsNode;
             summaryPage.Visible=tree.SelectedNode==summaryNode;
             supplyPage.Visible=tree.SelectedNode==supplyNode;
             triggerHomePage.Visible=tree.SelectedNode==triggerHomeNode;
@@ -835,6 +838,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(pulseInputsHost);
         Controls.Add(analogInputsHost);
         Controls.Add(accelerometerPage);
+        Controls.Add(egtSensorsPage);
         Controls.Add(summaryPage);
         Controls.Add(supplyPage);
         Controls.Add(triggerHomePage);

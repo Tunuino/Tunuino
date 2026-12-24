@@ -87,6 +87,14 @@ internal sealed partial class StartWindow
                     if(v.GetValueOrDefault("aiLatch")==3)Include("aiDigital2",AnalogDigital);
                 }
             });
+            Source("egt-sensors",(v,add)=>{
+                for(int i=1;i<=8;i++){
+                    string key="egtInput"+i;
+                    decimal role=v.GetValueOrDefault(key);
+                    if(role is 1 or 2)add(key,$"EGT input {i}",role==1?"EGT Sensor":"User input",
+                        v.GetValueOrDefault(key+"Type")==1?"Type N":"Type K");
+                }
+            });
             for(int i=1;i<=PulsePins.Length;i++)Source($"pulse-input-{i}",(v,add)=>{
                 var pin=PulsePins[i-1];
                 int id=PulseIndex(pin,v.GetValueOrDefault("pulseFunction"));

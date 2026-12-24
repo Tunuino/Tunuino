@@ -1662,7 +1662,7 @@ internal static class StartChecks
                     ((NumericUpDown)Find("ut18ExtraValue1")).Value!=10m)throw new InvalidOperationException("User table persistence");
                 tree.SelectedNode=tree.Nodes[0];advanced.Collapse();
                 var inputNodes=tree.Nodes[11];
-                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=7||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
+                if(inputNodes.Text!="Inputs"||inputNodes.Nodes.Count!=8||inputNodes.Nodes[0].Text!="Input Summary")throw new InvalidOperationException("Input navigation");
                 inputNodes.Expand();tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
                 var summaryGrid=(DataGridView)Find("usedInputs");
                 if(!summaryGrid.Visible||summaryGrid.Columns.Count!=4||!summaryGrid.ReadOnly||
@@ -1853,6 +1853,40 @@ internal static class StartChecks
                 if(((NumericUpDown)Find("accQX")).Value!=-.707m)throw new InvalidOperationException("Rotation cancel");
                 CheckRotationDialog(true);
                 if(((NumericUpDown)Find("accQX")).Value!=.924m)throw new InvalidOperationException("Rotation save");
+                tree.SelectedNode=inputNodes.Nodes[7];Application.DoEvents();
+                if(inputNodes.Nodes[7].Text!="EGT sensors"||FilterPick("egtSensorFilter").Items.Count!=4||
+                    FilterPick("egtSensorCheck").Text!="Disable"||FilterPick("egtSensorCalibration").Text!="Default")
+                    throw new InvalidOperationException("EGT sensor defaults");
+                Capture(form,Path.Combine(directory,"egt-sensors.png"));
+                for(int n=1;n<=8;n++){
+                    string key="egtInput"+n;
+                    var roleBox=FilterPick(key);
+                    if(roleBox.Text!="Not used"||Find(key+"Type").Visible||Find(key+"Gain").Visible)
+                        throw new InvalidOperationException("Unused EGT "+n);
+                    roleBox.SelectedIndex=1;
+                    if(!Find(key+"Type").Visible||FilterPick(key+"Type").Items.Count!=2||Find(key+"Name").Visible)
+                        throw new InvalidOperationException("EGT thermocouple "+n);
+                    roleBox.SelectedIndex=2;
+                    if(!Find(key+"Name").Visible||!Find(key+"Class").Visible||FilterPick(key+"Class").Items.Count!=9)
+                        throw new InvalidOperationException("EGT user input "+n);
+                    roleBox.SelectedIndex=n==1?1:n==2?2:0;
+                }
+                FilterPick("egtInput2Type").SelectedIndex=1;
+                Find("egtInput2Name").Text="Test";
+                FilterPick("egtSensorCheck").SelectedIndex=1;
+                FilterPick("egtSensorFilter").SelectedIndex=3;
+                FilterPick("egtSensorCalibration").SelectedIndex=1;
+                if(!Find("egtCommonOffset").Visible||Find("egtInput1Offset").Visible)
+                    throw new InvalidOperationException("Common EGT offset");
+                FilterPick("egtSensorCalibration").SelectedIndex=2;
+                if(Find("egtCommonOffset").Visible||!Find("egtInput1Offset").Visible||!Find("egtInput2Gain").Visible||
+                    Find("egtInput3Gain").Visible||((NumericUpDown)Find("egtInput2Gain")).Value!=100)
+                    throw new InvalidOperationException("Individual EGT calibration");
+                ((NumericUpDown)Find("egtInput2Gain")).Value=101.5m;
+                Capture(form,Path.Combine(directory,"egt-individual.png"));
+                tree.SelectedNode=inputNodes.Nodes[0];Application.DoEvents();
+                if(!summaryGrid.Rows.Cast<DataGridViewRow>().Any(r=>r.Cells[0].Value?.ToString()=="EGT input 2"&&r.Cells[2].Value?.ToString()=="Type N"))
+                    throw new InvalidOperationException("EGT summary");
                 tree.SelectedNode=tree.Nodes[0];inputNodes.Collapse();advanced.Collapse();
             }
             var fuelNodes=tree.Nodes[3].Nodes;
