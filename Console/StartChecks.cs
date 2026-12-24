@@ -142,10 +142,21 @@ internal static class StartChecks
                         throw new InvalidOperationException("Submenu first frame "+p.Name+" "+p.Bounds+" expected "+viewport.ClientRectangle);
                 }};
             if(code=="en"){
+                var prepared=new Dictionary<string,long>();
+                form.RecordPreparation=(name,ms)=>prepared.Add(name,ms);
                 var warmTime=System.Diagnostics.Stopwatch.StartNew();
                 for(int tick=1;tick<=24;tick++){
-                    if(tick is 4 or 11 or 18)form.WarmTable(tick==4?0:tick==11?1:2);
-                    if(tick>=18)form.PreparePages(16);
+                    int index=StartWindow.StartupPage(tick);
+                    if(index>=0)form.WarmTable(index);
+                    int slack=tick*30-(int)warmTime.ElapsedMilliseconds;
+                    if(tick>=18&&slack>3)form.PreparePages(Math.Min(16,slack));
+                }
+                form.RecordPreparation=null;
+                if(prepared.Count!=6)throw new InvalidOperationException("Missing startup editor");
+                foreach(var entry in prepared)File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared editor {entry.Key} {entry.Value} ms\n");
+                foreach(var name in new[]{"openBoostPage","powerPage","stagedPage"}){
+                    var target=viewport.Controls.Find(name,true).Single();
+                    if(target.Visible||!target.IsHandleCreated)throw new InvalidOperationException("Preparation "+name);
                 }
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared handles {form.PreparedHandles} USER {form.UserObjects}\n");
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Startup tables {warmTime.ElapsedMilliseconds} ms\n");
@@ -3047,6 +3058,8 @@ internal static class StartChecks
             if(firstVisits.Count>0){
                 var ordered=firstVisits.Values.OrderBy(t=>t.ms).ToArray();
                 var results=$"First selections {ordered.Length}, median {ordered[ordered.Length/2].ms} ms, p95 {ordered[(ordered.Length-1)*95/100].ms} ms, USER {form.UserObjects}\n";
+                foreach(var visit in ordered.Where(v=>v.path.EndsWith("Open loop Boost")||v.path.EndsWith("Power management")||v.path.EndsWith("Staged injection")))
+                    results+=$"Target submenu {visit.ms} ms {visit.path}\n";
                 foreach(var visit in ordered.AsEnumerable().Reverse().Take(8))results+=$"Slowest submenu {visit.ms} ms {visit.path}\n";
                 File.AppendAllText(Path.Combine(directory,"navigation.txt"),results);
             }

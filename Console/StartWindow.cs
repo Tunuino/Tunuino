@@ -6,6 +6,10 @@ internal sealed partial class StartWindow : Form
 {
     private readonly Panel workspace=new(){Dock=DockStyle.Fill,Name="pageViewport"};
     private Action<int>? warmTable;
+    internal Action<string,long>? RecordPreparation;
+    internal static int StartupPage(int tick)=>tick switch{
+        2=>0,6=>1,10=>2,14=>3,18=>4,22=>5,_=>-1
+    };
     internal void WarmTable(int index)=>warmTable?.Invoke(index);
     int tableHits;
     private static readonly Color Canvas = Color.FromArgb(12, 12, 14);
@@ -174,12 +178,12 @@ internal sealed partial class StartWindow : Form
         var openNode=new TreeNode(OpenBoostTitle());
         openBoost.VisibleChanged+=(_,_)=>{
             if(openBoost.Visible){
-                if(openBoost.Controls.Count==0 && !recentEditors.Restore(openBoost)){
+                if(openBoost.Controls.Count==0){
                     var editorPage=OpenBoostPage();
                     openBoost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(openBoost.Controls.Count>0)recentEditors.Park(openBoost);
+            }
         };
         var pidBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var pidNode=new TreeNode(PidBoostTitle());
@@ -281,12 +285,12 @@ internal sealed partial class StartWindow : Form
         var powerNode=motorsport.Nodes.Add("Power management");
         powerHost.VisibleChanged+=(_,_)=>{
             if(powerHost.Visible){
-                if(powerHost.Controls.Count==0 && !recentEditors.Restore(powerHost)){
+                if(powerHost.Controls.Count==0){
                     var editorPage=OpenBoostPage(power:true);
                     powerHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }else if(powerHost.Controls.Count>0)recentEditors.Park(powerHost);
+            }
         };
         speedGearHost.VisibleChanged+=(_,_)=>{
             if(speedGearHost.Visible){
@@ -913,10 +917,16 @@ internal sealed partial class StartWindow : Form
         }
         warmTable=index=>{
             if(IsDisposed || !page.Visible || tree.SelectedNode!=home || RecentEditors.Objects(1)>7300 || RecentEditors.Objects(0)>7300)return;
-            EnsureTable(index);
-            var host=mainTables[index];
-            host.Visible=true;
-            host.Visible=false;
+            // The six persistent editors are sized and mounted while the launch
+            // panel covers the window. Do not select nodes or change availability.
+            if(index<0||index>5)return;
+            var timing=System.Diagnostics.Stopwatch.StartNew();
+            if(index<3)EnsureTable(index);
+            Control host=index switch{3=>openBoost,4=>powerHost,5=>stagedPage,_=>mainTables[index]};
+            host.Bounds=workspace.ClientRectangle;
+            try{host.Visible=true;}
+            finally{host.Visible=false;}
+            RecordPreparation?.Invoke(index switch{3=>"Open loop Boost",4=>"Power management",5=>"Staged injection",_=>"Main "+index},timing.ElapsedMilliseconds);
         };
         int tableKey=0, pumpKey=0;
         void ShowPage(Control panel,bool show){
