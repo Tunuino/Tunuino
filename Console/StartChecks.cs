@@ -123,7 +123,7 @@ internal static class StartChecks
                 }
             }
             var helpIcons=HelpIcons(form).ToArray();
-            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid).Select(t=>"topicHelp"+t).ToHashSet();
+            var expectedTopics=Enum.GetValues<StartWindow.HelpTopic>().Where(t=>t!=StartWindow.HelpTopic.OpenBoost&&t!=StartWindow.HelpTopic.BoostPid&&t!=StartWindow.HelpTopic.BoostTargets&&t!=StartWindow.HelpTopic.AntiLag&&t!=StartWindow.HelpTopic.Launch&&t!=StartWindow.HelpTopic.RollingLaunch&&t!=StartWindow.HelpTopic.Shiftcut&&t!=StartWindow.HelpTopic.ThrottleBlip&&t!=StartWindow.HelpTopic.PowerManagement&&t!=StartWindow.HelpTopic.SpeedGear&&t!=StartWindow.HelpTopic.WheelSetup&&t!=StartWindow.HelpTopic.SensorSetup&&t!=StartWindow.HelpTopic.SpeedLimit&&t!=StartWindow.HelpTopic.DistanceCounters&&t!=StartWindow.HelpTopic.TractionSetup&&t!=StartWindow.HelpTopic.TargetSlip&&t!=StartWindow.HelpTopic.CanSettings&&t!=StartWindow.HelpTopic.ObdInput&&t!=StartWindow.HelpTopic.CanAnalyzer&&t!=StartWindow.HelpTopic.CanTest&&t!=StartWindow.HelpTopic.CanInput&&t!=StartWindow.HelpTopic.CanOutput&&t!=StartWindow.HelpTopic.SensorCalibration&&t!=StartWindow.HelpTopic.FilterCodes&&t!=StartWindow.HelpTopic.InternalOutputs&&t!=StartWindow.HelpTopic.MathChannels&&t!=StartWindow.HelpTopic.BitBuilder&&t!=StartWindow.HelpTopic.RateChange&&t!=StartWindow.HelpTopic.ScriptCode&&t!=StartWindow.HelpTopic.ScriptInputs&&t!=StartWindow.HelpTopic.ScriptOutputs&&t!=StartWindow.HelpTopic.ScriptValues&&t!=StartWindow.HelpTopic.UserTables&&t!=StartWindow.HelpTopic.PulseInputs&&t!=StartWindow.HelpTopic.AnalogInputs&&t!=StartWindow.HelpTopic.Alternator&&t!=StartWindow.HelpTopic.AntiLagSolenoid&&t!=StartWindow.HelpTopic.Bsd).Select(t=>"topicHelp"+t).ToHashSet();
             if(!expectedTopics.SetEquals(helpIcons.Select(c=>c.Name)))
                 throw new InvalidOperationException("Unmapped help topics: "+string.Join(",",helpIcons.Select(c=>c.Name).Distinct()));
             form.WindowState = FormWindowState.Normal;
@@ -1844,6 +1844,28 @@ internal static class StartChecks
                 var pinMap=StartWindow.PulsePins.Concat(StartWindow.AnalogPins).ToArray();
                 if(pinMap.Select(pin=>pin.Gpio).Distinct().Count()!=23||pinMap.Select(pin=>pin.Connector).Distinct().Count()!=23)
                     throw new InvalidOperationException("Duplicate Proteus input");
+                form.AssignOutput("GP1","BMW BSD Bus 1 Output");
+                if(inputNodes.Nodes.Count!=8||form.OutputHelpTopic("GP1")!=StartWindow.HelpTopic.Bsd)throw new InvalidOperationException("BSD output");
+                form.AssignOutput("GP1","Disabled");
+                tree.SelectedNode=pulses.Nodes[2];Application.DoEvents();
+                FilterPick("pulseFunction").SelectedItem="BMW BSD bus 1 Input";Application.DoEvents();
+                tree.SelectedNode=inputNodes.Nodes.Cast<TreeNode>().Single(n=>n.Text=="BSD Protocol Input 1");Application.DoEvents();
+                if(FilterPick("bsdOil").SelectedIndex!=0||FilterPick("bsdAlternator").SelectedIndex!=0||!Find("bsdVoltageFixed").Visible)throw new InvalidOperationException("BSD defaults");
+                FilterPick("bsdVoltageMode").SelectedIndex=1;Application.DoEvents();
+                if(Find("bsdVoltageFixed").Visible||!Find("bsdVoltageExtraValue0").Visible||Find("bsdVoltageExtraValue0").ContextMenuStrip==null)throw new InvalidOperationException("BSD table");
+                FilterPick("bsdPump").SelectedIndex=1;Application.DoEvents();
+                Capture(form,Path.Combine(directory,"bsd.png"));
+                tree.SelectedNode=tree.Nodes.Cast<TreeNode>().SelectMany(t=>t.Nodes.Cast<TreeNode>()).Single(t=>t.Text=="Waterpump Control");Application.DoEvents();
+                if(!Find("pumpHz").Visible||Find("pumpStart").Enabled||Find("pumpStop").Enabled)throw new InvalidOperationException("Pump defaults");
+                FilterPick("pumpType").SelectedIndex=3;FilterPick("pumpTargetMode").SelectedIndex=1;Application.DoEvents();
+                if(Find("pumpHz").Visible||!Find("pumpTargetExtraValue0").Visible||Find("pumpTargetExtraValue0").ContextMenuStrip==null)throw new InvalidOperationException("Pump table");
+                Capture(form,Path.Combine(directory,"bsd-pump.png"));
+                tree.SelectedNode=inputNodes.Nodes[8];Application.DoEvents();
+                if(FilterPick("bsdVoltageMode").SelectedIndex!=1)throw new InvalidOperationException("BSD persistence");
+                FilterPick("bsdPump").SelectedIndex=0;
+                tree.SelectedNode=pulses.Nodes[2];Application.DoEvents();
+                FilterPick("pulseFunction").SelectedIndex=0;Application.DoEvents();
+                if(inputNodes.Nodes.Count!=8)throw new InvalidOperationException("BSD cleanup");
                 pulses.Collapse();
                 var analogNodes=inputNodes.Nodes[5];
                 if(analogNodes.Text!="Analog Inputs"||analogNodes.Nodes.Count!=15)throw new InvalidOperationException("AIN navigation");

@@ -480,6 +480,28 @@ internal sealed partial class StartWindow : Form
         var airConPage=OpenBoostPage(airCon:true);
         var alternatorNode=new TreeNode("Alternator control");
         var alternatorHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var bsdNode=new TreeNode("BSD Protocol Input 1");
+        var pumpNode=new TreeNode("Waterpump Control");
+        var bsdHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        var pumpHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        decimal SavedSetting(string suffix,string key){
+            if(preferenceFile==null)return 0;
+            try{
+                var path=Path.ChangeExtension(preferenceFile,suffix);
+                if(File.Exists(path))return System.Text.Json.JsonSerializer.Deserialize<OpenBoostData>(File.ReadAllText(path))?.Values?.GetValueOrDefault(key)??0;
+            }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException){}
+            return 0;
+        }
+        var bsdInputs=new HashSet<int>();
+        bool pumpEnabled=SavedSetting("bsd.json","bsdPump")==1;
+        void RefreshBsd(){
+            if(bsdInputs.Count>0){
+                if(bsdNode.Parent==null)inputsGroup.Nodes.Add(bsdNode);
+            }else if(bsdNode.Parent!=null)bsdNode.Remove();
+            if(bsdInputs.Count>0&&pumpEnabled){
+                if(pumpNode.Parent==null)outputs.Nodes.Add(pumpNode);
+            }else if(pumpNode.Parent!=null)pumpNode.Remove();
+        }
         void RefreshOutputMenus(){
             bool showAlternator=outputAssignments.Values.Contains("Alternator voltage control");
             if(showAlternator&&alternatorNode.Parent==null)outputs.Nodes.Add(alternatorNode);
@@ -674,6 +696,12 @@ internal sealed partial class StartWindow : Form
         var pulseInputsGroup=inputsGroup.Nodes.Add("Pulse Inputs");
         for(int n=1;n<=PulsePins.Length;n++)pulseInputsGroup.Nodes.Add($"Pulse {n}");
         var pulseInputsHost=new Panel{Dock=DockStyle.Fill,Visible=false};
+        void UpdateBsdInput(int n,string value){
+            bool assigned=value=="BMW BSD bus 1 Input";
+            if(assigned)bsdInputs.Add(n);else bsdInputs.Remove(n);
+            pulseInputsGroup.Nodes[n-1].Text=$"Pulse {n}"+(assigned?" (BSD 1)":"");
+            RefreshBsd();
+        }
         int selectedPulseInput=0;
         void SelectPulseInput(){
             int next=tree.SelectedNode?.Parent==pulseInputsGroup?tree.SelectedNode.Index+1:0;
@@ -682,7 +710,7 @@ internal sealed partial class StartWindow : Form
             selectedPulseInput=next;
             pulseInputsHost.Visible=next!=0;
             if(next==0)return;
-            var content=OpenBoostPage(pulseInput:next);
+            var content=OpenBoostPage(pulseInput:next,pulseChanged:UpdateBsdInput);
             pulseInputsHost.Controls.Add(content);
             content.Visible=true;
         }
@@ -704,6 +732,11 @@ internal sealed partial class StartWindow : Form
         var accelerometerNode=inputsGroup.Nodes.Add("Accelerometer");
         var accelerometerPage=OpenBoostPage(accelerometer:true);
         var egtSensorsNode=inputsGroup.Nodes.Add("EGT sensors");
+        for(int n=1;n<=PulsePins.Length;n++){
+            var raw=SavedSetting($"pulse-input-{n}.json","pulseFunction");
+            if(raw==Array.IndexOf(PulseFunctions,"BMW BSD bus 1 Input"))
+                UpdateBsdInput(n,PulseFunctions[PulseIndex(PulsePins[n-1],raw)]);
+        }
         var egtSensorsPage=OpenBoostPage(egtSensors:true);
         tree.BeforeSelect += (_,e) => {
             if(transmissionGroup!=null && e.Node?.Parent==transmissionGroup){e.Cancel=true;return;}
@@ -788,6 +821,18 @@ internal sealed partial class StartWindow : Form
             solenoidsPage.Visible=tree.SelectedNode==solenoidsNode;
             modesPage.Visible=tree.SelectedNode==modesNode;
             airConPage.Visible=tree.SelectedNode==airConNode;
+            void DisplayBsd(TreeNode node,Panel host,bool pump){
+                bool selected=tree.SelectedNode==node;
+                if(selected&&host.Controls.Count==0){
+                    var editor=OpenBoostPage(bsd:!pump,waterpump:pump,pumpChanged:on=>{pumpEnabled=on;RefreshBsd();});
+                    host.Controls.Add(editor);
+                    editor.Visible=true;
+                }
+                host.Visible=selected;
+                if(!selected&&host.Controls.Count!=0)host.Controls[0].Dispose();
+            }
+            DisplayBsd(bsdNode,bsdHost,false);
+            DisplayBsd(pumpNode,pumpHost,true);
             bool viewingAlternator=tree.SelectedNode==alternatorNode;
             if(viewingAlternator&&alternatorHost.Controls.Count==0){
                 var editorPage=OpenBoostPage(alternator:true);
@@ -875,6 +920,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(solenoidsPage);
         Controls.Add(modesPage);
         Controls.Add(airConPage);
+        Controls.Add(bsdHost);Controls.Add(pumpHost);
         Controls.Add(alternatorHost);
         Controls.Add(iatPage);
         Controls.Add(primePage);
