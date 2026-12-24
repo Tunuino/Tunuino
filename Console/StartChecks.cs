@@ -187,6 +187,14 @@ internal static class StartChecks
                 throw new InvalidOperationException("Profile selection failed");
             Capture(form, Path.Combine(directory, code + "-proteus.png"));
             var tree = form.Controls.Find("navigation",true).OfType<TreeView>().Single();
+            void MeasureFirst(TreeNode node){
+                var elapsed=System.Diagnostics.Stopwatch.StartNew();
+                tree.SelectedNode=node;
+                viewport.Update();
+                Application.DoEvents();
+                if(tree.SelectedNode!=node)throw new InvalidOperationException("Selection "+node.Text);
+                if(code=="en")File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Painted submenu {node.Text} {elapsed.ElapsedMilliseconds} ms\n");
+            }
             var firstVisits=new Dictionary<TreeNode,(string path,long ms)>();
             var switching=System.Diagnostics.Stopwatch.StartNew();
             if(code=="en"){
@@ -1494,7 +1502,7 @@ internal static class StartChecks
                 var boostRoot=tree.Nodes[6];
                 if(boostRoot.Nodes.Count!=0)throw new InvalidOperationException("Unexpected boost menu");
                 form.AssignOutput("Virtual1","Boost solenoid (simple/open loop)");
-                boostRoot.Expand();tree.SelectedNode=boostRoot.Nodes[0];Application.DoEvents();
+                boostRoot.Expand();MeasureFirst(boostRoot.Nodes[0]);
                 if(!Find("ob1Grid").Visible||Find("ob2Grid").Visible||((NumericUpDown)Find("ob1Value87")).Value!=90)throw new InvalidOperationException("Boost defaults");
                 var boostHelp=HelpIcons(Find("openBoostPage")).ToArray();
                 if(boostHelp.Length==0||boostHelp.Any(c=>c.Name!="topicHelpOpenBoost"))throw new InvalidOperationException("Boost help");
@@ -1815,7 +1823,7 @@ internal static class StartChecks
                 if(Find("tbTimeGrid").Visible||Find("tbRatio8").Visible)throw new InvalidOperationException("Blip disabled");
                 form.AssignOutput("GP1","Disabled");
                 if(sport.Nodes.Count!=5)throw new InvalidOperationException("Blip output removal");
-                tree.SelectedNode=sport.Nodes[4];Application.DoEvents();
+                MeasureFirst(sport.Nodes[4]);
                 var pmPage=Find("powerPage");
                 var pmScroll=pmPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
                 if(!Find("pmTimer").Visible||Find("pmSpeed").Visible||HelpIcons(pmPage).Any(c=>c.Name!="topicHelpPowerManagement"))throw new InvalidOperationException("Power default");
@@ -3008,8 +3016,7 @@ internal static class StartChecks
             if(fuelNodes.Count!=12)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
             if(fuelNodes.Count!=13)throw new InvalidOperationException("Staging enabled");
-            tree.SelectedNode=fuelNodes[1];
-            Application.DoEvents();
+            MeasureFirst(fuelNodes[1]);
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
                 Inj("sec_inj25").Value!=1690 || Inj("sec_deadMs0").Value!=1.63m ||
                 Inj("sec_deadMs5").Value!=0.71m || Inj("sec_pulseY1").Value!=0.291m ||

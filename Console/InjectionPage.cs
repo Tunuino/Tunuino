@@ -59,6 +59,8 @@ internal sealed partial class StartWindow
         bool syncing=false;
         Action<int>? fitPulse=null;
         var layouts=new List<Action>();
+        Size arrangedSize=Size.Empty;
+        Point arrangedOffset=Point.Empty;
         void Arrange()
         {
             scroll.SuspendLayout();
@@ -78,6 +80,8 @@ internal sealed partial class StartWindow
                 y+=box.Height+4;
             }
             scroll.ResumeLayout();
+            arrangedSize=page.Visible?scroll.ClientSize:Size.Empty;
+            arrangedOffset=scroll.AutoScrollPosition;
         }
         void Save()
         {
@@ -535,7 +539,11 @@ internal sealed partial class StartWindow
         RenderProfile();
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
         scroll.Resize+=(_,_)=>Arrange();
-        page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+        page.VisibleChanged+=(_,_)=>{
+            // Settings, units and resize already trigger layout. Do not rebuild
+            // an unchanged injection page when returning to the same viewport.
+            if(page.Visible&&(arrangedSize!=scroll.ClientSize||arrangedOffset!=scroll.AutoScrollPosition))Arrange();
+        };
         Arrange();return page;
     }
 }

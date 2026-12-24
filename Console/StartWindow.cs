@@ -174,16 +174,17 @@ internal sealed partial class StartWindow : Form
         UpdateIdleMenu();
         var boostGroup=tree.Nodes.Add(language.Attribute("id")!.Value switch{"pt"=>"Controlo de pressão","de"=>"Ladedruckregelung","fr"=>"Contrôle de suralimentation",_=>"Boost control"});
         Disposed+=(_,_)=>recentEditors.Dispose();
+        bool preparingHost=false;
         var openBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var openNode=new TreeNode(OpenBoostTitle());
         openBoost.VisibleChanged+=(_,_)=>{
             if(openBoost.Visible){
-                if(openBoost.Controls.Count==0){
+                if(openBoost.Controls.Count==0 && !recentEditors.Restore(openBoost)){
                     var editorPage=OpenBoostPage();
                     openBoost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }
+            }else if(!preparingHost && openBoost.Controls.Count>0)recentEditors.Park(openBoost);
         };
         var pidBoost=new Panel{Dock=DockStyle.Fill,Visible=false};
         var pidNode=new TreeNode(PidBoostTitle());
@@ -285,12 +286,12 @@ internal sealed partial class StartWindow : Form
         var powerNode=motorsport.Nodes.Add("Power management");
         powerHost.VisibleChanged+=(_,_)=>{
             if(powerHost.Visible){
-                if(powerHost.Controls.Count==0){
+                if(powerHost.Controls.Count==0 && !recentEditors.Restore(powerHost)){
                     var editorPage=OpenBoostPage(power:true);
                     powerHost.Controls.Add(editorPage);
                     editorPage.Visible=true;
                 }
-            }
+            }else if(!preparingHost && powerHost.Controls.Count>0)recentEditors.Park(powerHost);
         };
         speedGearHost.VisibleChanged+=(_,_)=>{
             if(speedGearHost.Visible){
@@ -924,8 +925,12 @@ internal sealed partial class StartWindow : Form
             if(index<3)EnsureTable(index);
             Control host=index switch{3=>openBoost,4=>powerHost,5=>stagedPage,_=>mainTables[index]};
             host.Bounds=workspace.ClientRectangle;
+            preparingHost=true;
             try{host.Visible=true;}
-            finally{host.Visible=false;}
+            finally{
+                try{host.Visible=false;}
+                finally{preparingHost=false;}
+            }
             RecordPreparation?.Invoke(index switch{3=>"Open loop Boost",4=>"Power management",5=>"Staged injection",_=>"Main "+index},timing.ElapsedMilliseconds);
         };
         int tableKey=0, pumpKey=0;
