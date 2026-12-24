@@ -385,7 +385,7 @@ internal static class StartChecks
                         var efBlend=Find(efKey+(ef==1?"BlendValue5":"BlendValue"));
                         for(int modeIndex=0;modeIndex<efMode.Items.Count;modeIndex++){
                             efMode.SelectedIndex=modeIndex;Application.DoEvents();
-                            if(efBlend.Visible!=(modeIndex is 3 or 7 or 9))throw new InvalidOperationException("Extra blending "+ef);
+                            if(StartWindow.MatrixCanvas.Displayed(efBlend)!=(modeIndex is 3 or 7 or 9))throw new InvalidOperationException("Extra blending "+ef);
                         }
                         efMode.SelectedIndex=3;
                         if(ef==1){
@@ -421,7 +421,7 @@ internal static class StartChecks
                         var eiBlend=Find(eiKey+(ei<=2?"BlendValue5":"BlendValue"));
                         for(int modeIndex=0;modeIndex<eiMode.Items.Count;modeIndex++){
                             eiMode.SelectedIndex=modeIndex;Application.DoEvents();
-                            if(eiBlend.Visible!=(modeIndex is 3 or 4))throw new InvalidOperationException("Extra blending "+ei);
+                            if(StartWindow.MatrixCanvas.Displayed(eiBlend)!=(modeIndex is 3 or 4))throw new InvalidOperationException("Extra blending "+ei);
                         }
                         eiMode.SelectedIndex=3;
                         if(ei==1){
@@ -783,7 +783,7 @@ internal static class StartChecks
                 };
                 var cmd=Find("oilExtraYSlot").ContextMenuStrip!.Items[0];
                 cmd.PerformClick();
-                if(!verified||!oilCell.Visible)throw new InvalidOperationException("Scale cancel");
+                if(!verified||!StartWindow.MatrixCanvas.Displayed(oilCell))throw new InvalidOperationException("Scale cancel");
                 accept=true;verified=false;cmd.PerformClick();form.InspectAxisDialog=null;
                 if(!verified||ReadCell("oilExtraY3")!=1800||ReadCell("oilExtraY5")!=3000||
                     ReadCell("oilExtraValue29")!=500)throw new InvalidOperationException("Scale apply");
@@ -796,7 +796,7 @@ internal static class StartChecks
             SelectSetting("pressureUnit",1);
             if(oilCell.Value!=1.85m) throw new InvalidOperationException("Oil units");
             SelectSetting("pressureUnit",0);
-            if((code!="en"&&!oilCell.Visible) || oilCell.Value!=185) throw new InvalidOperationException("Oil table");
+            if((code!="en"&&!StartWindow.MatrixCanvas.Displayed(oilCell)) || oilCell.Value!=185) throw new InvalidOperationException("Oil table");
             Application.DoEvents();
             tree.Nodes[3].Expand();
             tree.SelectedNode=tree.Nodes[3].Nodes[0];
