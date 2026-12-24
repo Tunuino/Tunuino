@@ -1,6 +1,6 @@
 namespace Tunuino;
 
-internal sealed class TableFrame : Panel
+internal sealed class TableFrame : StartWindow.MatrixCanvas
 {
     internal TableFrame()
     {

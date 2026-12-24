@@ -7,20 +7,20 @@ internal sealed partial class StartWindow
     private sealed class MatrixNumber : NumericUpDown
     {
         internal NumericUpDown? Column;
+        internal void EnterPoint()=>OnEnter(EventArgs.Empty);
+        internal void ExitPoint()=>OnLeave(EventArgs.Empty);
         internal void Pick(MouseButtons button) => OnMouseDown(new MouseEventArgs(button,1,1,1,0));
         internal void Forward(KeyEventArgs e) => OnKeyDown(e);
     }
 
-    internal sealed class MatrixCanvas : Panel
+    internal class MatrixCanvas : Panel
     {
         readonly List<MatrixNumber> points=new();
-        readonly NumericUpDown edit=new(){Visible=false,TextAlign=HorizontalAlignment.Center,
+        NumericUpDown edit=null!;
+        void InitEditor(){
+            edit=new NumericUpDown(){Visible=false,TextAlign=HorizontalAlignment.Center,
             BorderStyle=BorderStyle.FixedSingle,TabStop=false};
-        MatrixNumber? current;
-        bool loading;
-        internal MatrixCanvas(){
-            DoubleBuffered=true;
-            ResizeRedraw=true;
+
             edit.ValueChanged+=(_,_)=>{
                 if(!loading && current is {ReadOnly:false} cell && cell.Value!=edit.Value)
                     cell.Value=edit.Value;
@@ -43,6 +43,20 @@ internal sealed partial class StartWindow
             VisibleChanged+=(_,_)=>{if(!Visible && current!=null)CloseEditor();};
         }
         
+        MatrixNumber? current;
+        bool loading;
+        internal MatrixCanvas(){DoubleBuffered=true;ResizeRedraw=true;}
+        internal static bool Displayed(Control c){
+            if(c is MatrixNumber n && n.Column!=null && n.Parent is MatrixCanvas owner)
+                return owner.surface?.Visible==true;
+            return c.Visible;
+        }
+        internal static void FocusCell(Control c){
+            if(c is MatrixNumber n && n.Column!=null && n.Parent is MatrixCanvas owner){
+                var r=owner.DisplayBounds(n);
+                owner.ActivatePoint(new Point(r.Left+r.Width/2,r.Top+r.Height/2),MouseButtons.Left);
+            }else c.Focus();
+        }
         SourceGrid.Grid? surface;
         int columns;
         internal Rectangle DisplayBounds(NumericUpDown item){
@@ -53,7 +67,8 @@ internal sealed partial class StartWindow
                 cell.Column.Width,surface.Rows[index/columns].Height);
         }
         internal void Prepare(NumericUpDown[] cells,NumericUpDown[] x){
-            if(cells.Length==0){edit.Dispose();return;}
+            if(cells.Length==0)return;
+            InitEditor();
             SuspendLayout();
             try{
                 int width=x.Length,height=cells.Length/width;
@@ -109,6 +124,7 @@ internal sealed partial class StartWindow
         void CloseEditor(){
             if(current==null)return;
             _=edit.Value;
+            current.ExitPoint();
             current=null;
             edit.Visible=false;
             edit.ContextMenuStrip=null;
@@ -125,6 +141,7 @@ internal sealed partial class StartWindow
                 loading=true;
                 try{
                     current=cell;
+                    cell.EnterPoint();
                     edit.Minimum=cell.Minimum;edit.Maximum=cell.Maximum;
                     edit.DecimalPlaces=cell.DecimalPlaces;edit.Increment=cell.Increment;
                     edit.Value=cell.Value;edit.ReadOnly=cell.ReadOnly;

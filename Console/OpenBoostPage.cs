@@ -196,6 +196,7 @@ internal sealed partial class StartWindow
             }
             ShadeCells(xs,true);ShadeCells(cells);
             EditRow(xs,true);EditRow(cells,false,xs);
+            ((MatrixCanvas)cells[0].Parent!).Prepare(cells,xs);
             AttachAxes(frame,key,()=>Snapshot(cells,xs,axisName,unit),new Rectangle(40,36,58,23),Arrange,
                     new[]{cells[0].ContextMenuStrip,xs[0].ContextMenuStrip},accX:xs);
                 var slot=frame.Controls.Find(key+"ExtraYSlot",false).Single();

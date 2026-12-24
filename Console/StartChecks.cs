@@ -397,7 +397,7 @@ internal static class StartChecks
                     }else if(!Find(efKey+"Value").Visible||Find(efKey+"Value").ContextMenuStrip==null)throw new InvalidOperationException("Extra scalar");
                 }
                 tree.SelectedNode=efGroup.Nodes[0];Application.DoEvents();
-                if(((NumericUpDown)Find("extraFuel1Value0")).Value!=-2.5m||Find("extraFuel1Description").Text!="Test"||!Find("extraFuel1BlendValue0").Visible)throw new InvalidOperationException("Extra fuel persistence");
+                if(((NumericUpDown)Find("extraFuel1Value0")).Value!=-2.5m||Find("extraFuel1Description").Text!="Test"||!StartWindow.MatrixCanvas.Displayed(Find("extraFuel1BlendValue0")))throw new InvalidOperationException("Extra fuel persistence");
                 ((NumericUpDown)Find("extraFuel1Value0")).Value=0;
                 Find("extraFuel1Description").Text="";
                 SelectSetting("extraFuel1Mode",0);
@@ -438,7 +438,7 @@ internal static class StartChecks
                     }else if(!Find(eiKey+"Value").Visible||Find(eiKey+"Value").ContextMenuStrip==null)throw new InvalidOperationException("Extra scalar");
                 }
                 tree.SelectedNode=eiGroup.Nodes[0];Application.DoEvents();
-                if(((NumericUpDown)Find("extraIgnition1Value0")).Value!=-2.5m||Find("extraIgnition1Description").Text!="Test"||!Find("extraIgnition1BlendValue0").Visible)throw new InvalidOperationException("Extra ignition persistence");
+                if(((NumericUpDown)Find("extraIgnition1Value0")).Value!=-2.5m||Find("extraIgnition1Description").Text!="Test"||!StartWindow.MatrixCanvas.Displayed(Find("extraIgnition1BlendValue0")))throw new InvalidOperationException("Extra ignition persistence");
                 ((NumericUpDown)Find("extraIgnition1Value0")).Value=0;
                 Find("extraIgnition1Description").Text="";
                 SelectSetting("extraIgnition1Mode",0);SelectSetting("extraIgnition1Ramp",0);
@@ -551,11 +551,11 @@ internal static class StartChecks
             tree.SelectedNode=tree.Nodes[2].Nodes[0];
             form.ClientSize=new Size(1140,790);
             Application.DoEvents();
-            if(!Find("revPage").Visible || Find("revValue2").Visible || Find("revRegGroup").Visible)
+            if(!Find("revPage").Visible || StartWindow.MatrixCanvas.Displayed(Find("revValue2")) || Find("revRegGroup").Visible)
                 throw new InvalidOperationException("Rev defaults");
             SelectSetting("revSource0",1);
             SelectSetting("revDual5",1);
-            if(!Find("revValue2").Visible || !Find("revValue12").Visible) throw new InvalidOperationException("Secondary");
+            if(!StartWindow.MatrixCanvas.Displayed(Find("revValue2")) || !StartWindow.MatrixCanvas.Displayed(Find("revValue12"))) throw new InvalidOperationException("Secondary");
             ((NumericUpDown)Find("revValue2")).Value=5100;
             Capture(form,Path.Combine(directory,code+"-rev.png"));
             SelectSetting("revSource0",2);
@@ -563,8 +563,8 @@ internal static class StartChecks
             SelectSetting("revGain15",1);
             SelectSetting("revThrottle19",1);
             SelectSetting("revPredict24",1);
-            if(!Find("revValue17").Visible || !Find("revValue20").Visible || !Find("revValue25").Visible ||
-                Find("revValue8").Visible || Find("revValue1").Visible || !Find("revTabGroup").Visible)
+            if(!StartWindow.MatrixCanvas.Displayed(Find("revValue17")) || !StartWindow.MatrixCanvas.Displayed(Find("revValue20")) || !StartWindow.MatrixCanvas.Displayed(Find("revValue25")) ||
+                StartWindow.MatrixCanvas.Displayed(Find("revValue8")) || StartWindow.MatrixCanvas.Displayed(Find("revValue1")) || !Find("revTabGroup").Visible)
                 throw new InvalidOperationException("Rev table and regulator");
             decimal ReadCell(string key)=>((NumericUpDown)Find(key)).Value;
             if(ReadCell("revValue46")!=5333 || ReadCell("revValue58")!=4000 || ReadCell("revValue68")!=100)
@@ -628,14 +628,14 @@ internal static class StartChecks
             if(!Find("bcPage").Visible || Find("bcChoice1").Visible || Find("bcReactGroup").Visible)
                 throw new InvalidOperationException("Boost disabled");
             SelectSetting("bcChoice0",1);
-            if(!Find("bcValue2").Visible || Find("bcValue6").Visible) throw new InvalidOperationException("Boost fixed");
+            if(!StartWindow.MatrixCanvas.Displayed(Find("bcValue2")) || StartWindow.MatrixCanvas.Displayed(Find("bcValue6"))) throw new InvalidOperationException("Boost fixed");
             ((NumericUpDown)Find("bcValue3")).Value=0.125m;
             SelectSetting("bcChoice4",1);
-            if(!Find("bcValue6").Visible) throw new InvalidOperationException("TPS change");
+            if(!StartWindow.MatrixCanvas.Displayed(Find("bcValue6"))) throw new InvalidOperationException("TPS change");
             if(code=="en") Capture(form,Path.Combine(directory,"boost-fixed.png"));
             SelectSetting("bcChoice0",2);
             SelectSetting("bcChoice1",1);
-            if(!Find("bcTableGroup").Visible || Find("bcValue2").Visible) throw new InvalidOperationException("Boost table");
+            if(!Find("bcTableGroup").Visible || StartWindow.MatrixCanvas.Displayed(Find("bcValue2"))) throw new InvalidOperationException("Boost table");
             var cell=(NumericUpDown)Find("bcValue25");
             if(cell.Value!=250 || ReadCell("bcValue9")!=1000 || ReadCell("bcValue17")!=399.9m || ReadCell("bcValue37")!=450) throw new InvalidOperationException("Boost example");
             SelectSetting("pressureUnit",1);
@@ -915,7 +915,7 @@ internal static class StartChecks
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"ignition.png"));
                 SelectSetting("igCrankMode",1);SelectSetting("igMode",1);Application.DoEvents();
-                if(Find("igFixed").Visible||ReadCell("igCrankValue5")!=10||!Find("igCrankValue0").Visible||
+                if(Find("igFixed").Visible||ReadCell("igCrankValue5")!=10||!StartWindow.MatrixCanvas.Displayed(Find("igCrankValue0"))||
                    Find("igTime").Visible||ReadCell("igDwellY4")!=150||ReadCell("igDwellX0")!=8||
                    Find("igCrankX0").ContextMenuStrip==null||Find("igDwellValue0").ContextMenuStrip==null)
                     throw new InvalidOperationException("Ignition tables");
@@ -937,7 +937,7 @@ internal static class StartChecks
             }
             tree.SelectedNode=tree.Nodes[4].Nodes[1];Application.DoEvents();
             foreach(var key in new[]{"igIat","igClt"}){
-                if(!Find(key+"Value11").Visible||Find(key+"X0").ContextMenuStrip==null||
+                if(!StartWindow.MatrixCanvas.Displayed(Find(key+"Value11"))||Find(key+"X0").ContextMenuStrip==null||
                     Find(key+"Value0").ContextMenuStrip==null||ReadCell(key+"X11")!=120||!Find(key+"ExtraYSlot").Visible)
                     throw new InvalidOperationException("Ignition correction menus");
             }
@@ -950,12 +950,12 @@ internal static class StartChecks
             if(idleMenu.Nodes.Count!=0)throw new InvalidOperationException("Idle target disabled");
             SelectSetting("igIdleMode",1);
             if(idleMenu.Nodes.Count!=1)throw new InvalidOperationException("Idle target separate");Application.DoEvents();
-            if(!Find("igIdleValue8").Visible||ReadCell("igIdleX0")!=-400||ReadCell("igIdleValue8")!=24||
+            if(!StartWindow.MatrixCanvas.Displayed(Find("igIdleValue8"))||ReadCell("igIdleX0")!=-400||ReadCell("igIdleValue8")!=24||
                Find("igIdleX0").ContextMenuStrip==null||Find("igIdleValue0").ContextMenuStrip==null||!Find("igIdleExtraYSlot").Visible)
                 throw new InvalidOperationException("Idle curve");
             if(code=="en")Capture(form,Path.Combine(directory,"idle-angle.png"));
             SelectSetting("igIdleFrom",0);
-            if(!Find("igIdleFixed").Visible||Find("igIdleValue0").Visible||ReadCell("igIdleFixed")!=10)throw new InvalidOperationException("Idle fixed");
+            if(!Find("igIdleFixed").Visible||StartWindow.MatrixCanvas.Displayed(Find("igIdleValue0"))||ReadCell("igIdleFixed")!=10)throw new InvalidOperationException("Idle fixed");
             SelectSetting("igIdleFrom",1);SelectSetting("igIdleMode",2);Application.DoEvents();
             if(Find("igIdleMap").Visible||Find("igIdleFrom").Visible||!Find("igIdleAdvance").Visible||ReadCell("igIdleRetard")!=-10||ReadCell("igIdleAdvance")!=35)
                 throw new InvalidOperationException("Idle control");
@@ -985,7 +985,7 @@ internal static class StartChecks
                 SwitchIdle("Secondary",0);
                 if(Find("iscAirI").Visible)throw new InvalidOperationException("Air PID");
                 SwitchIdle("Secondary",1);SwitchIdle("Mode",3);
-                if(!Find("iscTest").Visible||Find("iscOpenValue0").Visible||Find("iscBand").Visible||Find("iscAdjustValue").Visible)
+                if(!Find("iscTest").Visible||StartWindow.MatrixCanvas.Displayed(Find("iscOpenValue0"))||Find("iscBand").Visible||Find("iscAdjustValue").Visible)
                     throw new InvalidOperationException("Idle test mode");
                 SwitchIdle("Mode",0);SwitchIdle("AdjustMode",0);SwitchIdle("Start",0);
             }
@@ -993,7 +993,7 @@ internal static class StartChecks
             if(idleMenu.Nodes.Count!=1||Find("iscMode").Visible)throw new InvalidOperationException("Idle settings hidden");
             SelectSetting("igIdleMode",2);
             idleMenu.Expand();tree.SelectedNode=idleMenu.Nodes[0];Application.DoEvents();
-            if(!Find("idleTargetValue0").Visible||Find("idleAdjustValue").Visible||
+            if(!StartWindow.MatrixCanvas.Displayed(Find("idleTargetValue0"))||Find("idleAdjustValue").Visible||
                ReadCell("idleAcUp")!=100||ReadCell("idleClutchUp")!=0||
                Find("idleTargetValue0").ContextMenuStrip==null||Find("idleTargetX0").ContextMenuStrip==null||
                !Find("idleTargetExtraYSlot").Visible)throw new InvalidOperationException("Idle target controls");
@@ -1013,7 +1013,7 @@ internal static class StartChecks
             if(code=="en")Capture(form,Path.Combine(directory,"idle-target-adjust.png"));
             SelectSetting("idleAdjustMode",0);
             SelectSetting("igIdleMode",0);Application.DoEvents();
-            if(idleMenu.Nodes.Count!=0||Find("idleTargetValue0").Visible)throw new InvalidOperationException("Idle menu hidden");
+            if(idleMenu.Nodes.Count!=0||StartWindow.MatrixCanvas.Displayed(Find("idleTargetValue0")))throw new InvalidOperationException("Idle menu hidden");
             tree.SelectedNode=tree.Nodes[4].Nodes[3];Application.DoEvents();
             if(!Find("igAccMode").Visible||Find("igAccMin").Visible||Find("igAccGrid").Visible)throw new InvalidOperationException("Ignition acc disabled");
             SelectSetting("igAccMode",1);Application.DoEvents();
@@ -1125,7 +1125,11 @@ internal static class StartChecks
                 if(ReadCell("cyKcTrimValue0")!=0||ReadCell("cyKcRangeValue0")!=25)throw new InvalidOperationException("Control reset");
                 foreach(var name in new[]{"cyKcRange","cyKcRate","cyKcTrim"}){
                     var grid=Find(name+"Grid");
-                    foreach(var number in grid.Controls.OfType<NumericUpDown>()){
+                    var point=grid.Controls.OfType<NumericUpDown>().First(n=>!n.Visible && n.Name.Length>0);
+                    StartWindow.MatrixCanvas.FocusCell(point);
+                    if(!grid.Controls.OfType<NumericUpDown>().Any(n=>n.Visible && n.Tag==point))
+                        throw new InvalidOperationException("Shared cell editor "+name);
+                    foreach(var number in grid.Controls.OfType<NumericUpDown>().Where(n=>n.Visible)){
                         var editor=number.Controls.OfType<TextBoxBase>().Single();
                         int spare=number.ClientSize.Width-editor.Right;
                         if(Math.Abs(editor.Left-spare)>1||editor.ClientSize.Width<TextRenderer.MeasureText(editor.Text,editor.Font).Width)
@@ -1202,7 +1206,7 @@ internal static class StartChecks
                         throw new InvalidOperationException("PWM pump conditional fields "+mode);
                 }
                 pwmTarget.SelectedIndex=1;Application.DoEvents();
-                if(Find("pumpTargetFixed").Visible||!Find("pumpTargetExtraValue0").Visible||Find("pumpTargetExtraValue0").ContextMenuStrip==null)
+                if(Find("pumpTargetFixed").Visible||!StartWindow.MatrixCanvas.Displayed(Find("pumpTargetExtraValue0"))||Find("pumpTargetExtraValue0").ContextMenuStrip==null)
                     throw new InvalidOperationException("PWM pump table");
                 Capture(form,Path.Combine(directory,"pump-pwm-table.png"));
                 pwmTarget.SelectedIndex=0;pwmWarmup.SelectedIndex=0;
@@ -1326,10 +1330,10 @@ internal static class StartChecks
                         if(outputTree.Nodes.Count!=4||outputTree.Nodes[2].Text!="Sync Pulse Out 1"||outputTree.Nodes[3].Text!="Sync Pulse Out 2")
                             throw new InvalidOperationException("Sync pair order");
                         tree.SelectedNode=outputTree.Nodes[2];Application.DoEvents();
-                        if(Find("syncDescription").Text!="Pulse 1"||!Find("syncOffsetExtraValue0").Visible)
+                        if(Find("syncDescription").Text!="Pulse 1"||!StartWindow.MatrixCanvas.Displayed(Find("syncOffsetExtraValue0")))
                             throw new InvalidOperationException("First sync configuration");
                         tree.SelectedNode=outputTree.Nodes[3];Application.DoEvents();
-                        if(Find("syncDescription").Text!="Pulse 2"||!Find("syncOffset2ExtraValue0").Visible)
+                        if(Find("syncDescription").Text!="Pulse 2"||!StartWindow.MatrixCanvas.Displayed(Find("syncOffset2ExtraValue0")))
                             throw new InvalidOperationException("Second sync configuration");
                         form.AssignOutput("GP2","Disabled");Application.DoEvents();
                     }
@@ -1470,7 +1474,7 @@ internal static class StartChecks
                 ((ComboBox)Find("obTargets")).SelectedIndex=2;
                 ((ComboBox)Find("obValve")).SelectedIndex=0;
                 Application.DoEvents();
-                if(!Find("obHz").Visible||!Find("ob3ExtraGrid").Visible||!Find("ob2TpsValue5").Visible||!Find("ob1GearValue5").Visible)throw new InvalidOperationException("Boost adjustments");
+                if(!Find("obHz").Visible||!Find("ob3ExtraGrid").Visible||!StartWindow.MatrixCanvas.Displayed(Find("ob2TpsValue5"))||!StartWindow.MatrixCanvas.Displayed(Find("ob1GearValue5")))throw new InvalidOperationException("Boost adjustments");
                 ((Panel)Find("openBoostPage")).Controls.OfType<Panel>().First(p=>p.AutoScroll).ScrollControlIntoView(Find("ob1ExtraGrid"));Application.DoEvents();
                 Capture(form,Path.Combine(directory,"boost-adjustments.png"));
                 form.AssignOutput("GP2","Boost solenoid (simple/open loop) inverted");
@@ -1542,11 +1546,11 @@ internal static class StartChecks
                 for(int m=0;m<4;m++){
                     SelectSetting("btCount",m);SelectSetting("btRamp",m);Application.DoEvents();
                     if(Find("bt2Grid").Visible!=(m>0)||Find("bt3Grid").Visible!=(m>1)||Find("btDirection").Visible!=(m>0)||
-                       Find("btFixed").Visible!=(m==1)||Find("btGearValue5").Visible!=(m==2)||Find("btRateValue").Visible!=(m==3))
+                       Find("btFixed").Visible!=(m==1)||StartWindow.MatrixCanvas.Displayed(Find("btGearValue5"))!=(m==2)||Find("btRateValue").Visible!=(m==3))
                         throw new InvalidOperationException("Target mode "+m);
                 }
                 SelectSetting("bt1Enable",1);SelectSetting("bt1Second",1);SelectSetting("bt2Enable",1);SelectSetting("bt3Enable",1);
-                if(!Find("bt1ExtraValue0").Visible||TargetValue("bt1ExtraValue0")!=-100||!Find("bt1Extra2Value").Visible||
+                if(!StartWindow.MatrixCanvas.Displayed(Find("bt1ExtraValue0"))||TargetValue("bt1ExtraValue0")!=-100||!Find("bt1Extra2Value").Visible||
                    !Find("bt2ExtraValue").Visible||!Find("bt3ExtraValue").Visible||TargetValue("bt2Value3")!=0)throw new InvalidOperationException("Target adjustments");
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=boostRoot.Nodes[2];Application.DoEvents();
                 if(!Find("bt3ExtraValue").Visible)throw new InvalidOperationException("Target restore");
@@ -1661,19 +1665,19 @@ internal static class StartChecks
                     SelectSetting(prefix+"Mode",1);
                     SelectSetting(prefix+"Drop",primary?3:2);
                     SelectSetting(prefix+"Ign",2);
-                    if(Find(prefix+"Rpm").Visible||!Find(prefix+"P").Visible||!Find(prefix+"StartValue4").Visible||TargetValue(prefix+"StartValue4")!=6000||TargetValue(prefix+"MapValue6")!=-35)throw new InvalidOperationException(prefix+" maps");
+                    if(Find(prefix+"Rpm").Visible||!Find(prefix+"P").Visible||!StartWindow.MatrixCanvas.Displayed(Find(prefix+"StartValue4"))||TargetValue(prefix+"StartValue4")!=6000||TargetValue(prefix+"MapValue6")!=-35)throw new InvalidOperationException(prefix+" maps");
                     if(primary){
                         launchScroll.ScrollControlIntoView(Find(prefix+"MapValue6").Parent!);Application.DoEvents();
                         Capture(form,Path.Combine(directory,"launch-map.png"));
                     }
                     SelectSetting(prefix+"Ign",3);
-                    if(Find(prefix+"MapValue0").Visible||!Find(prefix+"TpsValue7").Visible||TargetValue(prefix+"TpsValue7")!=-30)throw new InvalidOperationException(prefix+" TPS");
+                    if(StartWindow.MatrixCanvas.Displayed(Find(prefix+"MapValue0"))||!StartWindow.MatrixCanvas.Displayed(Find(prefix+"TpsValue7"))||TargetValue(prefix+"TpsValue7")!=-30)throw new InvalidOperationException(prefix+" TPS");
                 }
                 SelectSetting("launch1Mode",2);SelectSetting("launch1Drop",2);SelectSetting("launch1Ign",4);
-                if(Find("launch1StartValue0").Visible||Find("launch1P").Visible||!Find("launch1MainValue").Visible||!Find("launch1DropMapValue").Visible)throw new InvalidOperationException("Launch scalars");
+                if(StartWindow.MatrixCanvas.Displayed(Find("launch1StartValue0"))||Find("launch1P").Visible||!Find("launch1MainValue").Visible||!Find("launch1DropMapValue").Visible)throw new InvalidOperationException("Launch scalars");
                 ((NumericUpDown)Find("launch3TpsValue7")).Value=-29;
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sport.Nodes[1];Application.DoEvents();
-                if(!Find("launch3TpsValue7").Visible||TargetValue("launch3TpsValue7")!=-29||TargetValue("launch2TpsValue7")!=-30)throw new InvalidOperationException("Launch restore");
+                if(!StartWindow.MatrixCanvas.Displayed(Find("launch3TpsValue7"))||TargetValue("launch3TpsValue7")!=-29||TargetValue("launch2TpsValue7")!=-30)throw new InvalidOperationException("Launch restore");
                 SelectSetting("launchEnable",0);
                 if(Find("launch1Mode").Visible||Find("launch3Mode").Visible)throw new InvalidOperationException("Launch hide");
                 tree.SelectedNode=sport.Nodes[2];Application.DoEvents();
@@ -1778,7 +1782,7 @@ internal static class StartChecks
                 var pmScroll=pmPage.Controls.OfType<Panel>().First(p=>p.AutoScroll);
                 if(!Find("pmTimer").Visible||Find("pmSpeed").Visible||HelpIcons(pmPage).Any(c=>c.Name!="topicHelpPowerManagement"))throw new InvalidOperationException("Power default");
                 SelectSetting("pmEnable",1);
-                if(!Find("pmTargetGrid").Visible||Find("pmRpmValue0").Visible||TargetValue("pmTargetValue63")!=35||TargetValue("pmTargetValue20")!=247.2m)throw new InvalidOperationException("Power speed");
+                if(!Find("pmTargetGrid").Visible||StartWindow.MatrixCanvas.Displayed(Find("pmRpmValue0"))||TargetValue("pmTargetValue63")!=35||TargetValue("pmTargetValue20")!=247.2m)throw new InvalidOperationException("Power speed");
                 var pmGrid=(Panel)Find("pmTargetGrid");
                 pmScroll.ScrollControlIntoView(pmGrid);Application.DoEvents();
                 var lastPower=(NumericUpDown)Find("pmTargetValue83");
@@ -1807,7 +1811,7 @@ internal static class StartChecks
                 pmScroll.ScrollControlIntoView(Find("pmRpmValue0"));Application.DoEvents();
                 Capture(form,Path.Combine(directory,"power-rpm.png"));
                 SelectSetting("pmSpeed",0);
-                if(Find("pmCutGrid").Visible||!Find("pmTimeCutValue0").Visible)throw new InvalidOperationException("Power time only");
+                if(Find("pmCutGrid").Visible||!StartWindow.MatrixCanvas.Displayed(Find("pmTimeCutValue0")))throw new InvalidOperationException("Power time only");
                 SelectSetting("pmEnable",2);
                 ((NumericUpDown)Find("pmHold")).Value=11.5m;
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sport.Nodes[4];Application.DoEvents();
@@ -1887,10 +1891,10 @@ internal static class StartChecks
                 if(Find("ssRatio1").Visible||Find("ssRatio8").Visible)throw new InvalidOperationException("Physical sensor");
                 tree.SelectedNode=sgGroup.Nodes[3];Application.DoEvents();
                 var slScroll=Find("speedLimitPage").Controls.OfType<Panel>().First(p=>p.AutoScroll);
-                if(TargetValue("slFixed")!=250||TargetValue("slMin")!=1100||Find("slCurveValue0").Visible||Find("slMapGrid").Visible)throw new InvalidOperationException("Speed limiter defaults");
+                if(TargetValue("slFixed")!=250||TargetValue("slMin")!=1100||StartWindow.MatrixCanvas.Displayed(Find("slCurveValue0"))||Find("slMapGrid").Visible)throw new InvalidOperationException("Speed limiter defaults");
                 Capture(form,Path.Combine(directory,"speed-limit.png"));
                 SelectSetting("slEnable",1);SelectSetting("slThrottle",1);
-                if(Find("slRate").Visible||!Find("slCurveValue5").Visible||TargetValue("slCurveValue5")!=40||TargetValue("slCurveX5")!=250||Find("slCurveValue0").ContextMenuStrip==null)throw new InvalidOperationException("Open loop throttle");
+                if(Find("slRate").Visible||!StartWindow.MatrixCanvas.Displayed(Find("slCurveValue5"))||TargetValue("slCurveValue5")!=40||TargetValue("slCurveX5")!=250||Find("slCurveValue0").ContextMenuStrip==null)throw new InvalidOperationException("Open loop throttle");
                 Capture(form,Path.Combine(directory,"speed-open.png"));
                 SelectSetting("slThrottle",2);SelectSetting("slMode",1);SelectSetting("slInput",1);
                 if(!Find("slRate").Visible||Find("slFixed").Visible||TargetValue("slMapY1")!=1000||TargetValue("slMapValue3")!=300||Find("slMapX0").ContextMenuStrip==null)throw new InvalidOperationException("Speed table");
@@ -1930,7 +1934,7 @@ internal static class StartChecks
                     throw new InvalidOperationException("Traction disabled");
                 SelectSetting("tcEnable",1);
                 if(TargetValue("tcP")!=50||TargetValue("tcHz")!=50||TargetValue("tcDecay")!=1000||
-                    Find("tcHighP").Visible||Find("tcRampValue0").Visible||Find("tcUserValue").Visible)
+                    Find("tcHighP").Visible||StartWindow.MatrixCanvas.Displayed(Find("tcRampValue0"))||Find("tcUserValue").Visible)
                     throw new InvalidOperationException("Traction defaults");
                 Capture(form,Path.Combine(directory,"traction.png"));
                 SelectSetting("tcCut",1);SelectSetting("tcDual",1);
@@ -1944,11 +1948,11 @@ internal static class StartChecks
                         throw new InvalidOperationException("Traction retard visibility");
                 }
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=sgGroup.Nodes[5];Application.DoEvents();
-                if(!Find("tcHighSpeed").Visible||!Find("tcRampValue5").Visible||!Find("tcRange").Visible)
+                if(!Find("tcHighSpeed").Visible||!StartWindow.MatrixCanvas.Displayed(Find("tcRampValue5"))||!Find("tcRange").Visible)
                     throw new InvalidOperationException("Traction persistence");
                 Capture(form,Path.Combine(directory,"traction-ramp.png"));
                 SelectSetting("tcCut",2);SelectSetting("tcDual",0);SelectSetting("tcPower",4);
-                if(!Find("tcUserValue").Visible||Find("tcRampValue0").Visible||TargetValue("tcUserValue")!=0||Find("tcHighD").Visible)
+                if(!Find("tcUserValue").Visible||StartWindow.MatrixCanvas.Displayed(Find("tcRampValue0"))||TargetValue("tcUserValue")!=0||Find("tcHighD").Visible)
                     throw new InvalidOperationException("Traction user table");
                 Capture(form,Path.Combine(directory,"traction-user.png"));
                 ((StartWindow.AxisButton)Find("tcUserExtraXSlot")).AddSource("RPM");
@@ -2052,7 +2056,7 @@ internal static class StartChecks
                 if(!Find("ciPid").Visible||Find("ciExt").Visible||Find("ciId").Visible)throw new InvalidOperationException("Mode 01");
                 SelectSetting("ciEnable",3);SelectSetting("ciTimeout",1);SelectSetting("ciMatch1",2);SelectSetting("ciMatch2",4);
                 Find("ciName").Text="Test";Application.DoEvents();
-                if(!Find("ciTime").Visible||!Find("ciByte1").Visible||!Find("ciValue2").Visible||!Find("ciExt").Visible||Find("ciPid").Visible)throw new InvalidOperationException("Mode 22");
+                if(!Find("ciTime").Visible||!Find("ciByte1").Visible||!StartWindow.MatrixCanvas.Displayed(Find("ciValue2"))||!Find("ciExt").Visible||Find("ciPid").Visible)throw new InvalidOperationException("Mode 22");
                 Capture(form,Path.Combine(directory,"can-input-obd.png"));
                 foreach(int ciIndex in new[]{12,13,36}){
                     tree.SelectedNode=ciGroup.Nodes[ciIndex-1];Application.DoEvents();
@@ -2116,14 +2120,14 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"engine-counters.png"));
                 tree.SelectedNode=advanced.Nodes[2];Application.DoEvents();
                 ComboBox FilterPick(string id)=>(ComboBox)Find(id);
-                if(advanced.Nodes[2].Text!="Filters/error codes"||Find("fcAvgValue0").Visible||FilterPick("fcMap").Items.Count!=9||
+                if(advanced.Nodes[2].Text!="Filters/error codes"||StartWindow.MatrixCanvas.Displayed(Find("fcAvgValue0"))||FilterPick("fcMap").Items.Count!=9||
                     FilterPick("fcDebounce").SelectedIndex!=1||FilterPick("fcVoltage").SelectedIndex!=1||Find("fcTriggerMin").Visible)
                     throw new InvalidOperationException("Filter defaults");
                 FilterPick("fcMap").SelectedIndex=8;
                 FilterPick("fcTrigger").SelectedIndex=1;
                 FilterPick("fcCam").SelectedIndex=2;
                 Application.DoEvents();
-                if(!Find("fcAvgValue0").Visible||!Find("fcTriggerMin").Visible||Find("fcTriggerAbove").Visible||!Find("fcCamAbove").Visible)
+                if(!StartWindow.MatrixCanvas.Displayed(Find("fcAvgValue0"))||!Find("fcTriggerMin").Visible||Find("fcTriggerAbove").Visible||!Find("fcCamAbove").Visible)
                     throw new InvalidOperationException("Conditional filters");
                 for(int p=0;p<5;p++){
                     var sample=(NumericUpDown)Find("fcAvgValue"+p);
@@ -2133,7 +2137,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"filters.png"));
                 ((NumericUpDown)Find("fcAvgValue3")).Value=23;
                 tree.SelectedNode=advanced.Nodes[0];tree.SelectedNode=advanced.Nodes[2];Application.DoEvents();
-                if(!Find("fcAvgValue3").Visible||((NumericUpDown)Find("fcAvgValue3")).Value!=23||!Find("fcCamRpm").Visible)
+                if(!StartWindow.MatrixCanvas.Displayed(Find("fcAvgValue3"))||((NumericUpDown)Find("fcAvgValue3")).Value!=23||!Find("fcCamRpm").Visible)
                     throw new InvalidOperationException("Filter persistence");
                 var ioGroup=advanced.Nodes[3];
                 if(ioGroup.Text!="Internal outputs"||ioGroup.Nodes.Count!=25)throw new InvalidOperationException("Internal output navigation");
@@ -2420,13 +2424,13 @@ internal static class StartChecks
                 tree.SelectedNode=inputNodes.Nodes.Cast<TreeNode>().Single(n=>n.Text=="BSD Protocol Input 1");Application.DoEvents();
                 if(FilterPick("bsdOil").SelectedIndex!=0||FilterPick("bsdAlternator").SelectedIndex!=0||!Find("bsdVoltageFixed").Visible)throw new InvalidOperationException("BSD defaults");
                 FilterPick("bsdVoltageMode").SelectedIndex=1;Application.DoEvents();
-                if(Find("bsdVoltageFixed").Visible||!Find("bsdVoltageExtraValue0").Visible||Find("bsdVoltageExtraValue0").ContextMenuStrip==null)throw new InvalidOperationException("BSD table");
+                if(Find("bsdVoltageFixed").Visible||!StartWindow.MatrixCanvas.Displayed(Find("bsdVoltageExtraValue0"))||Find("bsdVoltageExtraValue0").ContextMenuStrip==null)throw new InvalidOperationException("BSD table");
                 FilterPick("bsdPump").SelectedIndex=1;Application.DoEvents();
                 Capture(form,Path.Combine(directory,"bsd.png"));
                 tree.SelectedNode=tree.Nodes.Cast<TreeNode>().SelectMany(t=>t.Nodes.Cast<TreeNode>()).Single(t=>t.Text=="Waterpump Control");Application.DoEvents();
                 if(!Find("pumpHz").Visible||Find("pumpStart").Enabled||Find("pumpStop").Enabled)throw new InvalidOperationException("Pump defaults");
                 FilterPick("pumpType").SelectedIndex=3;FilterPick("pumpTargetMode").SelectedIndex=1;Application.DoEvents();
-                if(Find("pumpHz").Visible||!Find("pumpTargetExtraValue0").Visible||Find("pumpTargetExtraValue0").ContextMenuStrip==null)throw new InvalidOperationException("Pump table");
+                if(Find("pumpHz").Visible||!StartWindow.MatrixCanvas.Displayed(Find("pumpTargetExtraValue0"))||Find("pumpTargetExtraValue0").ContextMenuStrip==null)throw new InvalidOperationException("Pump table");
                 Capture(form,Path.Combine(directory,"bsd-pump.png"));
                 tree.SelectedNode=inputNodes.Nodes[8];Application.DoEvents();
                 if(FilterPick("bsdVoltageMode").SelectedIndex!=1)throw new InvalidOperationException("BSD persistence");
@@ -2613,7 +2617,7 @@ internal static class StartChecks
                     if(view==2)Capture(form,Path.Combine(directory,"cylinder-surface.png"));
                 }
                 ((NumericUpDown)Find("cyFuel1_Value0")).Value=0;
-                Find("cyFuel1_Map1").Focus();Application.DoEvents();
+                StartWindow.MatrixCanvas.FocusCell(Find("cyFuel1_Map1"));Application.DoEvents();
                 if(!Find("cyFuel1_Section").Visible)throw new InvalidOperationException("Cylinder section");
                 SelectSetting("cyFuel",1);
                 if(ReadCell("cyOffset2")!=-.15m)throw new InvalidOperationException("Cylinder fixed isolation");
@@ -2631,7 +2635,7 @@ internal static class StartChecks
                 SelectSetting("cyAngle",0);cylinderPicker.SelectedIndex=originalCount;
             }
             tree.SelectedNode=fuelNodes[9];Application.DoEvents();
-            if(ReadCell("ecRpm")!=3000||ReadCell("ecMap")!=200||ReadCell("ecListValue3")!=12||ReadCell("ecListX7")!=1200||Find("ecTableValue0").Visible)
+            if(ReadCell("ecRpm")!=3000||ReadCell("ecMap")!=200||ReadCell("ecListValue3")!=12||ReadCell("ecListX7")!=1200||StartWindow.MatrixCanvas.Displayed(Find("ecTableValue0")))
                 throw new InvalidOperationException("EGT initial values");
             SelectSetting("ecMode",0);
             if(Find("ecMap").Visible||Find("ecType").Visible)throw new InvalidOperationException("EGT disabled");
@@ -2639,9 +2643,9 @@ internal static class StartChecks
             ((Button)Find("ecListSlice")).PerformClick();Application.DoEvents();
             if(!Find("ecListSection").Visible)throw new InvalidOperationException("EGT list section");
             if(code=="en")Capture(form,Path.Combine(directory,"egt-list.png"));
-            Find("ecListValue1").Focus();
+            StartWindow.MatrixCanvas.FocusCell(Find("ecListValue1"));
             SelectSetting("ecType",1);Application.DoEvents();
-            if(ReadCell("ecTableValue1")!=10||ReadCell("ecTableX0")!=900||Find("ecListValue0").Visible)throw new InvalidOperationException("EGT table");
+            if(ReadCell("ecTableValue1")!=10||ReadCell("ecTableX0")!=900||StartWindow.MatrixCanvas.Displayed(Find("ecListValue0")))throw new InvalidOperationException("EGT table");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"egt-table.png"));
                 ((StartWindow.AxisButton)Find("ecTableExtraYSlot")).AddSource("MAP (kPa)");
@@ -2662,16 +2666,16 @@ internal static class StartChecks
             }
             SelectSetting("ecType",0);
             tree.SelectedNode=fuelNodes[8];Application.DoEvents();
-            if(!Find("ocRpm0").Visible||ReadCell("ocRpm1")!=2571||ReadCell("ocX0")!=-30||Find("ocDynamic").Visible)
+            if(!StartWindow.MatrixCanvas.Displayed(Find("ocRpm0"))||ReadCell("ocRpm1")!=2571||ReadCell("ocX0")!=-30||Find("ocDynamic").Visible)
                 throw new InvalidOperationException("Overrun CLT");
             if(code=="en")Capture(form,Path.Combine(directory,"overrun.png"));
             ((Button)Find("ocSlice")).PerformClick();Application.DoEvents();
             if(!Find("ocSection").Visible)throw new InvalidOperationException("Overrun section missing");
             if(code=="en")Capture(form,Path.Combine(directory,"overrun-section.png"));
-            Find("ocRpm0").Focus();Application.DoEvents();
+            StartWindow.MatrixCanvas.FocusCell(Find("ocRpm0"));Application.DoEvents();
             if(Find("ocSection").Visible)throw new InvalidOperationException("Overrun section still visible");
             SelectSetting("ocMap",1);SelectSetting("ocType",1);
-            if(Find("ocPressure").Visible||!Find("ocDynamic").Visible||Find("ocRpm0").Visible||ReadCell("ocDynamic")!=0)
+            if(Find("ocPressure").Visible||!Find("ocDynamic").Visible||StartWindow.MatrixCanvas.Displayed(Find("ocRpm0"))||ReadCell("ocDynamic")!=0)
                 throw new InvalidOperationException("Overrun dynamic");
             if(code=="en")Capture(form,Path.Combine(directory,"overrun-dynamic.png"));
             SelectSetting("ocMode",0);

@@ -78,7 +78,7 @@ internal sealed partial class StartWindow
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=176,int y=0,int width=100){
-            var n=new NumericUpDown{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
+            var n=new MatrixNumber{Name=key,Minimum=min,Maximum=max,DecimalPlaces=digits,
                 Increment=digits==0?1:digits==1?.1m:digits==2?.01m:.001m,Value=Read(key,initial,min,max),
                 Left=x,Top=y,Width=width,TextAlign=HorizontalAlignment.Center,BorderStyle=BorderStyle.FixedSingle};
             n.ValueChanged+=(_,_)=>{data[key]=n.Value;Save();};
@@ -189,6 +189,7 @@ internal sealed partial class StartWindow
         type.SelectedIndexChanged+=(_,_)=>{if(section.Visible)ShowSection(false);};
         ShadeCells(xs,true);ShadeCells(cells);
         EditRow(xs,true);EditRow(cells,false,xs);
+            ((MatrixCanvas)cells[0].Parent!).Prepare(cells,xs);
         if(!legacy){
             frame.Controls.Remove(selector);selector.Dispose();
             AttachAxes(frame,key,()=>Snapshot(cells,xs,egtAxis,unit),new Rectangle(40,36,58,23),Arrange,

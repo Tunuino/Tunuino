@@ -126,7 +126,7 @@ internal sealed partial class StartWindow
         mode.Items.AddRange([O(5),O(6)]); mode.SelectedIndex=cfg.Latch?1:0;
         Row(4,49,mode);
         mode.SelectedIndexChanged+=(_,_)=>{cfg.Latch=mode.SelectedIndex==1; Save();};
-        NumericUpDown Field(string name,decimal max,decimal value,int precision)=>new() {
+        NumericUpDown Field(string name,decimal max,decimal value,int precision)=>new MatrixNumber() {
             Name=name,Width=104,BorderStyle=BorderStyle.FixedSingle,Maximum=max,DecimalPlaces=precision,
             Value=value,Increment=precision==0?1:0.1m,TextAlign=HorizontalAlignment.Center
         };
@@ -162,6 +162,7 @@ internal sealed partial class StartWindow
         EditRow(rpmAxis,true);EditRow(cells,false,rpmAxis);
         ShadeCells(cells);
         ShadeCells(table.Controls.OfType<NumericUpDown>().Except(cells),true);
+            table.Prepare(cells,rpmAxis);
         void Units()
         {
             syncing=true;

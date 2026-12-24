@@ -199,6 +199,7 @@ internal sealed partial class StartWindow
             }
             ShadeCells(xs,true);ShadeCells(cells);
             EditRow(xs,true);EditRow(cells,false,xs);
+            ((MatrixCanvas)cells[0].Parent!).Prepare(cells,xs);
             if(!legacy){
                 frame.Controls.Remove(selector);selector.Dispose();
                 AttachAxes(frame,key,()=>Snapshot(cells,xs,axisName,unit),new Rectangle(40,36,58,23),Arrange,

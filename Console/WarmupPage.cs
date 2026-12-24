@@ -127,6 +127,7 @@ internal sealed partial class StartWindow
             p.Height=axis.Bottom+6;
             if(temps==null){
                 var temperatures=axes[^1];
+                frame.Prepare(map,temperatures);
                 AttachAxes(frame,key,()=>Snapshot(map,temperatures,axis.Text,"%"),new Rectangle(15,origin,73,23),
                     ()=>{},map.Concat(temperatures).Select(n=>n.ContextMenuStrip));
                 return;
