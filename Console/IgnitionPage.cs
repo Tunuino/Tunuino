@@ -4,6 +4,14 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
+    static void FollowAdjustment(Control value,Control axis){
+        void Sync()=>axis.SetBounds(value.Left,value.Bottom,value.Width,value.Height);
+        value.SizeChanged+=(_,_)=>Sync();
+        value.LocationChanged+=(_,_)=>Sync();
+        value.VisibleChanged+=(_,_)=>Sync();
+        Sync();
+    }
+
     private Panel IgnitionSettingsPage(ComboBox count,bool correction=false,bool idle=false,bool acceleration=false,bool targetRpm=false,bool idleSettings=false)
     {
         string lang=language.Attribute("id")!.Value;
@@ -253,7 +261,7 @@ internal sealed partial class StartWindow
             EditRow([delta]);ShadeCells([delta]);
             adjust.Controls.Add(new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White});
             AttachAxes(adjust,"iscAdjust",()=>Snapshot([delta],[],"","(+/- %)"),new Rectangle(40,36,58,23),Arrange,[delta.ContextMenuStrip],scalar:true);
-            adjust.Controls.Find("iscAdjustExtraXSlot",false).Single().SetBounds(delta.Left,delta.Bottom,delta.Width,delta.Height);
+            FollowAdjustment(delta,adjust.Controls.Find("iscAdjustExtraXSlot",false).Single());
             Cell(Row("AC Idle up","%",Normal),"iscAc",6,1,0,100);
             Cell(Row("Clutch Idle up","%",Normal),"iscClutch",0,1,0,100);
             Cell(Row("Radiator Fan Idle up","%",Normal),"iscFan",0,1,0,100);
@@ -299,7 +307,7 @@ internal sealed partial class StartWindow
             adjustFrame.Controls.Add(new Panel{Left=40,Top=59,Width=58,Height=23,BackColor=Color.White});
             AttachAxes(adjustFrame,"idleAdjust",()=>Snapshot([offset],[],"","(RPM +/-)"),new Rectangle(40,36,58,23),Arrange,[offset.ContextMenuStrip],scalar:true);
             var adjustmentAxis=adjustFrame.Controls.Find("idleAdjustExtraXSlot",false).Single();
-            adjustmentAxis.SetBounds(offset.Left,offset.Bottom,offset.Width,offset.Height);
+            FollowAdjustment(offset,adjustmentAxis);
             Cell(Row("AC idle up RPM","RPM"),"idleAcUp",100,0,0,30000);
             Cell(Row("Clutch idle up RPM","RPM"),"idleClutchUp",0,0,0,30000);
             adjustMode.SelectedIndexChanged+=(_,_)=>Arrange();

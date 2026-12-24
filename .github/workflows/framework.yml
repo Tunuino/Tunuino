@@ -34,6 +34,8 @@ jobs:
         run: |
           $p = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
           Write-Host "Exit $($p.ExitCode)"
+          Write-Host "Captures $((Get-ChildItem screens/*.png).Count)"
+          if (Test-Path screens/navigation.txt) { Get-Content screens/navigation.txt }
           if ($p.ExitCode) { Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -MaxEvents 2 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Message }
           if (Test-Path verify-error.txt) { Get-Content verify-error.txt }
           if ($p.ExitCode -or (Get-ChildItem screens/*.png).Count -ne 295) { throw 'Offline checks failed' }
