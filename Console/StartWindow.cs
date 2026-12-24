@@ -7,6 +7,7 @@ internal sealed partial class StartWindow : Form
     private readonly Panel workspace=new(){Dock=DockStyle.Fill,Name="pageViewport"};
     private Action<int>? warmTable;
     internal Action<string,long>? RecordPreparation;
+    internal Action<long,long,int>? RecordStagedSwitch;
     internal static int StartupPage(int tick)=>tick switch{
         2=>0,6=>1,10=>2,14=>3,18=>4,22=>5,_=>-1
     };
@@ -698,6 +699,17 @@ internal sealed partial class StartWindow : Form
         }
         var injectionPage=InjectionPage(false,ShowStaged);
         var stagedPage=InjectionPage(true);
+        // Hidden docked pages otherwise receive the new viewport only at selection.
+        bool stagedResizePending=false;
+        workspace.ClientSizeChanged+=(_,_)=>{
+            if(stagedResizePending||!stagedPage.IsHandleCreated||stagedPage.Visible||!IsHandleCreated||Disposing)return;
+            stagedResizePending=true;
+            BeginInvoke((Action)(()=>{
+                stagedResizePending=false;
+                if(IsDisposed||Disposing||stagedPage.IsDisposed||stagedPage.Visible||workspace.ClientSize.IsEmpty)return;
+                if(stagedPage.Bounds!=workspace.ClientRectangle)stagedPage.Bounds=workspace.ClientRectangle;
+            }));
+        };
         var oilCutPage=OilCutPage();
         tree.SelectedNode = home;
         outline.Controls.Add(tree);
@@ -1033,9 +1045,13 @@ internal sealed partial class StartWindow : Form
             bool direct=currentPage!=null && nextPage!=null;
             var previous=currentPage;
             currentPage=nextPage;
+            var measure=nextPage==stagedPage&&RecordStagedSwitch!=null?System.Diagnostics.Stopwatch.StartNew():null;
+            int layoutsBefore=StagedLayouts;
             if(previous!=null&&previous!=nextPage)ShowPage(previous,false);
             if(direct){
+                long hide=measure?.ElapsedMilliseconds??0;
                 ShowPage(nextPage!,true);
+                if(measure!=null)RecordStagedSwitch?.Invoke(hide,measure.ElapsedMilliseconds-hide,StagedLayouts-layoutsBefore);
                 return;
             }
             bool viewingScope=tree.SelectedNode==scopeNode;

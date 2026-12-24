@@ -3016,7 +3016,11 @@ internal static class StartChecks
             if(fuelNodes.Count!=12)throw new InvalidOperationException("Staging disabled");
             SelectSetting("inj6",1);
             if(fuelNodes.Count!=13)throw new InvalidOperationException("Staging enabled");
+            string? stagedTrace=null;
+            form.RecordStagedSwitch=(hide,show,count)=>stagedTrace=$"Staged switch hide {hide} ms show {show} ms layouts {count}";
             MeasureFirst(fuelNodes[1]);
+            form.RecordStagedSwitch=null;
+            if(code=="en")File.AppendAllText(Path.Combine(directory,"navigation.txt"),stagedTrace+"\n");
             if(!Find("stagedPage").Visible || Find("sec_inj16").Enabled ||
                 Inj("sec_inj25").Value!=1690 || Inj("sec_deadMs0").Value!=1.63m ||
                 Inj("sec_deadMs5").Value!=0.71m || Inj("sec_pulseY1").Value!=0.291m ||

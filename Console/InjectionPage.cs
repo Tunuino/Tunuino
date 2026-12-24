@@ -4,6 +4,7 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
+    internal int StagedLayouts {get;private set;}
     private Panel InjectionPage(bool secondary,Action<bool>? onStaging=null)
     {
         string F(int id)=>L("fi"+id);
@@ -61,27 +62,46 @@ internal sealed partial class StartWindow
         var layouts=new List<Action>();
         Size arrangedSize=Size.Empty;
         Point arrangedOffset=Point.Empty;
-        void Arrange()
+        bool arranging=false;
+        void Arrange(){
+            if(arranging)return;
+            arranging=true;
+            try{
+                // Adding the vertical scrollbar can change the usable width once.
+                for(int pass=0;pass<2;pass++){
+                    var before=scroll.ClientSize;
+                    if(secondary)StagedLayouts++;
+                    scroll.SuspendLayout();
+                    try{ArrangeRows();}
+                    finally{scroll.ResumeLayout(true);}
+                    if(scroll.ClientSize==before)break;
+                }
+                arrangedSize=scroll.ClientSize;
+                arrangedOffset=scroll.AutoScrollPosition;
+            }finally{arranging=false;}
+        }
+        void ArrangeRows()
         {
-            scroll.SuspendLayout();
             fitPulse?.Invoke(Math.Max(680,scroll.ClientSize.Width-28)-24);
             foreach(var layout in layouts)layout();
             int y=scroll.AutoScrollPosition.Y;
             foreach(var (box,rows) in groups) {
-                int top=23;
+                int top=23,minimumWidth=0;
                 foreach(var (fields,show) in rows) {
                     bool visible=show();
-                    foreach(var c in fields){c.Visible=visible;if(visible)c.Top=top;}
+                    foreach(var c in fields){
+                        c.Visible=visible;
+                        if(!visible)continue;
+                        c.Top=top;
+                        if(c is NumericUpDown)minimumWidth=Math.Max(minimumWidth,c.Right+10);
+                    }
                     if(visible) top+=Math.Max(27,fields.Max(c=>c.Height)+3);
                 }
                 box.Visible=top>23;
                 if(top==23)continue;
-                box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(Math.Max(680,scroll.ClientSize.Width-28),rows.SelectMany(r=>r.fields).Where(c=>c is NumericUpDown && c.Visible).Select(c=>c.Right+10).DefaultIfEmpty(0).Max()),top+6);
+                box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(Math.Max(680,scroll.ClientSize.Width-28),minimumWidth),top+6);
                 y+=box.Height+4;
             }
-            scroll.ResumeLayout();
-            arrangedSize=page.Visible?scroll.ClientSize:Size.Empty;
-            arrangedOffset=scroll.AutoScrollPosition;
         }
         void Save()
         {
@@ -538,7 +558,7 @@ internal sealed partial class StartWindow
             Arrange,pulseValues.Concat(pulseTimes).Select(n=>n.ContextMenuStrip));
         RenderProfile();
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
-        scroll.Resize+=(_,_)=>Arrange();
+        scroll.Resize+=(_,_)=>{if(arrangedSize!=scroll.ClientSize)Arrange();};
         page.VisibleChanged+=(_,_)=>{
             // Settings, units and resize already trigger layout. Do not rebuild
             // an unchanged injection page when returning to the same viewport.
