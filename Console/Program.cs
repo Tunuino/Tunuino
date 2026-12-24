@@ -8,7 +8,8 @@ internal static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        ApplicationConfiguration.Initialize();
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         using var stream = typeof(Program).Assembly.GetManifestResourceStream("Tunuino.Start.xml")!;
         var start = XElement.Load(stream);
         if (args is ["--verify", var directory])
