@@ -48,7 +48,13 @@ internal sealed partial class ProteusUsb
             if(paused||port==null||!port.IsOpen)return null;
             var connection=port;
             if(Decode(Query(connection,"TUNUINO?"u8,38,250))!=expected)return null;
-            return ReadLive(cmd=>Query(connection,Encoding.ASCII.GetBytes(cmd),38,250));
+            var values=ReadLive(cmd=>Query(connection,Encoding.ASCII.GetBytes(cmd),38,250));
+            if(SupportsFeedback(expected)){
+                // Monitor is reentrant. No flash reads or second serial connection.
+                try{AutoSample(expected)?.Display(values);}
+                catch(Exception e)when(e is IOException or InvalidDataException or TimeoutException){}
+            }
+            return values;
         }finally{System.Threading.Monitor.Exit(gate);}
     }
 }
@@ -102,6 +108,8 @@ internal sealed partial class StartWindow
         }
         var groups=ChannelGroups.GroupBy(x=>x.Value).ToDictionary(g=>g.Key,g=>g.Select(v=>v.Key).ToArray());
         groups["Proteus F4"]=Enumerable.Range(1,11).Select(i=>$"AV{i} (V)").Concat(Enumerable.Range(1,4).Select(i=>$"AT{i} (Ω)")).Concat(new[]{"KN1 (V)","KN2 (V)"}).ToArray();
+        string[] rawChannels=groups["Proteus F4"];
+        groups["Proteus F4"]=rawChannels.Concat(new[]{"MAP (kPa)","Lambda"}).ToArray();
         string[] all=groups.Values.SelectMany(x=>x).Distinct().ToArray();
         var defaults=new Dictionary<string,string[]>{
             ["General Tuning"]=["RPM","MAP (kPa)","Throttle position (%)","Lambda","Coolant temp (°C)","Total fuel trim (%)","Fuel pulse primary (ms)","Fuel duty primary (%)","Ignition angle (BTDC)","Battery voltage (V)","Lost sync count"],
@@ -143,7 +151,7 @@ internal sealed partial class StartWindow
         string Value(string key,Dictionary<string,double> data){
             if(!data.TryGetValue(key,out var v))return "—";
             string u=Unit(key);
-            return v.ToString(u=="V"?"0.000":u=="kPa"?"0.0":"0.##")+(u==""?"":" "+u);
+            return v.ToString(key=="Lambda"||u=="V"?"0.000":u=="kPa"?"0.0":"0.##")+(u==""?"":" "+u);
         }
         void Draw(Graphics g,string value,Rectangle bounds,Color color,Font font,bool center=false){
             TextRenderer.DrawText(g,value,font,bounds,color,TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|
@@ -419,7 +427,7 @@ internal sealed partial class StartWindow
                 if(i>0)g.DrawLine(Pens.DimGray,start,26,start,bottom.Height-6);
                 Draw(g,Title(key),new Rectangle(start+3,23,cell.Width-5,17),Color.Gainsboro,Font,false);
                 string value=Value(key,live);
-                if(connected==null&&active=="General Tuning"&&key!="Lambda"&&value=="—")
+                if(connected==null&&active=="General Tuning"&&key!="Lambda"&&key!="MAP (kPa)"&&value=="—")
                     value=key=="RPM"?"0 rpm":key=="Lost sync count"?"0":(Unit(key) switch {"V"=>"0.00","ms"=>"0.000",_=>"0.0"})+" "+Unit(key);
                 Draw(g,value,new Rectangle(start+1,39,cell.Width-2,bottom.Height-44),Color.WhiteSmoke,
                     TextRenderer.MeasureText(value,meter).Width>cell.Width?bold:meter,true);
@@ -483,9 +491,10 @@ internal sealed partial class StartWindow
         workspace.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right&&tree.SelectedNode is TreeNode n)ShortcutMenu(workspace,e.Location,n.FullPath);};
         void Toggle(){pausedLog=!pausedLog;if(!pausedLog)ClearRange();top.Invalidate();}
         void Zoom(int n){zoom=Math.Max(1,Math.Min(32,n));body.Invalidate();top.Invalidate();}
-        string[] columns=all.Where(k=>k is "RPM" or "Battery voltage (V)" or "Baro pressure (kPa)" or "Lost sync count").Concat(groups["Proteus F4"]).Distinct().ToArray();
+        string[] legacy=all.Where(k=>k is "RPM" or "Battery voltage (V)" or "Baro pressure (kPa)" or "Lost sync count").Concat(rawChannels).Distinct().ToArray();
+        string[] columns=legacy.Concat(new[]{"MAP (kPa)","Lambda"}).ToArray();
         string Csv(LivePoint point)=>point.Seconds.ToString("F3",CultureInfo.InvariantCulture)+","+string.Join(",",columns.Select(k=>point.Data.TryGetValue(k,out double n)?n.ToString(CultureInfo.InvariantCulture):""));
-        string Header()=>"Time (s),"+string.Join(",",columns.Select(k=>"\""+k.Replace("\"","\"\"")+"\""));
+        string Header(bool old=false)=>"Time (s),"+string.Join(",",(old?legacy:columns).Select(k=>"\""+k.Replace("\"","\"\"")+"\""));
         StreamWriter? NewLog(){
             using var box=new SaveFileDialog{Filter="CSV (*.csv)|*.csv",DefaultExt="csv",FileName="Tunuino-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".csv"};
             if(box.ShowDialog(this)!=DialogResult.OK)return null;
@@ -506,7 +515,9 @@ internal sealed partial class StartWindow
         }
         LivePoint[] ParseLog(IEnumerable<string> lines){
             using var reader=lines.GetEnumerator();
-            if(!reader.MoveNext()||reader.Current!=Header())throw new InvalidDataException("Expected a Tunuino CSV log.");
+            if(!reader.MoveNext())throw new InvalidDataException("Empty log");
+            var fields=reader.Current==Header(true)?legacy:columns;
+            if(fields==columns&&reader.Current!=Header())throw new InvalidDataException("Expected a Tunuino CSV log.");
             var list=new List<LivePoint>();
             while(reader.MoveNext()){
                 var row=reader.Current.Split(',');
@@ -514,11 +525,11 @@ internal sealed partial class StartWindow
                     if(!double.TryParse(input,NumberStyles.Float,CultureInfo.InvariantCulture,out double n)||double.IsNaN(n)||Math.Abs(n)>1E12)throw new InvalidDataException("Invalid log value");
                     return n;
                 }
-                if(row.Length!=columns.Length+1||list.Count>=150000)throw new InvalidDataException("Invalid or oversized log.");
+                if(row.Length!=fields.Length+1||list.Count>=150000)throw new InvalidDataException("Invalid or oversized log.");
                 double t=Number(row[0]);
                 if(t<0||list.Count>0&&t<list[list.Count-1].Seconds)throw new InvalidDataException("Invalid timestamp");
                 var values=new Dictionary<string,double>();
-                for(int i=0;i<columns.Length;i++)if(row[i+1]!="")values[columns[i]]=Number(row[i+1]);
+                for(int i=0;i<fields.Length;i++)if(row[i+1]!="")values[fields[i]]=Number(row[i+1]);
                 list.Add(new LivePoint(t,values));
             }
             if(list.Count==0)throw new InvalidDataException("No data");
@@ -723,14 +734,16 @@ internal sealed partial class StartWindow
             timer.Enabled=board!=null;
         };
         timer.Tick+=async (_,_)=>{
-            if(lastUpdate!=0&&(Flashing||clock.ElapsedMilliseconds-lastUpdate>500)){
+            if(lastUpdate!=0&&(Flashing||clock.ElapsedMilliseconds-lastUpdate>250)){
                 live=new();lastUpdate=0;body.Invalidate();bottom.Invalidate();
             }
             if(busy||Flashing||connected==null||IsDisposed)return;
             var board=connected;
             busy=true;
             try{
+                long sent=clock.ElapsedMilliseconds;
                 var sample=await Task.Run(()=>Usb.LiveSample(board));
+                if(clock.ElapsedMilliseconds-sent>250)return;
                 if(IsDisposed||board!=connected||sample==null||Flashing)return;
                 live=sample;lastUpdate=clock.ElapsedMilliseconds;
                 var point=new LivePoint(clock.Elapsed.TotalSeconds,sample);
@@ -771,6 +784,11 @@ internal sealed partial class StartWindow
             if(history.Count!=2)throw new InvalidDataException("Logger boundary");
             AppendSample(test with {Seconds=601.2});
             if(history.Count!=2||history.Peek().Seconds!=601)throw new InvalidDataException("Logger retention");
+            var feedbackPoint=new LivePoint(1,new(){{"MAP (kPa)",80.125},{"Lambda",1.053}});
+            var restored=ParseLog(new[]{Header(),Csv(feedbackPoint)})[0].Data;
+            if(restored["Lambda"]!=1.053||restored["MAP (kPa)"]!=80.125||
+                ParseLog(new[]{Header(true),string.Join(",",Csv(test).Split(',').Take(legacy.Length+1))})[0].Data.ContainsKey("Lambda"))
+                throw new InvalidDataException("WB01 CSV");
             var log=ParseLog(new[]{Header(),Csv(test),Csv(test with {Seconds=2}),Csv(test with {Seconds=9})});
             if(log.Length!=3||log[0].Data["RPM"]!=1250||Closest(log,6)!=2)throw new InvalidDataException("Logger timeline");
             SelectTime(601.2);SelectTime(601);
@@ -810,6 +828,25 @@ internal sealed partial class StartWindow
                 if(command=="TNCAL004")Put(24,100120);
             }
             return ProteusUsb.Frame(data);
+        }
+        var wbBoard=new ProteusUsb.Identity("0.1.51",new string('0',24));
+        var bodyWb=new byte[2056];"TNATLIN1"u8.CopyTo(bodyWb);"WBL1"u8.CopyTo(bodyWb.AsSpan(64));
+        void SetWb(int offset,int n)=>BinaryPrimitives.WriteInt32BigEndian(bodyWb.AsSpan(offset),n);
+        SetWb(20,501);SetWb(68,501);SetWb(24,4);SetWb(76,80125);SetWb(80,1053);
+        ProteusUsb.TuneSample ReadWb()=>ProteusUsb.ReadTuneSample(wbBoard,ProteusUsb.Frame(bodyWb));
+        for(int mask=0;mask<=7;mask++){
+            SetWb(72,mask);
+            var view=new Dictionary<string,double>();
+            ReadWb().Display(view);
+            if(view.ContainsKey("MAP (kPa)")!=((mask&5)==0)||view.ContainsKey("Lambda")!=((mask&6)==0)||
+                mask==0&&(view["MAP (kPa)"]!=80.125||view["Lambda"]!=1.053))throw new Exception("WB01 live flags");
+        }
+        SetWb(72,0);SetWb(24,0);SetWb(32,80125);SetWb(36,1053);
+        if(ReadWb().LivePa!=80125)throw new Exception("AutoTune MAP");
+        foreach(int pos in new[]{68,72,76,80}){
+            byte old=bodyWb[pos+3];bodyWb[pos+3]^=1;
+            try{ReadWb();throw new Exception("WB01 mismatch");}catch(InvalidDataException){}
+            bodyWb[pos+3]=old;
         }
         var result=ProteusUsb.ReadLive(Sample);
         if(result.Count!=4||result["RPM"]!=2145||result["Lost sync count"]!=7||
