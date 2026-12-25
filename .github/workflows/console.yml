@@ -53,7 +53,7 @@ jobs:
             throw "Start verification failed ($($process.ExitCode))"
           }
           Get-Content screens/navigation.txt
-          foreach ($shot in 'calibration') { Write-Host ($shot + ' ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes("screens/$shot.png"))) }
+          foreach ($shot in 'calibration','en-warmup') { Write-Host ($shot + ' ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes("screens/$shot.png"))) }
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
       - name: Check first EGT selection in three separate processes
         env:
