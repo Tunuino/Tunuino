@@ -2521,7 +2521,7 @@ internal static class StartChecks
                 var trSystem=FilterPick("trDecoder");
                 var trSignal=FilterPick("trHome");
                 if(!f11Event.SuppressKeyPress||tree.SelectedNode!=inputNodes.Nodes[2]||!trSystem.Visible||
-                    trSystem.Items.Count!=97||trSignal.Items.Count!=87||trSignal.Text!="No"||
+                    trSystem.Items.Count!=54||trSignal.Items.Count!=87||trSignal.Text!="No"||
                     ((NumericUpDown)Find("trCount")).Value!=60||((NumericUpDown)Find("trMissing")).Value!=2||
                     ((NumericUpDown)Find("trFirst")).Value!=90||Find("trGate").Visible)
                     throw new InvalidOperationException("Trigger defaults");
@@ -2546,14 +2546,11 @@ internal static class StartChecks
                 if(!Find("trMulti").Visible||Find("trMissing").Visible||Find("trGate").Visible)throw new InvalidOperationException("Multitooth");
                 for(int i=0;i<110;i++){
                     int index=StartWindow.DecoderIndex(i);
-                    if(i is 8 or 12 or 15 or 16 or 22 or 23 or 44 or 61 or 73 or 85 or 90 or 95 or 96){
+                    if(i is 7 or 8 or 9 or 12 or 13 or 15 or 16 or 17 or 18 or 22 or 23 or 24 or 25 or 26 or 31 or 34 or 36 or 37 or 38 or 40 or 44 or 46 or 47 or 49 or 57 or 58 or 59 or 60 or 61 or 63 or 67 or 72 or 73 or 75 or 78 or 79 or 80 or 85 or 87 or 89 or 90 or 95 or 96 or 97 or 98 or 99 or 100 or 101 or 102 or 103 or 104 or 105 or 106 or 107 or 108 or 109){
                         if(index!=-1)throw new InvalidOperationException("Retired decoder");
                     }else if(StartWindow.DecoderId(index)!=i)throw new InvalidOperationException("Decoder ID");
                 }
-                for(int casIndex=59;casIndex<=60;casIndex++){
-                    trSystem.SelectedIndex=StartWindow.DecoderIndex(casIndex);
-                    if(!Find("trWindow").Visible||Find("trCas").Visible!=(casIndex==59))throw new InvalidOperationException("CAS");
-                }
+                if(Find("trWindow").Visible||Find("trCas").Visible)throw new InvalidOperationException("CAS");
                 trSystem.SelectedIndex=0;
                 tree.SelectedNode=inputNodes.Nodes[3];Application.DoEvents();
                 var lsBanks=FilterPick("lsGroups");

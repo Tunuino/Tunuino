@@ -205,8 +205,7 @@ internal sealed partial class StartWindow
     ];
     // Persist the original F11 identifiers. Retired IDs must never select another engine.
     // Persist the original IDs even after removing unverified profiles from F11.
-    private static readonly int[] DecoderIds=Enumerable.Range(0,Trigger_decs.Length)
-        .Where(id=>id is not (8 or 12 or 15 or 16 or 22 or 23 or 44 or 61 or 73 or 85 or 90 or 95 or 96)).ToArray();
+    private static readonly int[] DecoderIds=[0,1,2,3,4,5,6,10,11,14,19,20,21,27,28,29,30,32,33,35,39,41,42,43,45,48,50,51,52,53,54,55,56,62,64,65,66,68,69,70,71,74,76,77,81,82,83,84,86,88,91,92,93,94];
     internal static int DecoderIndex(int id)=>Array.IndexOf(DecoderIds,id);
     internal static int DecoderId(int index)=>(uint)index<(uint)DecoderIds.Length?DecoderIds[index]:-1;
     private static readonly int[] MultiIds=[0,1,2,3,5,7];

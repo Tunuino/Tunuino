@@ -85,8 +85,10 @@ internal sealed partial class StartWindow
         if(key[2]==84 && key[7]==255 && key[6] is >=174 and <=177 && version<new Version(0,1,28))
             throw new InvalidOperationException("CAM/HOME · Proteus ≥ 0.1.28");
     }
-    static bool PassiveWheel(int system)=>system is 8 or 14 or 15 or 61 or 85 or 10 or 16 or 30 or 90 or 21 or 22 or 23 or 88 or 52 or 53 or 54 or 64 or 35 or 45 or 62 or 65 or 42 or 71 or 73 or 82 or 11 or 12 or 55 or 69 or 20 or 39 or 95 or 96 or 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
+    static bool PassiveWheel(int system)=>system is 6 or 56 or 66 or 91 or 92 or 8 or 14 or 15 or 61 or 85 or 10 or 16 or 30 or 90 or 21 or 22 or 23 or 88 or 52 or 53 or 54 or 64 or 35 or 45 or 62 or 65 or 42 or 71 or 73 or 82 or 11 or 12 or 55 or 69 or 20 or 39 or 95 or 96 or 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
     static void CheckWheelFirmware(int system,Version version){
+        if(system is 6 or 56 or 66 or 91 or 92 && version<new Version(0,1,33))
+            throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.33");
         if(system is 8 or 14 or 15 or 61 or 85 && version<new Version(0,1,27))
             throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.27");
         if(system is 10 or 16 or 30 or 90 && version<new Version(0,1,26))
@@ -162,6 +164,12 @@ internal sealed partial class StartWindow
             return Request(p|(system==1?64:0),h,count,system==3?0:missing);
         }
         if(PassiveWheel(system)){
+            if(system is 6 or 56 or 66 or 91 or 92){
+                if(h!=0)throw new InvalidOperationException(Trigger_decs[system]+" · TRIGGER only");
+                if(system==6 && p is not (7 or 8))throw new InvalidOperationException("Catalyst · VR1/VR2");
+                if(system==91 && p>6)throw new InvalidOperationException("K12B · D1–D6");
+                return Request(p,0,system switch {6=>187,56=>188,66=>189,91=>190,_=>191},255);
+            }
             if(system==39 && (home is <0 or >1 || (home==1)!=(h!=0)))
                 throw new InvalidOperationException("Lotus · Home signal / CAM/HOME");
             if(h!=0 && system==14){
@@ -342,7 +350,18 @@ internal sealed partial class StartWindow
             CheckWheelFirmware(s,new Version(0,1,19));
         }
         var crankOnly=new string[8];
-        foreach(int retired in new[]{8,12,15,16,22,23,44,61,73,85,90,95,96})
+        foreach(var (system,id) in new[]{(6,187),(56,188),(66,189),(91,190),(92,191)}){
+            var routePins=new string[8];
+            int primary=system==6?7:1;
+            routePins[primary-1]="Trigger, TRIGGER sensor";
+            Reject(()=>CheckWheelFirmware(system,new Version(0,1,32)));
+            CheckWheelFirmware(system,new Version(0,1,33));
+            if(!TdcKey(system,0,0,0,0,4,routePins).SequenceEqual(new byte[]{84,78,84,82,(byte)primary,0,(byte)id,255}))
+                throw new InvalidDataException("Trigger 0.1.33");
+            routePins[1]="Trigger, CAM/HOME sensor";
+            Reject(()=>TdcKey(system,0,0,0,0,4,routePins));
+        }
+        foreach(int retired in new[]{7,8,9,12,13,15,16,17,18,22,23,24,25,26,31,34,36,37,38,40,44,46,47,49,57,58,59,60,61,63,67,72,73,75,78,79,80,85,87,89,90,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109})
             Reject(()=>TdcKey(retired,0,0,0,0,4,crankOnly));
         if(TdcKey(28,0,0,0,0,4,pins)[6]!=139)throw new InvalidDataException("K20 CAM");
         var viper=EncodeTrigger(14,0,0,0,0,4,pins);
@@ -541,7 +560,9 @@ internal sealed partial class StartWindow
                     if(system==61)pattern+=" · "+T("GM LT1 low-resolution track only","Só pista de baixa resolução GM LT1","Nur GM LT1 mit niedriger Auflösung");
                     if(system is 85 or 90 or 11 or 12)pattern+=" · "+T("Cam on TRIGGER","Cames em TRIGGER","Nockenwelle an TRIGGER");
                     if(system==62)pattern+=key[6]==185?" · Tiida (16 × 2)":" · QR25 (16 × 2)";
-                    if(system==28 && key[6]==139)pattern+=" · 12+1 / CAM 4+1";
+                    if(system==66)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
+                    else if(system is 6 or 56 or 91 or 92)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle")+(system==91?" ↓":" ↑");
+                    else if(system==28 && key[6]==139)pattern+=" · 12+1 / CAM 4+1";
                     else if(key[6] is >=174 and <=186 && key[7]==255)
                         pattern+=" · "+T("Experimental relative phase","Fase relativa experimental","Experimentelle relative Phase")+" · CAM/HOME";
                     else if(system is 14 or 15 or 52 or 53 or 54 or 35 or 62 or 65)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
