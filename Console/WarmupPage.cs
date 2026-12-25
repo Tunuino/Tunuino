@@ -34,6 +34,7 @@ internal sealed partial class StartWindow
             foreach(var map in maps){
                 decimal min=map.Min(n=>n.Value),max=map.Max(n=>n.Value);
                 foreach(var n in map)n.BackColor=TableShade(n.Value,min,max);
+                if(map[0].Parent is MatrixCanvas canvas)canvas.RefreshShades();
             }
             if(!scroll.Enabled)return;
             if(axes.Any(a=>a.Zip(a.Skip(1)).Any(pair=>pair.First.Value>=pair.Second.Value))){
@@ -90,7 +91,7 @@ internal sealed partial class StartWindow
         void Map(Panel owner,int id,int[] x,int[]? temps,decimal[] values,decimal lo,decimal hi)
         {
             string key="wu"+id;
-            var frame=new TableFrame();
+            var frame=new TableFrame{Name=key+"Frame"};
             frame.Attach(owner,Caption(W(id),12,0,180,18),20);
             Panel p=frame;
             if(temps!=null){
@@ -115,10 +116,17 @@ internal sealed partial class StartWindow
                 }
             }
             maps.Add(map);
-            if(temps!=null)axes.Add(temps.Select((v,i)=>Cell(p,key+"y"+i,12,origin+24*(rows-1-i),v,-40,200,0)).ToArray());
+            var low=map.Min(n=>n.Value);var high=map.Max(n=>n.Value);
+            foreach(var n in map)n.BackColor=TableShade(n.Value,low,high);
+            if(temps!=null)axes.Add(temps.Select((v,i)=>Cell(p,key+"y"+i,15,origin+24*(rows-1-i),v,-40,200,0)).ToArray());
             if(temps!=null)EditRow(axes[^1],true);
             int bottom=origin+24*rows;
             axes.Add(x.Select((v,i)=>Cell(p,key+"x"+i,88+73*i,bottom,v,temps==null?-40:0,temps==null?200:300,0)).ToArray());
+            foreach(var field in axes[^1].Concat(temps==null?Array.Empty<NumericUpDown>():axes[^2])){
+                field.TextAlign=HorizontalAlignment.Center;
+                field.BackColor=Color.FromArgb(233,237,245);
+            }
+            p.Controls.Add(new Panel{Left=15,Top=bottom,Width=73,Height=24,BackColor=Color.FromArgb(233,237,245)});
             EditRow(axes[^1],true);
             foreach(var row in map.Chunk(x.Length))EditRow(row,false,axes[^1]);
             var axis=Caption(temps==null?W(25):W(11)+" (s)",88,bottom+24,x.Length*73,22);
@@ -128,7 +136,8 @@ internal sealed partial class StartWindow
             if(temps==null){
                 var temperatures=axes[^1];
                 frame.Prepare(map,temperatures);
-                AttachAxes(frame,key,()=>Snapshot(map,temperatures,axis.Text,"%"),new Rectangle(15,origin,73,23),
+                MatrixCanvas.AddAxisBands(frame,temperatures,Array.Empty<NumericUpDown>());
+                AttachAxes(frame,key,()=>Snapshot(map,temperatures,axis.Text,"%"),new Rectangle(15,origin,73,24),
                     ()=>{},map.Concat(temperatures).Select(n=>n.ContextMenuStrip));
                 return;
             }

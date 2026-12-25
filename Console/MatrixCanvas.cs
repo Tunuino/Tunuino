@@ -122,6 +122,13 @@ internal sealed partial class StartWindow
             }
             base.Dispose(disposing);
         }
+        // UpDownBase delegates the background to its inner edit on .NET Framework.
+        internal void RefreshShades(){
+            if(surface==null)return;
+            for(int i=0;i<points.Count;i++)
+                ((SourceGrid.Cells.Views.Cell)surface[i/columns,i%columns].View).BackColor=points[i].BackColor;
+            surface.Invalidate();
+        }
         internal void Prepare(NumericUpDown[] cells,NumericUpDown[] x){
             if(cells.Length==0)return;
             SuspendLayout();

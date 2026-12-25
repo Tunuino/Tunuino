@@ -3124,6 +3124,26 @@ internal static class StartChecks
             if(!Find("warmupPage").Visible || Inj("wuTime2").Value!=3 || Inj("wu4v1").Value!=283.3m ||
                 Inj("wu8v2").Value!=34.8m || Inj("wu10v7").Value!=35.2m || Inj("wu10v35").Maximum!=0 ||
                 Inj("wu4v0").BackColor==Inj("wu4v7").BackColor)throw new InvalidOperationException("Warmup defaults");
+            foreach(var key in new[]{"wu4","wu8","wu10"}){
+                int cols=key=="wu10"?6:8,rows=key=="wu10"?6:1;
+                var values=(SourceGrid.Grid)Find((rows==1?key+"Frame":"aseGrid")+"SourceGrid");
+                var axisX=(SourceGrid.Grid)Find(key+"x0BandSourceGrid");
+                var axisY=rows==1?null:(SourceGrid.Grid)Find(key+"y5BandSourceGrid");
+                var startPoint=values.PointToScreen(Point.Empty);
+                if(axisX.PointToScreen(Point.Empty)!=new Point(startPoint.X,startPoint.Y+values.Height) ||
+                   (axisY!=null && axisY.PointToScreen(new Point(axisY.Width,0))!=startPoint))
+                    throw new InvalidOperationException("Warmup axis position "+key);
+                for(int r=0;r<rows;r++)for(int c=0;c<cols;c++){
+                    var source=Inj(key+"v"+((rows-1-r)*cols+c));
+                    var item=values[r,c];
+                    var extent=TextRenderer.MeasureText(item.Value.ToString(),values.Font);
+                    if(((SourceGrid.Cells.Views.Cell)item.View).BackColor!=source.BackColor ||
+                        values.Columns[c].Width!=axisX.Columns[c].Width ||
+                        (axisY!=null && values.Rows[r].Height!=axisY.Rows[r].Height) ||
+                        extent.Width>values.Columns[c].Width || extent.Height>values.Rows[r].Height)
+                        throw new InvalidOperationException("Warmup cell "+source.Name);
+                }
+            }
             Capture(form,Path.Combine(directory,code+"-warmup.png"));
             var aseBefore=Enumerable.Range(0,36).Select(i=>ReadCell("wu10v"+i)).ToArray();
             foreach(int mode in new[]{1,2,0}){
