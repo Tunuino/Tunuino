@@ -81,7 +81,9 @@ internal sealed partial class StartWindow
         // SourceGrid rows run top to bottom. Keep the original axis array in
         // calibration order for selection, interpolation and serialization.
         internal static void AddAxisBands(Control host,NumericUpDown[] x,NumericUpDown[] y){
-            if(x.Length>=4)AddBand(host,x).Visible=true;
+            // ScrollableControl moves visible children, but not hidden backing
+            // fields. Wide maps use the native X positions for scrolling and hit tests.
+            if(x.Length>=4 && host is not ScrollableControl {AutoScroll:true})AddBand(host,x).Visible=true;
             if(y.Length<4)return;
             var ordered=y.OrderBy(n=>n.Top).ToArray();
             int pitch=ordered[1].Top-ordered[0].Top;

@@ -372,7 +372,7 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"fuel-ve.png"));
                 var firstVe=(NumericUpDown)Find("fuelVEValue0");
                 var originalVe=firstVe.Value;
-                foreach(var name in new[]{"fuelVEY10","fuelVEY0","fuelVEX0"}){
+                foreach(var name in new[]{"fuelVEY10","fuelVEY0"}){
                     var point=Find(name);
                     if(!StartWindow.MatrixCanvas.Displayed(point)||point.IsHandleCreated)throw new InvalidOperationException("Virtual VE axis "+name);
                     StartWindow.MatrixCanvas.FocusCell(point);
@@ -3336,6 +3336,9 @@ internal static class StartChecks
             long ecTotal=timer.ElapsedMilliseconds;
             var axis=sample.Controls.Find("ecListX0",true).Single();
             if(!StartWindow.MatrixCanvas.Displayed(axis)||axis.IsHandleCreated)throw new InvalidOperationException("EGT axis virtualization");
+            StartWindow.MatrixCanvas.FocusCell(axis);
+            if(!axis.Parent!.Controls.OfType<StartWindow.MatrixCanvas>().Any(b=>b.Controls.OfType<NumericUpDown>().Any(n=>n.Visible&&n.Tag==axis)))
+                throw new InvalidOperationException("EGT X axis selection");
             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"EGT probe {enginePass} prepare {prime} selection {ecSelect} paint {ecTotal-ecSelect} total {ecTotal} ms GC2={GC.CollectionCount(2)-gen2}\n");
         }
     }
