@@ -150,11 +150,17 @@ internal sealed partial class StartWindow
         int Lines()=>Math.Max(1,(body.Height-5)/17);
         void Reflow(){
             col=mode==1&&open.Count==0&&search.TextLength==0?174:250;
-            int width=mode==0?0:((items.Count+Reserved()+Lines()-1)/Lines())*col+6;
+            int availableRows=Math.Max(1,(dock.Height-grip.Height-top.Height-bottom.Height-5)/17);
+            int width=mode==0?0:((items.Count+Reserved()+availableRows-1)/availableRows)*col+6;
+            if(width>body.Width){
+                int rows=Math.Max(1,(dock.Height-grip.Height-top.Height-bottom.Height-bar.Height-5)/17);
+                width=((items.Count+Reserved()+rows-1)/rows)*col+6;
+            }
             bar.LargeChange=Math.Max(1,body.Width);
             bar.Maximum=Math.Max(0,width-1);
             bar.Value=Math.Min(bar.Value,Math.Max(0,width-body.Width));
             bar.Enabled=width>body.Width;
+            bar.Visible=width>body.Width;
             body.Invalidate();
         }
         string[] startupGroups=["Accelerometer","Analog Inputs (raw voltage)","Auto Transmission Control","Boost control","Cruise Control","Digital Input States","ECU Diagnostics","Engine Control","Engine Monitoring","E-Throttle","E-Throttle Voltages","Fuel","Fuel consumption","Idle control","Ignition","Ignition correction","Internal output states","Knock sensing","Logging","Math channels","Misc","Nitrous","O2 Diagnostics","Output states","Power Management","Speed/Gear","Switch Decoder","System States","Timers/Counters","Traction Control","Trigger","Trigger Debug","Trigger/Pulse inputs","User PID","User PWM Channels","User Scripts","User Tables","VVT","VVT PID","Proteus F4"];
@@ -180,7 +186,7 @@ internal sealed partial class StartWindow
         bar.ValueChanged+=(_,_)=>{search.Left=5-bar.Value;prompt.Left=8-bar.Value;body.Invalidate();};
         body.Resize+=(_,_)=>Reflow();
         void ResizeDock(){
-            int h=prefs.Height>0?prefs.Height:Math.Max(142,Math.Min(255,ClientSize.Height/4))+114;
+            int h=prefs.Height>0?prefs.Height:grip.Height+top.Height+bottom.Height+6+8*17;
             dock.Height=Math.Max(136,Math.Min(h,ClientSize.Height-220));
         }
         Resize+=(_,_)=>ResizeDock();
@@ -240,6 +246,7 @@ internal sealed partial class StartWindow
                 if(mode==i)Border(e.Graphics,r);
                 Draw(e.Graphics,mainTabs[i],r,Color.WhiteSmoke,bold,true);
             }
+            if(mode!=0)e.Graphics.FillRectangle(Brushes.Gainsboro,232,10,57,6);
             if(mode==0){
                 Draw(e.Graphics,pausedLog?"▶  Resume":"Ⅱ  Pause",new Rectangle(232,1,86,24),Color.WhiteSmoke,Font);
                 Draw(e.Graphics,recording==null?"●  Record":"■  Stop",new Rectangle(320,1,84,24),Color.OrangeRed,Font);
@@ -279,6 +286,7 @@ internal sealed partial class StartWindow
                 if(name==active)Border(g,rect);
                 Draw(g,name,rect,Color.WhiteSmoke,Font,true);
             }
+            g.FillRectangle(Brushes.Gainsboro,x+6,8,57,6);
             var keys=Strip();
             var box=new Rectangle(0,21,bottom.Width,47);
             if(active=="Graph 1")Graph(g,box,keys,true);
@@ -287,7 +295,7 @@ internal sealed partial class StartWindow
                 var cell=new Rectangle(start,22,(i+1)*bottom.Width/keys.Length-start,45);
                 string key=keys[i];meterHits.Add((cell,key));
                 if(i>0)g.DrawLine(Pens.DimGray,start,26,start,63);
-                Draw(g,Title(key),new Rectangle(start+3,23,cell.Width-5,17),Color.Gainsboro,Font,true);
+                Draw(g,Title(key),new Rectangle(start+3,23,cell.Width-5,17),Color.Gainsboro,Font,false);
                 string value=Value(key,live);
                 if(connected==null&&active=="General Tuning"&&key!="Lambda"&&value=="—")
                     value=key=="RPM"?"0 rpm":key=="Lost sync count"?"0":(Unit(key) switch {"V"=>"0.00","ms"=>"0.000",_=>"0.0"})+" "+Unit(key);
