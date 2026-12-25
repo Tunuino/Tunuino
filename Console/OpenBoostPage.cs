@@ -181,7 +181,19 @@ internal sealed partial class StartWindow
         scroll.SuspendLayout();
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
-        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0||sensorCalibration||engineCounters||filterCodes||internalIndex>0||mathIndex>0||scriptPage>0||userTable>0||ecuSupply||triggerHome||lambdaSensors||pulseInput>0||analogInput>0||accelerometer||egtSensors||airCon||alternator||bsd||waterpump||powerHold||starterMotor||speedometer||syncPulse||extraIgnition>0||extraFuel>0||lambdaTable||ignitionTable||fuelTable||injectorResistance||shutoffCylinders>0||testCylinders>0||waterMeth||tdcPulse)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0||sensorCalibration||engineCounters||filterCodes||internalIndex>0||mathIndex>0||scriptPage>0||userTable>0||ecuSupply||triggerHome||lambdaSensors||pulseInput>0||analogInput>0||accelerometer||egtSensors||airCon||alternator||bsd||waterpump||powerHold||starterMotor||speedometer||syncPulse||extraIgnition>0||extraFuel>0||lambdaTable||ignitionTable||fuelTable||injectorResistance||shutoffCylinders>0||testCylinders>0||waterMeth||tdcPulse)?(lang switch{"pt"=>"As alterações nesta página ficam no PC e não são enviadas à ECU.","de"=>"Änderungen auf dieser Seite bleiben auf dem PC und werden nicht an das Steuergerät gesendet.","fr"=>"Les modifications de cette page restent sur le PC et ne sont pas envoyées au calculateur.",_=>"Changes on this page stay on the PC and are not sent to the ECU."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        // Keep status stable across channel changes and saves. USB connectivity
+        // is displayed independently in the header and does not imply actuation.
+        if(analogInput>0||lambdaSensors)offline=lang switch{
+            "pt"=>"MAP + Wideband · Ler/gravar na ECU em Proteus v0.7 → AutoTune · Restantes campos locais",
+            "de"=>"MAP + Wideband · ECU lesen/speichern unter Proteus v0.7 → AutoTune · Andere Felder lokal",
+            "fr"=>"MAP + Wideband · Lecture/écriture ECU dans Proteus v0.7 → AutoTune · Autres champs locaux",
+            _=>"MAP + Wideband · Read/write ECU under Proteus v0.7 → AutoTune · Other fields stay on PC"};
+        if(triggerHome)offline=lang switch{
+            "pt"=>"PMS · Ctrl+S gravar na ECU · Ctrl+R ler da ECU · Sem comando físico do motor",
+            "de"=>"OT · Strg+S im Steuergerät speichern · Strg+R lesen · Keine Motoransteuerung",
+            "fr"=>"PMH · Ctrl+S enregistrer dans le calculateur · Ctrl+R lire · Commande moteur inactive",
+            _=>"TDC · Ctrl+S save to ECU · Ctrl+R read from ECU · Physical engine control inactive"};
         if(fuelTable||lambdaTable||ignitionTable)offline=lang switch{
             "pt"=>"Ctrl+S gravar mapa na ECU · Ctrl+R ler da ECU · Saídas físicas inativas",
             "de"=>"Strg+S Tabelle speichern · Strg+R aus Steuergerät lesen · Ausgänge inaktiv",
