@@ -16,7 +16,8 @@ internal sealed partial class StartWindow : Form
             base.OnPaintBackground(e);
         }
     }
-    private readonly PageViewport workspace=new(){Dock=DockStyle.Fill,Name="pageViewport"};
+    // Editors built before Controls.Add(workspace) must also inherit the dark canvas.
+    private readonly PageViewport workspace=new(){Dock=DockStyle.Fill,Name="pageViewport",BackColor=Canvas};
     internal bool MonitorSwitch {set=>workspace.MonitorSwitch=value;}
     internal int EmptyPaints=>workspace.EmptyPaints;
     private Action<int>? warmTable;

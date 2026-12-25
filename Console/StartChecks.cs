@@ -2077,6 +2077,12 @@ internal static class StartChecks
                 tree.SelectedNode=tree.Nodes[0];tree.SelectedNode=canBusGroup.Nodes[0];Application.DoEvents();
                 if(Find("can1Bitrate").Text!="1Mbit"||Find("can2Bitrate").Text!="500Kbit (default)"||Find("can1Termination").Text!="Internal 120 ohm resistor"||Find("can2Termination").Text!="Off")throw new InvalidOperationException("Independent CAN settings");
                 tree.SelectedNode=canBusGroup.Nodes[1];Application.DoEvents();
+                {
+                    var canPage=Find("canModulesPage");
+                    var canScroll=canPage.Controls.OfType<Panel>().Single(p=>p.AutoScroll);
+                    if(!canPage.Visible||!canScroll.Visible||canPage.BackColor!=form.BackColor||canScroll.BackColor!=form.BackColor||form.BackColor.GetBrightness()>.2f)
+                        throw new InvalidOperationException("Dark background: canModulesPage");
+                }
                 if(Find("cmBus").Text!="CAN 1"||Find("cmPdm").Text!="Not installed"||Find("cmKeypad").Text!="Not installed"||((ComboBox)Find("cmThrottle")).Items.Count!=3)throw new InvalidOperationException("CAN modules defaults");
                 Capture(form,Path.Combine(directory,"modules.png"));
                 foreach(int count in new[]{1,2,0}){
@@ -2085,6 +2091,12 @@ internal static class StartChecks
                     if(count==2)Capture(form,Path.Combine(directory,"modules-active.png"));
                 }
                 tree.SelectedNode=canBusGroup.Nodes[2];Application.DoEvents();
+                {
+                    var canPage=Find("canProtocolsPage");
+                    var canScroll=canPage.Controls.OfType<Panel>().Single(p=>p.AutoScroll);
+                    if(!canPage.Visible||!canScroll.Visible||canPage.BackColor!=form.BackColor||canScroll.BackColor!=form.BackColor||form.BackColor.GetBrightness()>.2f)
+                        throw new InvalidOperationException("Dark background: canProtocolsPage");
+                }
                 foreach(var (id,size,index) in new[]{("Output",4,0),("Obd",2,0),("Vehicle",59,0),("Powertrain",10,0),("Peripheral",7,0),("Shifter",2,0),("Brake",2,1),("Clutch",2,1),("Speed",2,1),("Esp",2,1),("Ac",2,1),("Cruise",2,1),("OutputBus",2,0),("ObdBus",2,0),("VehicleBus",2,0),("PowertrainBus",2,0),("PeripheralBus",2,0),("ShifterBus",2,0)}){
                     var cp=(ComboBox)Find("cp"+id);
                     if(cp.Items.Count!=size||cp.SelectedIndex!=index)throw new InvalidOperationException("CAN protocol "+id);
