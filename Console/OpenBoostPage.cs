@@ -797,6 +797,8 @@ internal sealed partial class StartWindow
                 groups[^1].fields.Add((line,show??(()=>true)));
                 return line;
             }
+            var padsButton=SimButton(TestRow("Proteus v0.7"),"iotObserve",200,"Check outputs");
+            padsButton.Width=180;
             Section("Start/Stop Test",()=>sequence.SelectedIndex!=1);
             Button SimButton(Panel line,string id,int x,string title){
                 var button=new Button{Name=id,Left=x,Width=145,Height=24,Text=title,Enabled=false,FlatStyle=FlatStyle.Flat,ForeColor=Color.White,BackColor=Color.FromArgb(50,50,50)};
@@ -829,7 +831,7 @@ internal sealed partial class StartWindow
                 }
             }
             sequence.SelectedIndexChanged+=(_,_)=>Arrange();
-            BindIoSimulation(page,status,sequence,rateIo,widthIo,dwellIo,testCylinders,runIo,ioRows);
+            BindIoSimulation(page,status,sequence,rateIo,widthIo,dwellIo,testCylinders,runIo,ioRows,padsButton);
         }else if(waterMeth){
             Section("Water/Methanol Injection");
             Pick(Row("Enable system"),"wmEnable",0,"Disable","Enable","Enabled by digital input").Width=190;

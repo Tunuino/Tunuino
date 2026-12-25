@@ -45,7 +45,7 @@ internal sealed partial class StartWindow
         catch(InvalidDataException){return;}
         throw new InvalidOperationException("Single pulse mask");
     }
-    void BindIoSimulation(Panel page,Control info,ComboBox mode,NumericUpDown hz,NumericUpDown width,NumericUpDown dwell,int count,Button start,List<(CheckBox box,Button button,int bit)> rows){
+    void BindIoSimulation(Panel page,Control info,ComboBox mode,NumericUpDown hz,NumericUpDown width,NumericUpDown dwell,int count,Button start,List<(CheckBox box,Button button,int bit)> rows,Button observe){
         var timer=new System.Windows.Forms.Timer{Interval=200};
         bool running=false,busy=false;
         string message="";
@@ -54,6 +54,7 @@ internal sealed partial class StartWindow
         void RefreshIo(){
             if(page.IsDisposed)return;
             bool ready=Ready()&&count>=1&&count<=12;
+            observe.Enabled=!busy&&!running;
             start.Enabled=ready&&!busy&&(running||mode.SelectedIndex>=2||rows.Any(r=>r.box.Enabled&&r.box.Checked));
             start.Text=running?"Stop simulation":"Simulate burst";
             foreach(var r in rows)r.button.Enabled=ready&&!busy&&!running&&r.box.Enabled;
@@ -77,6 +78,7 @@ internal sealed partial class StartWindow
             finally{busy=false;RefreshIo();}
             if(running&&(page.IsDisposed||!page.Visible))await Send(2);
         }
+        observe.Click+=(_,_)=>ShowOutputCheck();
         start.Click+=async (_,_)=>{
             uint mask=0;
             if(mode.SelectedIndex==0)foreach(var r in rows)if(r.box.Checked&&r.box.Enabled)mask|=1u<<r.bit;

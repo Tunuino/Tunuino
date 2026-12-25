@@ -266,7 +266,7 @@ internal static class StartChecks
                 var beforeOutputTest=tree.SelectedNode;
                 tree.SelectedNode=tree.Nodes[13].Nodes[1];Application.DoEvents();
                 var testMode=(ComboBox)Find("iotMode");
-                if(testMode.Items.Count!=6||testMode.SelectedIndex!=0||((NumericUpDown)Find("iotHz")).Value!=10||
+                if(!Find("iotObserve").Visible||!Find("iotObserve").Enabled||testMode.Items.Count!=6||testMode.SelectedIndex!=0||((NumericUpDown)Find("iotHz")).Value!=10||
                     ((NumericUpDown)Find("iotWidth")).Value!=5||((NumericUpDown)Find("iotDwell")).Value!=3||
                     HelpIcons(Find("injectionTestPage")).Count()!=4)throw new InvalidOperationException("Output test defaults");
                 for(int modeIndex=0;modeIndex<6;modeIndex++){
@@ -1550,6 +1550,7 @@ internal static class StartChecks
         StartWindow.VerifySensorProfile();
         StartWindow.VerifyEngineProfile();
         StartWindow.VerifyIoSimulation();
+        ProteusUsb.VerifyPadRead();
                 Capture(form,Path.Combine(directory,"alternator.png"));
                 ((ComboBox)Find("altEnabled")).SelectedIndex=1;
                 foreach(string id in new[]{"altVoltage","altDuty"}){
