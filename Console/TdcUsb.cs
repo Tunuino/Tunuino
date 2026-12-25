@@ -66,6 +66,14 @@ internal sealed partial class ProteusUsb
 
 internal sealed partial class StartWindow
 {
+    static void CheckMultiFirmware(int multi,Version version)
+    {
+        if(multi is 1 or 2 or 3 or 7 && version<new Version(0,1,17))
+            throw new InvalidOperationException(Trigger_multi[multi]+" · Proteus ≥ 0.1.17");
+        if(multi==5 && version<new Version(0,1,15))
+            throw new InvalidOperationException("CBR1000RR · 0.1.15");
+    }
+
     internal static byte[] TdcKey(int system,int home,int multi,int count,int missing,int cylinders,string[] pins)
     {
         int Pin(string name){
@@ -76,13 +84,36 @@ internal sealed partial class StartWindow
         int p=Pin("Trigger, TRIGGER sensor"),h=Pin("Trigger, CAM/HOME sensor"),
             cam=Pin("Trigger, CAM+HOME dual sensor, cam sensor");
         if(p==0 && string.IsNullOrEmpty(pins[0])) p=1;
-        if(p==0 || p==h || (cam!=0 && system!=5)) throw new InvalidOperationException("Pulse Inputs");
+        if(p==0 || p==h || (cam!=0 && system!=5 && !(system==3 && multi==7))) throw new InvalidOperationException("Pulse Inputs");
         byte[] Request(int primary,int secondary,int teeth,int gaps) =>
             [(byte)'T',(byte)'N',(byte)'T',(byte)'R',(byte)primary,(byte)secondary,(byte)teeth,(byte)gaps];
         if(system==5 && (p,h) is (7,8) or (8,7) && cam is >=1 and <=6)
             return [84,78,65,68,(byte)p,(byte)h,(byte)cam,0];
-        if(system==3 && multi==5 && h!=0 && count is >=6 and <=180)
-            return [84,78,69,88,(byte)(p|(h<<4)),125,0,(byte)count];
+        if(system==3 && multi!=0){
+            if(h==0)throw new InvalidOperationException("Pulse Inputs · Trigger, CAM/HOME sensor");
+            byte[] Extended(byte profile,byte channel=0)=>
+                [84,78,69,88,(byte)(p|(h<<4)),profile,channel,(byte)count];
+            switch(multi){
+                case 1:
+                    if(count is <2 or >180)throw new InvalidOperationException("On Cam · Teethcount 2–180 / 720°");
+                    return Extended(129);
+                case 2:
+                    if(count!=2)throw new InvalidOperationException("Mitsubishi EVO 4G63 · Teethcount 2 / 360°");
+                    return Request(p,h,130,255);
+                case 3:
+                    if(count!=12)throw new InvalidOperationException("Honda F20C AP1 · Teethcount 12 / 360°");
+                    return Request(p,h,131,255);
+                case 5:
+                    if(count is <6 or >180)throw new InvalidOperationException("CBR1000RR · Teethcount 6–180");
+                    return Extended(125);
+                case 7:
+                    if((p,h) is not ((7,8) or (8,7)) || cam is <1 or >6)
+                        throw new InvalidOperationException("BMW S14 · VR1 + VR2 · Trigger, CAM+HOME dual sensor, cam sensor (D1–D6)");
+                    if(count is <6 or >180)throw new InvalidOperationException("BMW S14 · Teethcount 6–180 / 360°");
+                    return Extended(134,(byte)cam);
+                default:throw new InvalidOperationException("Trigger/Home · Multitooth");
+            }
+        }
         if(system is 0 or 1 or 3){
             if(count is <6 or >180 || (system==3 ? multi!=0 || h==0 :
                 missing is <1 or >3 || count-missing<5 || (system==0 && (home>1 || (home==1)!=(h!=0))) ||
@@ -126,6 +157,7 @@ internal sealed partial class StartWindow
                 Reject();
             }
         }
+        VerifyMultitooth(pins);
         var key=TdcKey(3,0,5,12,0,4,pins);
         if(!key.SequenceEqual(new byte[]{84,78,69,88,33,125,0,12}))throw new InvalidDataException();
         byte[] body=new byte[2056];
@@ -137,6 +169,46 @@ internal sealed partial class StartWindow
         packet[32]^=1;
         try{ProteusUsb.ParseTdc(board,packet);}catch(InvalidDataException){return;}
         throw new InvalidDataException("TDC CRC");
+    }
+
+    static void VerifyMultitooth(string[] pins)
+    {
+        void Reject(Action action){
+            try{action();}catch(InvalidOperationException){return;}
+            throw new InvalidDataException("Invalid Multitooth accepted");
+        }
+        byte[] Key(int m,int n,string[] input)=>TdcKey(3,0,m,n,0,4,input);
+        void Packet(int m,int n,string[] input,params byte[] expected){
+            var bytes=Key(m,n,input);
+            if(!bytes.SequenceEqual(expected))throw new InvalidDataException("Multitooth packet "+m);
+            var body=new byte[2056];
+            "TNNOTE01"u8.CopyTo(body);
+            body[20]=1;bytes.CopyTo(body,24);body[32]=28;body[33]=31;body[34]=1;body[35]=1;
+            var board=new ProteusUsb.Identity("0.1.17",new string('0',24));
+            if(!ProteusUsb.ParseTdc(board,ProteusUsb.Frame(body)).Payload.SequenceEqual(body.Skip(24).Take(12)))
+                throw new InvalidDataException("Multitooth TDC readback");
+        }
+        foreach(int mode in new[]{1,2,3,7}){
+            Reject(()=>CheckMultiFirmware(mode,new Version(0,1,16)));
+            CheckMultiFirmware(mode,new Version(0,1,17));
+            Reject(()=>Key(mode,mode==2?2:12,new string[8]));
+        }
+        Packet(0,12,pins,84,78,84,82,1,2,12,0);
+        Packet(1,2,pins,84,78,69,88,33,129,0,2);
+        Packet(1,180,pins,84,78,69,88,33,129,0,180);
+        Packet(2,2,pins,84,78,84,82,1,2,130,255);
+        Packet(3,12,pins,84,78,84,82,1,2,131,255);
+        foreach(var (m,n) in new[]{(1,1),(1,181),(2,12),(3,2),(4,12),(6,12),(7,100)})
+            Reject(()=>Key(m,n,pins));
+        var bmw=new string[8];
+        bmw[6]="Trigger, TRIGGER sensor";bmw[7]="Trigger, CAM/HOME sensor";
+        Reject(()=>Key(7,100,bmw));
+        bmw[0]="Trigger, CAM+HOME dual sensor, cam sensor";
+        Packet(7,100,bmw,84,78,69,88,135,134,1,100);
+        Reject(()=>Key(7,181,bmw));Reject(()=>Key(7,5,bmw));Reject(()=>Key(3,12,bmw));
+        (bmw[6],bmw[7])=(bmw[7],bmw[6]);
+        bmw[5]=bmw[0];Reject(()=>Key(7,100,bmw));bmw[0]="";
+        Packet(7,180,bmw,84,78,69,88,120,134,6,180);
     }
 
     void BindTdc(Panel page,string[] pins,Control engine,string lang){
@@ -165,7 +237,7 @@ internal sealed partial class StartWindow
                 int Number(string n)=>(int)((NumericUpDown)Field(n)).Value;
                 int system=Pick("trDecoder");
                 if(system==4 && version<new Version(0,1,16))throw new InvalidOperationException("Alternating Trig/Home · 0.1.16");
-                if(system==3 && Pick("trMulti")==5 && version<new Version(0,1,15))throw new InvalidOperationException("CBR1000RR · 0.1.15");
+                if(system==3)CheckMultiFirmware(Pick("trMulti"),version);
                 byte[] Key()=>TdcKey(Pick("trDecoder"),Pick("trHome"),Pick("trMulti"),Number("trCount"),Number("trMissing"),
                     ((ComboBox)engine.Controls.Find("count",true).Single()).SelectedIndex+1,pins);
                 var key=Key();
@@ -183,7 +255,9 @@ internal sealed partial class StartWindow
                     T("Load into local settings?","Carregar nas definições locais?","Lokal übernehmen?");
                 string inputs=string.Join(", ",pins.Select((s,i)=>(s,i)).Where(x=>x.s?.StartsWith("Trigger,")==true).Select(x=>PulsePins[x.i].Kind+" "+x.s));
                 if(!pins.Contains("Trigger, TRIGGER sensor")) inputs="D1 Trigger "+inputs;
-                if(MessageBox.Show(this,$"{board.Serial}\n{Trigger_decs[system]} · {inputs}\n{offset/10m:F1}° BTDC · +{phase*360}°\n{question}",
+                string pattern=Trigger_decs[system];
+                if(system==3)pattern+=" · "+Trigger_multi[Pick("trMulti")]+" · Teethcount "+Number("trCount");
+                if(MessageBox.Show(this,$"{board.Serial}\n{pattern} · {inputs}\n{offset/10m:F1}° BTDC · +{phase*360}°\n{question}",
                     "Trigger/Home",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes || !Current())return;
                 if(save){
                     byte[] payload=[..key,(byte)(offset>>8),(byte)offset,(byte)phase,1];
