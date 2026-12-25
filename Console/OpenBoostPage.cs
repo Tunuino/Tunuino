@@ -771,8 +771,15 @@ internal sealed partial class StartWindow
             }
             void PulseTable(string title,string id,string unit,int digits,decimal min,decimal max,Func<bool>? show=null){
                 var frame=Table(title,124,show);
-                AttachAxes(frame,syncNumber==1?id:id+"2",()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
-                    Unit=unit,Digits=digits,Min=min,Max=max},Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.SyncPulse);
+                bool loaded=false;
+                void LoadSelected(){
+                    if(loaded||show!=null&&!show())return;
+                    AttachAxes(frame,syncNumber==1?id:id+"2",()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
+                        Unit=unit,Digits=digits,Min=min,Max=max},Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.SyncPulse);
+                    loaded=true;
+                }
+                LoadSelected();
+                if(!loaded)pulseUnits.SelectedIndexChanged+=(_,_)=>LoadSelected();
             }
             Section("Offset Angle");
             PulseTable("Offset Angle","syncOffset","degrees after/before base angle",1,-720,720);
@@ -848,10 +855,16 @@ internal sealed partial class StartWindow
                 fixedRow.Controls.OfType<Label>().First(l=>l.Text=="?").Visible=false;
                 Cell(fixedRow,key+"Fixed",initial,1,bsd?0:-273.1m,bsd?655.35m:3276.7m);
                 var frame=Table(label,124,()=>mode.SelectedIndex==1);
-                AttachAxes(frame,key,()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
-                    Unit=bsd?"(V)":unit,Digits=digits,Min=bsd?0:-273.1m,Max=bsd?655.35m:3276.7m},
-                    Rectangle.Empty,Arrange,[],matrix:true,mapHelp:pumpPwm?HelpTopic.PumpPwm:pumpRelay?HelpTopic.PumpRelay:HelpTopic.Bsd);
-                mode.SelectedIndexChanged+=(_,_)=>Arrange();
+                bool loaded=false;
+                void LoadTarget(){
+                    if(loaded||mode.SelectedIndex!=1)return;
+                    AttachAxes(frame,key,()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
+                        Unit=bsd?"(V)":unit,Digits=digits,Min=bsd?0:-273.1m,Max=bsd?655.35m:3276.7m},
+                        Rectangle.Empty,Arrange,[],matrix:true,mapHelp:pumpPwm?HelpTopic.PumpPwm:pumpRelay?HelpTopic.PumpRelay:HelpTopic.Bsd);
+                    loaded=true;
+                }
+                LoadTarget();
+                mode.SelectedIndexChanged+=(_,_)=>{LoadTarget();Arrange();};
             }
             if(bsd){
                 Section("Oil Level Sensor");

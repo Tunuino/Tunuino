@@ -1244,6 +1244,10 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"pump-relay.png"));
                 relayWarmup.SelectedIndex=1;relayMode.SelectedIndex=1;Application.DoEvents();
                 var relayCell=(NumericUpDown)Find("pumpTargetExtraValue0");
+                relayMode.SelectedIndex=0;
+                relayMode.SelectedIndex=1;
+                if(form.Controls.Find("pumpTargetExtraValue0",true).Single()!=relayCell)
+                    throw new InvalidOperationException("Recreated waterpump table");
                 if(relayWarmup.Text!="Constant duty"||relayFixed.Visible||!relayCell.Visible||relayCell.Value!=0||
                     relayCell.DecimalPlaces!=1||relayCell.ContextMenuStrip==null||
                     new[]{"pumpType","pumpHz","pumpMin","pumpMax","pumpDuty"}.Any(k=>form.Controls.Find(k,true).Length!=0))
@@ -2557,6 +2561,7 @@ internal static class StartChecks
                 FilterPick("pulseFunction").SelectedItem="BMW BSD bus 1 Input";Application.DoEvents();
                 tree.SelectedNode=inputNodes.Nodes.Cast<TreeNode>().Single(n=>n.Text=="BSD Protocol Input 1");Application.DoEvents();
                 if(FilterPick("bsdOil").SelectedIndex!=0||FilterPick("bsdAlternator").SelectedIndex!=0||!Find("bsdVoltageFixed").Visible)throw new InvalidOperationException("BSD defaults");
+                if(form.Controls.Find("bsdVoltageExtraValue0",true).Length!=0)throw new InvalidOperationException("Premature BSD grid");
                 FilterPick("bsdVoltageMode").SelectedIndex=1;Application.DoEvents();
                 if(Find("bsdVoltageFixed").Visible||!StartWindow.MatrixCanvas.Displayed(Find("bsdVoltageExtraValue0"))||Find("bsdVoltageExtraValue0").ContextMenuStrip==null)throw new InvalidOperationException("BSD table");
                 FilterPick("bsdPump").SelectedIndex=1;Application.DoEvents();
