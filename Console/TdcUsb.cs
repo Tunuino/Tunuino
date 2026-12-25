@@ -14,6 +14,9 @@ internal sealed partial class ProteusUsb
            Crc(body)!=BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(BodySize+2)) ||
            body[36..].ContainsAnyExcept((byte)0)) throw new InvalidDataException("TDC response rejected");
         uint revision=BinaryPrimitives.ReadUInt32LittleEndian(body[20..]);
+        // Output Config may be the first record committed to the shared journal.
+        if(revision!=0 && Version.TryParse(board.Firmware,out var fw) && fw>=new Version(0,1,42) &&
+           !body[24..36].ContainsAnyExcept((byte)0))return new(revision,new byte[12]);
         if(revision==0 ? body[24..36].ContainsAnyExcept((byte)0) :
            body[35]!=1 || body[34]>1 || BinaryPrimitives.ReadUInt16BigEndian(body[32..])>=7200)
             throw new InvalidDataException();
@@ -334,6 +337,9 @@ internal sealed partial class StartWindow
         var board=new ProteusUsb.Identity("0.1.15",new string('0',24));
         var packet=ProteusUsb.Frame(body);
         if(ProteusUsb.ParseTdc(board,packet).Payload[9]!=132)throw new InvalidDataException();
+        Array.Clear(body,24,12);
+        var shared=ProteusUsb.ParseTdc(new ProteusUsb.Identity("0.1.42",board.Serial),ProteusUsb.Frame(body));
+        if(shared.Revision!=1 || shared.Payload.Any(b=>b!=0))throw new InvalidDataException("Output-only revision");
         packet[32]^=1;
         try{ProteusUsb.ParseTdc(board,packet);}catch(InvalidDataException){return;}
         throw new InvalidDataException("TDC CRC");

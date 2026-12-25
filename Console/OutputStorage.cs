@@ -86,6 +86,15 @@ internal sealed partial class StartWindow
         var sample=new Dictionary<string,string>{{"INJ1","Disabled"},{"IGN12","Ignition output"},{"Virtual12","Disabled"},{"GP16","Always on"}};
         var bytes=codec.Encode(sample);
         if(!codec.Encode(codec.Decode(bytes)).SequenceEqual(bytes)||codec.Decode(bytes).Count!=4)throw new InvalidDataException();
+        var identity=new ProteusUsb.Identity("0.1.42",new string('0',24));
+        var body=new byte[2056];
+        "TNOCLIN1"u8.CopyTo(body);
+        body[20]=3;bytes.CopyTo(body,24);
+        var packet=ProteusUsb.Frame(body);
+        var parsed=ProteusUsb.ParseOutputs(identity,packet);
+        if(parsed.Revision!=3 || !parsed.Data.SequenceEqual(bytes))throw new InvalidDataException("Output readback");
+        packet[62]^=1;
+        try{ProteusUsb.ParseOutputs(identity,packet);throw new Exception("Invalid CRC accepted");}catch(InvalidDataException){}
         bytes[91]=255;
         try{codec.Decode(bytes);throw new Exception("Invalid slot accepted");}catch(InvalidDataException){}
         bytes[91]=0;bytes[4]^=1;
