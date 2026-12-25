@@ -75,6 +75,12 @@ internal sealed partial class StartWindow
             throw new InvalidOperationException("CBR1000RR · 0.1.15");
     }
 
+    static bool PassiveWheel(int system)=>system is 28 or 29 or 32 or 43 or 50 or 70 or 93;
+    static void CheckWheelFirmware(int system,Version version){
+        if(PassiveWheel(system) && version<new Version(0,1,18))
+            throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.18");
+    }
+
     internal static byte[] TdcKey(int system,int home,int multi,int count,int missing,int cylinders,string[] pins)
     {
         int Pin(string name){
@@ -120,6 +126,18 @@ internal sealed partial class StartWindow
                 missing is <1 or >3 || count-missing<5 || (system==0 && (home>1 || (home==1)!=(h!=0))) ||
                 (system==1 && h!=0))) throw new InvalidOperationException("Trigger/Home");
             return Request(p|(system==1?64:0),h,count,system==3?0:missing);
+        }
+        if(PassiveWheel(system)){
+            if(system==28){
+                if(h!=0)throw new InvalidOperationException("K20 · TRIGGER only");
+                return Request(p,0,46,255);
+            }
+            if(h==0)throw new InvalidOperationException("Pulse Inputs · Trigger, CAM/HOME sensor");
+            // Jeep 18-2-2-2 stores the 720° marker on track zero.
+            if(system==32)return Request(h,p,37,255);
+            int profile=system switch {29=>139,43=>138,50=>136,70=>135,93=>137,
+                _=>throw new InvalidOperationException("Trigger/Home")};
+            return Request(p,h,profile,255);
         }
         // rusEFI-derived combined profiles store the cam track first.
         // Keep the user's TRIGGER on the crank and CAM/HOME on the cam.
@@ -207,6 +225,20 @@ internal sealed partial class StartWindow
             Reject(()=>TdcKey(19,0,-1,0,0,count,pins));
         }
         Reject(()=>TdcKey(19,0,-1,0,0,4,new string[8]));
+        foreach(var (system,profile) in new[]{(28,46),(29,139),(32,37),(43,138),(50,136),(70,135),(93,137)}){
+            Reject(()=>CheckWheelFirmware(system,new Version(0,1,17)));
+            CheckWheelFirmware(system,new Version(0,1,18));
+            var signals=new string[8];signals[6]="Trigger, TRIGGER sensor";
+            if(system!=28)Reject(()=>TdcKey(system,0,0,0,0,4,signals));
+            signals[2]="Trigger, CAM/HOME sensor";
+            if(system==28){
+                Reject(()=>TdcKey(system,0,0,0,0,4,signals));signals[2]="";
+            }
+            var wire=TdcKey(system,0,0,0,0,4,signals);
+            if(!wire.SequenceEqual(new byte[]{84,78,84,82,(byte)(system==32?3:7),
+                (byte)(system==28?0:system==32?7:3),(byte)profile,255}))
+                throw new InvalidDataException("Trigger profile "+system);
+        }
         Packet(0,12,pins,84,78,84,82,1,2,12,0);
         Packet(1,2,pins,84,78,69,88,33,129,0,2);
         Packet(1,180,pins,84,78,69,88,33,129,0,180);
@@ -251,6 +283,7 @@ internal sealed partial class StartWindow
                 int Number(string n)=>(int)((NumericUpDown)Field(n)).Value;
                 int system=Pick("trDecoder");
                 if(system==4 && version<new Version(0,1,16))throw new InvalidOperationException("Alternating Trig/Home · 0.1.16");
+                CheckWheelFirmware(system,version);
                 if(system==19 && version<new Version(0,1,15))throw new InvalidOperationException("Ford TFI Signature PIP · Proteus ≥ 0.1.15");
                 if(system==3)CheckMultiFirmware(MultiId(Pick("trMulti")),version);
                 byte[] Key()=>TdcKey(Pick("trDecoder"),Pick("trHome"),MultiId(Pick("trMulti")),Number("trCount"),Number("trMissing"),
@@ -271,6 +304,11 @@ internal sealed partial class StartWindow
                 string inputs=string.Join(", ",pins.Select((s,i)=>(s,i)).Where(x=>x.s?.StartsWith("Trigger,")==true).Select(x=>PulsePins[x.i].Kind+" "+x.s));
                 if(!pins.Contains("Trigger, TRIGGER sensor")) inputs="D1 Trigger "+inputs;
                 string pattern=Trigger_decs[system];
+                if(PassiveWheel(system)){
+                    pattern+=" · "+T("Passive diagnostics","Diagnóstico passivo","Passive Diagnose");
+                    if(system==28)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
+                    if(system is 50 or 70 or 93)pattern+=" · "+T("Symmetric + 1 cam pulse","Simétrico + 1 impulso de cames","Symmetrisch + 1 Nockenwellenimpuls");
+                }
                 if(system==19)pattern+=" · TFI Signature PIP · "+(key[6]==39?"6":"8")+" cyl";
                 if(system==3)pattern+=" · "+Trigger_multi[Pick("trMulti")]+" · Teethcount "+Number("trCount");
                 if(MessageBox.Show(this,$"{board.Serial}\n{pattern} · {inputs}\n{offset/10m:F1}° BTDC · +{phase*360}°\n{question}",
