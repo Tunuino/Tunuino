@@ -182,6 +182,11 @@ internal sealed partial class StartWindow
         var title=Caption(heading,0,0,500,26);
         title.Padding=new Padding(12,0,0,0);title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Dock=DockStyle.Top;
         string offline=(antiLag||launch||rolling||shiftcut||blip||power||speedGear||wheelSetup||sensorSetup||speedLimit||distanceCounters||tractionSetup||targetSlip||canSettings||modules||protocols||obdInput||canTool>=0||canInput>0||canOutput>0||sensorCalibration||engineCounters||filterCodes||internalIndex>0||mathIndex>0||scriptPage>0||userTable>0||ecuSupply||triggerHome||lambdaSensors||pulseInput>0||analogInput>0||accelerometer||egtSensors||airCon||alternator||bsd||waterpump||powerHold||starterMotor||speedometer||syncPulse||extraIgnition>0||extraFuel>0||lambdaTable||ignitionTable||fuelTable||injectorResistance||shutoffCylinders>0||testCylinders>0||waterMeth||tdcPulse)?(lang switch{"pt"=>"Configuração local. Sem comando do motor.","de"=>"Lokale Einstellungen ohne Motorsteuerung.","fr"=>"Configuration locale sans commande moteur.",_=>"Local settings only. No engine control."}):lang switch{"pt"=>"Configuração local. Sem comando da válvula de pressão.","de"=>"Lokale Einstellungen ohne Ventilansteuerung.","fr"=>"Configuration locale sans commande de l’électrovanne.",_=>"Local settings only. No boost solenoid control."};
+        if(fuelTable||lambdaTable||ignitionTable)offline=lang switch{
+            "pt"=>"Ctrl+S gravar mapa na ECU · Ctrl+R ler da ECU · Saídas físicas inativas",
+            "de"=>"Strg+S Tabelle speichern · Strg+R aus Steuergerät lesen · Ausgänge inaktiv",
+            "fr"=>"Ctrl+S enregistrer la table · Ctrl+R lire le calculateur · Sorties inactives",
+            _=>"Ctrl+S save map to ECU · Ctrl+R load from ECU · Physical outputs inactive"};
         var status=Caption(offline,0,0,600,26);
         status.Dock=DockStyle.Bottom;
         status.Padding=new Padding(12,0,0,0);
@@ -513,6 +518,20 @@ internal sealed partial class StartWindow
                         frame.Resize+=(_,_)=>grid.Width=90+cw*FrameworkApi.Clamp((frame.Width-106)/cw,1,nx);
                     }
                     MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
+                    if(key is "fuelVE" or "lambdaMain" or "igMain"){
+                        BindMainTable(page,scroll,lang,name,key=="fuelVE"?0:key=="lambdaMain"?1:2,x,y,cells,next=>{
+                            var fields=x.Concat(y).Concat(cells).ToArray();
+                            for(int i=0;i<fields.Length;i++)
+                                if(next[i]<fields[i].Minimum||next[i]>fields[i].Maximum)throw new InvalidDataException(name);
+                            bindingChannel=true;
+                            try{
+                                for(int i=0;i<fields.Length;i++){
+                                    fields[i].Value=next[i];data[fields[i].Name]=next[i];
+                                }
+                            }finally{bindingChannel=false;}
+                            ShadeCells(cells);grid.Invalidate(true);graph.Invalidate();Save();
+                        });
+                    }
                 }finally{grid.ResumeLayout(true);}
                 grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
                 grid.Top=39;
