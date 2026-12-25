@@ -1239,15 +1239,17 @@ internal static class StartChecks
                 if(ReadCell("cyKcTrimValue0")!=0||ReadCell("cyKcRangeValue0")!=25)throw new InvalidOperationException("Control reset");
                 foreach(var name in new[]{"cyKcRange","cyKcRate","cyKcTrim"}){
                     var grid=Find(name+"Grid");
-                    var point=grid.Controls.OfType<NumericUpDown>().First(n=>!n.Visible && n.Name.Length>0);
+                    foreach(var point in new[]{grid.Controls.OfType<NumericUpDown>().First(n=>!n.Visible && n.Name.Length>0), (NumericUpDown)Find(name+"Value0")}){
+                    var editors=new[]{grid}.Concat(grid.Controls.OfType<StartWindow.MatrixCanvas>()).SelectMany(c=>c.Controls.OfType<NumericUpDown>());
                     StartWindow.MatrixCanvas.FocusCell(point);
-                    if(!grid.Controls.OfType<NumericUpDown>().Any(n=>n.Visible && n.Tag==point))
+                    if(!editors.Any(n=>n.Visible && n.Tag==point))
                         throw new InvalidOperationException("Shared cell editor "+name);
-                    foreach(var number in grid.Controls.OfType<NumericUpDown>().Where(n=>n.Visible)){
+                    foreach(var number in editors.Where(n=>n.Visible)){
                         var editor=number.Controls.OfType<TextBoxBase>().Single();
                         int spare=number.ClientSize.Width-editor.Right;
                         if(Math.Abs(editor.Left-spare)>1||editor.ClientSize.Width<TextRenderer.MeasureText(editor.Text,editor.Font).Width)
                             throw new InvalidOperationException("Clipped or off-center: "+number.Name+" "+editor.Text+" width "+editor.ClientSize.Width);
+                    }
                     }
                 }
                 Capture(form,Path.Combine(directory,"knock-control.png"));
