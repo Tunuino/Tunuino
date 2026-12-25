@@ -75,8 +75,10 @@ internal sealed partial class StartWindow
             throw new InvalidOperationException("CBR1000RR · 0.1.15");
     }
 
-    static bool PassiveWheel(int system)=>system is 20 or 39 or 95 or 96 or 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
+    static bool PassiveWheel(int system)=>system is 11 or 12 or 55 or 69 or 20 or 39 or 95 or 96 or 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
     static void CheckWheelFirmware(int system,Version version){
+        if(system is 11 or 12 or 55 or 69 && version<new Version(0,1,21))
+            throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.21");
         if(system is 20 or 39 or 95 or 96 && version<new Version(0,1,20))
             throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.20");
         if(system is 2 or 33 or 44 or 51 && version<new Version(0,1,19))
@@ -137,6 +139,14 @@ internal sealed partial class StartWindow
                    home is <0 or >1 || (home==1)!=(h!=0))
                     throw new InvalidOperationException("High compression · Teethcount / Missing teeth / Home");
                 return [84,78,69,88,(byte)(p|(h<<4)),140,(byte)missing,(byte)count];
+            }
+            if(system==69){
+                if(p is not (7 or 8) || h==0)throw new InvalidOperationException("Renix · VR1/VR2 + CAM/HOME");
+                return Request(p,h,149,255);
+            }
+            if(system is 11 or 12 or 55){
+                if(h!=0)throw new InvalidOperationException(Trigger_decs[system]+" · TRIGGER only");
+                return Request(p,0,system==11?6:system==12?148:142,255);
             }
             if(system is 20 or 39 or 95 or 96){
                 if(h!=0)throw new InvalidOperationException(Trigger_decs[system]+" · TRIGGER only");
@@ -262,6 +272,19 @@ internal sealed partial class StartWindow
             CheckWheelFirmware(s,new Version(0,1,19));
         }
         var crankOnly=new string[8];
+        foreach(var (s,id) in new[]{(11,6),(12,148),(55,142),(69,149)}){
+            Reject(()=>CheckWheelFirmware(s,new Version(0,1,20)));
+            CheckWheelFirmware(s,new Version(0,1,21));
+            Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+            var signals=new string[8];
+            if(s==69){
+                signals[6]="Trigger, TRIGGER sensor";
+                Reject(()=>TdcKey(s,0,0,0,0,4,signals));
+                signals[1]="Trigger, CAM/HOME sensor";
+            }
+            if(!TdcKey(s,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,(byte)(s==69?7:1),(byte)(s==69?2:0),(byte)id,255}))
+                throw new InvalidDataException("Trigger 0.1.21");
+        }
         if(!TdcKey(2,1,0,60,2,4,pins).SequenceEqual(new byte[]{84,78,69,88,33,140,2,60}) ||
            !TdcKey(2,0,0,36,1,4,crankOnly).SequenceEqual(new byte[]{84,78,69,88,1,140,1,36}) ||
            !TdcKey(33,0,0,0,0,6,pins).SequenceEqual(new byte[]{84,78,84,82,1,2,143,255}))
@@ -348,8 +371,9 @@ internal sealed partial class StartWindow
                 if(PassiveWheel(system)){
                     pattern+=" · "+T("Passive diagnostics","Diagnóstico passivo","Passive Diagnose");
                     if(system==2)pattern+=" · "+Number("trCount")+"-"+Number("trMissing")+" · "+Trigger_homes[Pick("trHome")];
-                    if(system is 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
-                    if(system is 50 or 70 or 93)pattern+=" · "+T("Symmetric + 1 cam pulse","Simétrico + 1 impulso de cames","Symmetrisch + 1 Nockenwellenimpuls");
+                    if(system is 11 or 12)pattern+=" · "+T("Cam on TRIGGER","Cames em TRIGGER","Nockenwelle an TRIGGER");
+                    if(system is 55 or 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
+                    if(system is 50 or 69 or 70 or 93)pattern+=" · "+T("Symmetric + 1 cam pulse","Simétrico + 1 impulso de cames","Symmetrisch + 1 Nockenwellenimpuls");
                 }
                 if(system==19)pattern+=" · TFI Signature PIP · "+(key[6]==39?"6":"8")+" cyl";
                 if(system==3)pattern+=" · "+Trigger_multi[Pick("trMulti")]+" · Teethcount "+Number("trCount");
