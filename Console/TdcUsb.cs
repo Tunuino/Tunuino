@@ -76,6 +76,8 @@ internal sealed partial class StartWindow
     }
 
     static void CheckPhaseFirmware(byte[] key,Version version){
+        if(key[2]==84 && key[7]==255 && key[6] is >=183 and <=185 && version<new Version(0,1,30))
+            throw new InvalidOperationException("CAM/HOME · Proteus ≥ 0.1.30");
         if(key[2]==84 && key[7]==255 && key[6] is >=178 and <=182 && version<new Version(0,1,29))
             throw new InvalidOperationException("CAM/HOME · Proteus ≥ 0.1.29");
         if(key[2]==84 && key[7]==255 && key[6] is >=174 and <=177 && version<new Version(0,1,28))
@@ -154,6 +156,8 @@ internal sealed partial class StartWindow
         if(PassiveWheel(system)){
             if(system==39 && (home is <0 or >1 || (home==1)!=(h!=0)))
                 throw new InvalidOperationException("Lotus · Home signal / CAM/HOME");
+            if(h!=0 && system is 51 or 55 or 62)
+                return Request(p,h,system switch {51=>183,55=>184,_=>185},255);
             if(h!=0 && system is 35 or 45 or 52 or 53 or 54){
                 if(system==35 && (p is not (7 or 8) || h>6))
                     throw new InvalidOperationException("Jeep YJ · VR1/VR2 + CAM/HOME D1–D6");
@@ -324,6 +328,14 @@ internal sealed partial class StartWindow
             CheckWheelFirmware(s,new Version(0,1,19));
         }
         var crankOnly=new string[8];
+        foreach(var (s,id) in new[]{(51,183),(55,184),(62,185)}){
+            CheckPhaseFirmware(TdcKey(s,0,0,0,0,4,crankOnly),new Version(0,1,29));
+            var route=TdcKey(s,0,0,0,0,4,pins);
+            Reject(()=>CheckPhaseFirmware(route,new Version(0,1,29)));
+            CheckPhaseFirmware(route,new Version(0,1,30));
+            if(!route.SequenceEqual(new byte[]{84,78,84,82,1,2,(byte)id,255}))
+                throw new InvalidDataException("Trigger 0.1.30");
+        }
         foreach(var (s,id) in new[]{(35,178),(45,179),(52,180),(53,181),(54,182)}){
             var signals=new string[8];
             if(s==35){
@@ -353,7 +365,7 @@ internal sealed partial class StartWindow
         foreach(var (s,id) in new[]{(8,170),(14,171),(15,171),(61,172),(85,173)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,26)));
             CheckWheelFirmware(s,new Version(0,1,27));
-            Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+            if(s is not (51 or 55))Reject(()=>TdcKey(s,0,0,0,0,4,pins));
             if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.27");
         }
@@ -389,7 +401,6 @@ internal sealed partial class StartWindow
             if(!TdcKey(s,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,(byte)(s==35?7:1),0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.23");
             signals[1]="Trigger, CAM/HOME sensor";
-            if(s==62)Reject(()=>TdcKey(s,0,0,0,0,4,signals));
         }
         foreach(var (s,id) in new[]{(42,150),(71,151),(82,152),(73,153)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,21)));
@@ -401,7 +412,7 @@ internal sealed partial class StartWindow
         foreach(var (s,id) in new[]{(11,6),(12,148),(55,142),(69,149)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,20)));
             CheckWheelFirmware(s,new Version(0,1,21));
-            Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+            if(s is not (51 or 55))Reject(()=>TdcKey(s,0,0,0,0,4,pins));
             var signals=new string[8];
             if(s==69){
                 signals[6]="Trigger, TRIGGER sensor";
@@ -425,7 +436,7 @@ internal sealed partial class StartWindow
                 Reject(()=>CheckWheelFirmware(s,new Version(0,1,19)));
                 CheckWheelFirmware(s,new Version(0,1,20));
             }
-            Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+            if(s is not (51 or 55))Reject(()=>TdcKey(s,0,0,0,0,4,pins));
             if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
                 throw new InvalidDataException("Crank only");
         }
@@ -501,8 +512,8 @@ internal sealed partial class StartWindow
                     if(system is 8 or 14 or 15 or 61 or 85)pattern+=" · "+T("Experimental","Experimental","Experimentell");
                     if(system==61)pattern+=" · "+T("GM LT1 low-resolution track only","Só pista de baixa resolução GM LT1","Nur GM LT1 mit niedriger Auflösung");
                     if(system is 85 or 90 or 11 or 12)pattern+=" · "+T("Cam on TRIGGER","Cames em TRIGGER","Nockenwelle an TRIGGER");
-                    if(system==62)pattern+=" · QR25 (16 × 2)";
-                    if(key[6] is >=174 and <=182 && key[7]==255)
+                    if(system==62)pattern+=key[6]==185?" · Tiida (16 × 2)":" · QR25 (16 × 2)";
+                    if(key[6] is >=174 and <=185 && key[7]==255)
                         pattern+=" · "+T("Experimental relative phase","Fase relativa experimental","Experimentelle relative Phase")+" · CAM/HOME";
                     else if(system is 14 or 15 or 52 or 53 or 54 or 35 or 62 or 65)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
                     else if(system is 8 or 16 or 22 or 23 or 88 or 64 or 45 or 73 or 55 or 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
