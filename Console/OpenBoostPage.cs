@@ -785,11 +785,11 @@ internal sealed partial class StartWindow
             }
         }else if(testCylinders>0){
             Section("Test settings");
-            var sequence=Pick(Row("Test sequence"),"iotMode",0,"Selected outputs","Pulse single output","Ignition in output order","Ignition in fireing order","Injectors in output order","Injectors in fireing order");
+            var sequence=Pick(Row("Test sequence"),"iotMode",0,"Selected outputs","Pulse single output","Ignition in output order","Ignition in firing order","Injectors in output order","Injectors in firing order");
             sequence.DropDownWidth=235;
-            Cell(Row("Output frequency","Hz",()=>sequence.SelectedIndex!=1),"iotHz",10,0,1,999);
-            Cell(Row("Injector pulse width","ms"),"iotWidth",5,3,0,999);
-            Cell(Row("Ignition dwell time","ms"),"iotDwell",3,3,0,999);
+            var rateIo=Cell(Row("Output frequency","Hz",()=>sequence.SelectedIndex!=1),"iotHz",10,0,1,999);
+            var widthIo=Cell(Row("Injector pulse width","ms"),"iotWidth",5,3,0,999);
+            var dwellIo=Cell(Row("Ignition dwell time","ms"),"iotDwell",3,3,0,999);
             Panel TestRow(string label,Func<bool>? show=null){
                 var line=new Panel{Left=10,Width=680,Height=25};
                 if(label.Length>0)line.Controls.Add(Caption(label,0,0,198,23));
@@ -798,7 +798,13 @@ internal sealed partial class StartWindow
                 return line;
             }
             Section("Start/Stop Test",()=>sequence.SelectedIndex!=1);
-            OfflineButton(TestRow(""),"Start test","iotStart",0,105);
+            Button SimButton(Panel line,string id,int x,string title){
+                var button=new Button{Name=id,Left=x,Width=145,Height=24,Text=title,Enabled=false,FlatStyle=FlatStyle.Flat,ForeColor=Color.White,BackColor=Color.FromArgb(50,50,50)};
+                line.Controls.Add(button);
+                return button;
+            }
+            var runIo=SimButton(TestRow(""),"iotStart",0,"Simulate burst");
+            var ioRows=new List<(CheckBox box,Button button,int bit)>();
             foreach(string bank in new[]{"INJ","IGN"}){
                 bool inj=bank=="INJ";
                 string kind=inj?"Injector":"Ignition";
@@ -810,8 +816,8 @@ internal sealed partial class StartWindow
                     check.Controls.Add(new CheckBox{Name="iotSelect"+id,Left=200,Top=4,AutoSize=true,
                         AccessibleName=label,Enabled=outputAssignments.GetValueOrDefault(id)==kind+" output"});
                     var pulse=check;
-                    OfflineButton(pulse,"Pulse output","iotPulse"+id,200,112);
-                    if(n<=9)pulse.Controls.Add(Caption($"({(inj?"ctrl":"alt")}+{n})",320,0,100,23));
+                    ioRows.Add((check.Controls.OfType<CheckBox>().Single(),SimButton(pulse,"iotPulse"+id,200,"Simulate pulse"),2*(n-1)+(inj?0:1)));
+
                     void ModeChanged(){
                         bool single=sequence.SelectedIndex==1;
                         check.Height=single?25:22;
@@ -823,6 +829,7 @@ internal sealed partial class StartWindow
                 }
             }
             sequence.SelectedIndexChanged+=(_,_)=>Arrange();
+            BindIoSimulation(page,status,sequence,rateIo,widthIo,dwellIo,testCylinders,runIo,ioRows);
         }else if(waterMeth){
             Section("Water/Methanol Injection");
             Pick(Row("Enable system"),"wmEnable",0,"Disable","Enable","Enabled by digital input").Width=190;

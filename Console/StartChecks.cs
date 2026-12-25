@@ -1549,6 +1549,7 @@ internal static class StartChecks
                 StartWindow.VerifyAlternatorStorage();StartWindow.VerifyMainStorage();StartWindow.VerifyAutoTune();
         StartWindow.VerifySensorProfile();
         StartWindow.VerifyEngineProfile();
+        StartWindow.VerifyIoSimulation();
                 Capture(form,Path.Combine(directory,"alternator.png"));
                 ((ComboBox)Find("altEnabled")).SelectedIndex=1;
                 foreach(string id in new[]{"altVoltage","altDuty"}){
