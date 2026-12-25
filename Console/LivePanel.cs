@@ -67,6 +67,8 @@ internal sealed partial class StartWindow
         public int Height{get;set;}
         public Dictionary<string,double[]> Scales{get;set;}=new();
         public Dictionary<string,int> Areas{get;set;}=new();
+        public bool AutoSizeLog{get;set;}
+        public bool Overview{get;set;}
         public int PlotCount{get;set;}=3;
         public bool Light{get;set;}=true;
         public int MeterHeight{get;set;}=69;
@@ -190,17 +192,30 @@ internal sealed partial class StartWindow
         }
         void SelectMode(int m){
             mode=m;search.Visible=m==1;prompt.Visible=m==1&&search.TextLength==0&&!search.Focused;
-            bar.Value=0;top.Invalidate();Populate();
+            bar.Value=0;top.Invalidate();Populate();if(prefs.AutoSizeLog)ResizeDock();
         }
         search.TextChanged+=(_,_)=>{bar.Value=0;Populate();};
         bar.ValueChanged+=(_,_)=>{search.Left=5-bar.Value;prompt.Left=8-bar.Value;body.Invalidate();};
         body.Resize+=(_,_)=>Reflow();
+        var autoSize=new Label{Dock=DockStyle.Right,Width=23,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.White,Cursor=Cursors.Hand};
+        top.Controls.Add(autoSize);
         void ResizeDock(){
+            autoSize.Text=prefs.AutoSizeLog?"a":"m";
             int limit=Math.Max(160,ClientSize.Height-220);
             bottom.Height=Math.Min(Math.Max(69,prefs.MeterHeight),limit-90);
             int h=prefs.Height>0?prefs.Height:grip.Height+top.Height+69+6+8*17;
+            if(prefs.AutoSizeLog&&mode==0&&workspace.Visible){
+                var page=workspace.Controls.Cast<Control>().FirstOrDefault(c=>c.Visible&&c.Dock==DockStyle.Fill);
+                if(page!=null){
+                    int required=page.Controls.Cast<Control>().Where(c=>c.Visible&&c.Dock!=DockStyle.Fill&&c.Dock!=DockStyle.Bottom).Select(c=>c.Bottom).DefaultIfEmpty(page.Height).Max();
+                    if(page is ScrollableControl sc&&sc.VerticalScroll.Visible)required=Math.Max(required,sc.DisplayRectangle.Height);
+                    h=Math.Min(limit,Math.Max(159,dock.Height+workspace.Height-required-30-bottom.Height+69));
+                }
+            }
             dock.Height=Math.Max(bottom.Height+90,Math.Min(h+bottom.Height-69,limit));
         }
+        autoSize.Click+=(_,_)=>{prefs.AutoSizeLog=!prefs.AutoSizeLog;ResizeDock();SaveLive();};
+        tree.AfterSelect+=(_,_)=>{if(prefs.AutoSizeLog&&mode==0&&IsHandleCreated)BeginInvoke((Action)(()=>{if(!IsDisposed)ResizeDock();}));};
         Resize+=(_,_)=>ResizeDock();
         LiveSurface HandleFor(Control host,bool lower){
             var handle=new LiveSurface{Left=228,Top=1,Width=65,Height=19,Cursor=Cursors.SizeNS,BackColor=host.BackColor};
@@ -217,7 +232,7 @@ internal sealed partial class StartWindow
                 if(!dragging||!handle.Capture)return;
                 int size=original+start-Cursor.Position.Y;
                 if(lower)prefs.MeterHeight=Math.Max(69,Math.Min(size,ClientSize.Height-310));
-                else prefs.Height=Math.Max(159,Math.Min(size,ClientSize.Height-220-bottom.Height+69));
+                else{prefs.AutoSizeLog=false;prefs.Height=Math.Max(159,Math.Min(size,ClientSize.Height-220-bottom.Height+69));}
                 ResizeDock();
             };
             handle.MouseCaptureChanged+=(_,_)=>{if(dragging&&!handle.Capture){dragging=false;SaveLive();}};
@@ -267,6 +282,23 @@ internal sealed partial class StartWindow
             if(file==null&&!small&&pinned.HasValue&&samples.Length>0)start=Math.Max(0,Math.Min(start,Closest(samples,pinned.Value)-span/2));
             var points=samples.Skip(start).Take(span).ToArray();
             if(file==null&&!small)visiblePoints=points;
+            if(!small&&file==null&&prefs.Overview&&samples.Length>1&&bounds.Height>80){
+                bounds.Height-=29;
+                int y=bounds.Bottom;
+                g.FillRectangle(Brushes.DimGray,0,y,bounds.Width,29);
+                double first=samples[0].Seconds,duration=Math.Max(.001,samples[samples.Length-1].Seconds-first);
+                int Pixel(LivePoint p)=>(int)((bounds.Width-1)*(p.Seconds-first)/duration);
+                int x0=Pixel(points[0]),x1=Pixel(points[points.Length-1]);
+                g.FillRectangle(Brushes.SlateGray,x0,y,Math.Max(1,x1-x0),29);
+                foreach(var key in channels){
+                    var data=samples.Where(p=>p.Data.ContainsKey(key)).ToArray();
+                    if(data.Length<2)continue;
+                    double lo=data.Min(p=>p.Data[key]),hi=data.Max(p=>p.Data[key]);
+                    g.DrawLines(Pens.Gold,data.Select(p=>new Point(Pixel(p),y+25-(int)(21*(p.Data[key]-lo)/Math.Max(.000001,hi-lo)))).ToArray());
+                    break;
+                }
+                g.DrawRectangle(Pens.White,x0,y,Math.Max(1,x1-x0),27);
+            }
             var fore=light?Color.Black:Color.WhiteSmoke;
             int areas=small?1:Math.Min(plots,Math.Max(1,bounds.Height/38));
             for(int i=0;i<areas;i++){
@@ -307,13 +339,15 @@ internal sealed partial class StartWindow
                 if(prefs.Scales.TryGetValue(key,out var scale)&&scale!=null&&scale.Length==2&&scale[0]<scale[1]){min=scale[0];max=scale[1];}
                 if(min==max){min-=1;max+=1;}
                 using var pen=new Pen(Series(key,i),1.5f);
-                Point? last=null;
+                var trace=new List<Point>();
+                void Flush(){if(trace.Count>1)g.DrawLines(pen,trace.ToArray());trace.Clear();}
                 for(int j=0;j<points.Length;j++){
-                    if(!points[j].Data.TryGetValue(key,out double v)){last=null;continue;}
+                    if(!points[j].Data.TryGetValue(key,out double v)){if(trace.Count>0)Flush();continue;}
                     var point=new Point(bounds.Left+(int)((bounds.Width-1)*(points[j].Seconds-points[0].Seconds)/Math.Max(.001,points[points.Length-1].Seconds-points[0].Seconds)),y+h-4-(int)((h-8)*Math.Max(0,Math.Min(1,(v-min)/(max-min)))));
-                    if(last.HasValue&&points[j].Seconds-points[j-1].Seconds<.6)g.DrawLine(pen,last.Value,point);
-                    last=point;
+                    if(j>0&&points[j].Seconds-points[j-1].Seconds>=.6)Flush();
+                    trace.Add(point);
                 }
+                Flush();
                 string label=Title(key)+" "+(position>=0?Value(key,points[position].Data):"—");
                 int width=Math.Min(198,TextRenderer.MeasureText(label,Font).Width+10);
                 Draw(g,label,new Rectangle(bounds.X+6+legends[area],y+1,width,17),pen.Color,Font);
@@ -580,6 +614,7 @@ internal sealed partial class StartWindow
             }
             menu.Items.Add(scale);
             Item("White background",()=>{prefs.Light=light=!light;SaveLive();body.Invalidate();bottom.Invalidate();},light);
+            Item("Graph overview",()=>{prefs.Overview=!prefs.Overview;SaveLive();body.Invalidate();},prefs.Overview);
             Item("Add plot area",()=>{prefs.PlotCount=plots=Math.Min(plots+1,8);SaveLive();body.Invalidate();});
             Item("Remove plot area",()=>{prefs.PlotCount=plots=Math.Max(1,plots-1);SaveLive();body.Invalidate();});
             Item("Save log-file (last 10 min)...",()=>Export(history.ToArray()));
@@ -625,7 +660,13 @@ internal sealed partial class StartWindow
                 if(e.Button==MouseButtons.Right)ChartMenu(e.Location);
                 else if(visiblePoints.Length>0&&e.Button==MouseButtons.Left){
                     double t=visiblePoints[Closest(visiblePoints,TimeAt(visiblePoints,e.X,body.Width))].Seconds;
-                    if((ModifierKeys&Keys.Shift)!=0)SelectTime(t);
+                    if(prefs.Overview&&history.Count>1&&body.Height>80&&e.Y>=body.Height-29){
+                        if(!pausedLog)Toggle();
+                        var full=history.ToArray();
+                        pinned=full[Closest(full,TimeAt(full,e.X,body.Width))].Seconds;
+                        body.Invalidate();
+                    }
+                    else if((ModifierKeys&Keys.Shift)!=0)SelectTime(t);
                     else if(pausedLog){pinned=t;body.Invalidate();}
                 }
                 else if(history.Count==0&&e.X<108){
@@ -733,6 +774,13 @@ internal sealed partial class StartWindow
             var log=ParseLog(new[]{Header(),Csv(test),Csv(test with {Seconds=2}),Csv(test with {Seconds=9})});
             if(log.Length!=3||log[0].Data["RPM"]!=1250||Closest(log,6)!=2)throw new InvalidDataException("Logger timeline");
             SelectTime(601.2);SelectTime(601);
+            using(var bitmap=new Bitmap(700,180))
+            using(var graphics=Graphics.FromImage(bitmap)){
+                bool prev=prefs.Overview;prefs.Overview=true;
+                Graph(graphics,new Rectangle(0,0,700,180),["RPM"],false);
+                Graph(graphics,new Rectangle(0,0,700,180),["RPM"],false,log);
+                prefs.Overview=prev;
+            }
             if(!pausedLog||mark!=601||endMark!=601.2)throw new InvalidDataException("Logger selection");
             AppendSample(new LivePoint(602,new(){{"Throttle position (%)",85}}));
             if(pausedLog||mark!=null)throw new InvalidDataException("Logger resume");
