@@ -1346,6 +1346,7 @@ internal sealed partial class StartWindow
             Section("Trigger decoder");
             var decoder=TriggerChoice("Trigger system","trDecoder",0,Trigger_decs,300);
             bool MissingHome()=>decoder.SelectedIndex is 0 or 2;
+            TriggerChoice("Home signal","trLotusHome",0,["On crank","On cam"],320,()=>decoder.SelectedIndex==39);
             var homeSignal=TriggerChoice("Home signal","trHome",0,Trigger_homes,320,MissingHome);
             TriggerChoice("Home signal","trMulti",1,Trigger_multi,260,()=>decoder.SelectedIndex==3);
             bool DecelSync()=>MissingHome()&&homeSignal.SelectedIndex==20;

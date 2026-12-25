@@ -75,6 +75,10 @@ internal sealed partial class StartWindow
             throw new InvalidOperationException("CBR1000RR · 0.1.15");
     }
 
+    static void CheckPhaseFirmware(byte[] key,Version version){
+        if(key[2]==84 && key[7]==255 && key[6] is >=174 and <=177 && version<new Version(0,1,28))
+            throw new InvalidOperationException("CAM/HOME · Proteus ≥ 0.1.28");
+    }
     static bool PassiveWheel(int system)=>system is 8 or 14 or 15 or 61 or 85 or 10 or 16 or 30 or 90 or 21 or 22 or 23 or 88 or 52 or 53 or 54 or 64 or 35 or 45 or 62 or 65 or 42 or 71 or 73 or 82 or 11 or 12 or 55 or 69 or 20 or 39 or 95 or 96 or 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
     static void CheckWheelFirmware(int system,Version version){
         if(system is 8 or 14 or 15 or 61 or 85 && version<new Version(0,1,27))
@@ -146,6 +150,10 @@ internal sealed partial class StartWindow
             return Request(p|(system==1?64:0),h,count,system==3?0:missing);
         }
         if(PassiveWheel(system)){
+            if(system==39 && (home is <0 or >1 || (home==1)!=(h!=0)))
+                throw new InvalidOperationException("Lotus · Home signal / CAM/HOME");
+            if(h!=0 && system is 39 or 88 or 64 or 65)
+                return Request(p,h,system switch {39=>174,88=>175,64=>176,_=>177},255);
             if(system==2){
                 if(count is <6 or >180 || missing is <1 or >3 || count-missing<5 ||
                    home is <0 or >1 || (home==1)!=(h!=0))
@@ -309,6 +317,15 @@ internal sealed partial class StartWindow
             CheckWheelFirmware(s,new Version(0,1,19));
         }
         var crankOnly=new string[8];
+        Reject(()=>TdcKey(39,1,0,0,0,4,crankOnly));
+        foreach(var (s,id) in new[]{(39,174),(88,175),(64,176),(65,177)}){
+            var route=TdcKey(s,s==39?1:0,0,0,0,4,pins);
+            Reject(()=>CheckPhaseFirmware(route,new Version(0,1,27)));
+            CheckPhaseFirmware(route,new Version(0,1,28));
+            CheckPhaseFirmware(TdcKey(s,0,0,0,0,4,crankOnly),new Version(0,1,27));
+            if(!route.SequenceEqual(new byte[]{84,78,84,82,1,2,(byte)id,255}))
+                throw new InvalidDataException("Trigger 0.1.28");
+        }
         foreach(var (s,id) in new[]{(8,170),(14,171),(15,171),(61,172),(85,173)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,26)));
             CheckWheelFirmware(s,new Version(0,1,27));
@@ -327,14 +344,14 @@ internal sealed partial class StartWindow
         foreach(var (s,id) in new[]{(21,162),(22,163),(23,164),(88,165)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,24)));
             CheckWheelFirmware(s,new Version(0,1,25));
-            Reject(()=>TdcKey(s,0,0,0,0,4,s==21?crankOnly:pins));
+            if(s!=88)Reject(()=>TdcKey(s,0,0,0,0,4,s==21?crankOnly:pins));
             if(!TdcKey(s,0,0,0,0,4,s==21?pins:crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,(byte)(s==21?2:0),(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.25");
         }
         foreach(var (s,id) in new[]{(52,158),(53,159),(54,160),(64,161)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,23)));
             CheckWheelFirmware(s,new Version(0,1,24));
-            Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+            if(s!=64)Reject(()=>TdcKey(s,0,0,0,0,4,pins));
             if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.24");
         }
@@ -349,7 +366,7 @@ internal sealed partial class StartWindow
             if(!TdcKey(s,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,(byte)(s==35?7:1),0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.23");
             signals[1]="Trigger, CAM/HOME sensor";
-            Reject(()=>TdcKey(s,0,0,0,0,4,signals));
+            if(s!=65)Reject(()=>TdcKey(s,0,0,0,0,4,signals));
         }
         foreach(var (s,id) in new[]{(42,150),(71,151),(82,152),(73,153)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,21)));
@@ -436,9 +453,10 @@ internal sealed partial class StartWindow
                 CheckWheelFirmware(system,version);
                 if(system==19 && version<new Version(0,1,15))throw new InvalidOperationException("Ford TFI Signature PIP · Proteus ≥ 0.1.15");
                 if(system==3)CheckMultiFirmware(MultiId(Pick("trMulti")),version);
-                byte[] Key()=>TdcKey(Pick("trDecoder"),Pick("trHome"),MultiId(Pick("trMulti")),Number("trCount"),Number("trMissing"),
+                byte[] Key()=>TdcKey(Pick("trDecoder"),Pick(system==39?"trLotusHome":"trHome"),MultiId(Pick("trMulti")),Number("trCount"),Number("trMissing"),
                     ((ComboBox)engine.Controls.Find("count",true).Single()).SelectedIndex+1,pins);
                 var key=Key();
+                CheckPhaseFirmware(key,version);
                 int value=(int)(angle.Value*10),flip=system<=3?position.SelectedIndex:0;
                 if(save && value is <0 or >=7200)throw new InvalidOperationException("0.0 – 719.9°");
                 bool Current()=>!IsDisposed && !Flashing && page.Visible && board==target && system==Pick("trDecoder") &&
@@ -461,8 +479,10 @@ internal sealed partial class StartWindow
                     if(system==61)pattern+=" · "+T("GM LT1 low-resolution track only","Só pista de baixa resolução GM LT1","Nur GM LT1 mit niedriger Auflösung");
                     if(system is 85 or 90 or 11 or 12)pattern+=" · "+T("Cam on TRIGGER","Cames em TRIGGER","Nockenwelle an TRIGGER");
                     if(system==62)pattern+=" · QR25 (16 × 2)";
-                    if(system is 14 or 15 or 52 or 53 or 54 or 35 or 62 or 65)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
-                    if(system is 8 or 16 or 22 or 23 or 88 or 64 or 45 or 73 or 55 or 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
+                    if(key[6] is >=174 and <=177 && key[7]==255)
+                        pattern+=" · "+T("Experimental relative phase","Fase relativa experimental","Experimentelle relative Phase")+" · CAM/HOME";
+                    else if(system is 14 or 15 or 52 or 53 or 54 or 35 or 62 or 65)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
+                    else if(system is 8 or 16 or 22 or 23 or 88 or 64 or 45 or 73 or 55 or 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
                     if(system is 71 or 82 or 50 or 69 or 70 or 93)pattern+=" · "+T("Symmetric + 1 cam pulse","Simétrico + 1 impulso de cames","Symmetrisch + 1 Nockenwellenimpuls");
                 }
                 if(system==19)pattern+=" · TFI Signature PIP · "+(key[6]==39?"6":"8")+" cyl";
