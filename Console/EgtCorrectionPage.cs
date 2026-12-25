@@ -45,7 +45,7 @@ internal sealed partial class StartWindow
             finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
         Panel Group(string text){
-            var box=new Panel {BackColor=PanelColor,Width=710};
+            var box=new EditorPanel {BackColor=PanelColor,Width=710};
             var label=Caption(text,10,0,500,18);
             label.AutoSize=true;label.Padding=new Padding(5,0,5,0);
             box.Controls.Add(label);
@@ -88,7 +88,7 @@ internal sealed partial class StartWindow
         var groups=new List<(Panel box,List<(Panel field,Func<bool> show)> fields)>();
         void Section(string text)=>groups.Add((Group(text),new()));
         Panel Row(string text,string unit="",Func<bool>? show=null){
-            var row=new Panel{Left=10,Width=680,Height=25};
+            var row=new EditorPanel{Left=10,Width=680,Height=25};
             row.Controls.Add(Caption(text,0,0,150,23));Help(row,152,0);
             if(unit!="")row.Controls.Add(Caption(unit,282,0,315,23));
             groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
@@ -103,6 +103,7 @@ internal sealed partial class StartWindow
         void Arrange(){
             if(!ready||arranging)return;
             arranging=true;
+            scroll.SuspendLayout();
             try{
                 int top=scroll.AutoScrollPosition.Y+4;
                 foreach(var (box,fields) in groups){
@@ -116,7 +117,7 @@ internal sealed partial class StartWindow
                     box.SetBounds(10+scroll.AutoScrollPosition.X,top,Math.Max(710,scroll.ClientSize.Width-28),y+7);
                     top=box.Bottom+5;
                 }
-            }finally{arranging=false;}
+            }finally{try{scroll.ResumeLayout(true);}finally{arranging=false;}}
         }
         Section("Fuel EGT correction");
         var mode=Pick(Row("Fuel EGT correction"),"ecMode",1,"Disable","Enable");
@@ -190,6 +191,7 @@ internal sealed partial class StartWindow
         ShadeCells(xs,true);ShadeCells(cells);
         EditRow(xs,true);EditRow(cells,false,xs);
             ((MatrixCanvas)cells[0].Parent!).Prepare(cells,xs);
+        MatrixCanvas.AddBand(frame,xs).Visible=true;
         if(!legacy){
             frame.Controls.Remove(selector);selector.Dispose();
             AttachAxes(frame,key,()=>Snapshot(cells,xs,egtAxis,unit),new Rectangle(40,36,58,23),Arrange,
@@ -215,7 +217,7 @@ internal sealed partial class StartWindow
         Curve(true,[750,800,850,900,950,1000,1100,1200],[0,0,0,12,20,30,30,30]);
         Curve(false,[900,950,1000,1050,1100,1150,1200],[0,10,20,20,20,20,20]);
         foreach(var c in new[]{mode,type})c.SelectedIndexChanged+=(_,_)=>Arrange();
-        page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
+
         scroll.Resize+=(_,_)=>Arrange();
         ready=true;Arrange();return page;
     }

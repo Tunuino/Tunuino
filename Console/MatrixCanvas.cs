@@ -64,11 +64,12 @@ internal sealed partial class StartWindow
             if(item is not MatrixNumber cell || cell.Column==null)return item.Bounds;
             int index=points.IndexOf(cell);
             if(surface==null||index<0)return item.Bounds;
+            if(verticalBand)return new Rectangle(0,cell.Top-points[0].Top,Width,surface.Rows[index].Height);
             if(band)return new Rectangle(cell.Left-points[0].Left,0,cell.Width,Height);
             return new Rectangle(cell.Column.Left,surface.Top+cell.Top-points[0].Top,
                 cell.Column.Width,surface.Rows[index/columns].Height);
         }
-        bool band;
+        bool band,verticalBand;
         event Action? detach;
         internal static MatrixCanvas AddBand(Control host,NumericUpDown[] row){
             var canvas=new MatrixCanvas{band=true,Visible=false,Name=row[0].Name+"Band",Font=row[0].Font};
@@ -76,6 +77,23 @@ internal sealed partial class StartWindow
             canvas.Prepare(row,row);
             canvas.SetBandBounds();
             return canvas;
+        }
+        // SourceGrid rows run top to bottom. Keep the original axis array in
+        // calibration order for selection, interpolation and serialization.
+        internal static void AddAxisBands(Control host,NumericUpDown[] x,NumericUpDown[] y){
+            if(x.Length>=4)AddBand(host,x).Visible=true;
+            if(y.Length<4)return;
+            var ordered=y.OrderBy(n=>n.Top).ToArray();
+            int pitch=ordered[1].Top-ordered[0].Top;
+            if(pitch<=0||ordered.Where((n,i)=>n.Top!=ordered[0].Top+i*pitch||n.Left!=ordered[0].Left||n.Width!=ordered[0].Width).Any())return;
+            var column=new MatrixCanvas{band=true,verticalBand=true,Visible=false,Name=y[0].Name+"Band",Font=y[0].Font};
+            host.Controls.Add(column);
+            column.Prepare(ordered,new[]{ordered[0]});
+            column.SetBounds(ordered[0].Left,ordered[0].Top,ordered[0].Width,pitch*ordered.Length);
+            column.surface!.Bounds=column.ClientRectangle;
+            column.surface.Columns[0].Width=column.Width;
+            for(int i=0;i<ordered.Length;i++)column.surface.Rows[i].Height=pitch;
+            column.Visible=true;
         }
         internal void SetBandBounds(){
             var first=points[0];

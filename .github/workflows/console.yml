@@ -28,22 +28,22 @@ jobs:
       - name: Compile Tunuino for .NET Framework 4.6.2
         run: dotnet build Console/Tunuino.Console.csproj -c Release -p:Version=0.1.$env:GITHUB_RUN_NUMBER -o dist
       - name: Check out navigation reference
-        if: contains(github.event.head_commit.message, '[compare-375]')
+        if: contains(github.event.head_commit.message, '[compare-379]')
         uses: actions/checkout@v4
         with:
-          ref: 4c98aa5887fb71e01bb9f9e0845e055ab16aa46a
-          path: reference375
+          ref: 84d757874b84c6affd8bd0992a209e7a6f4ec0fc
+          path: reference379
           persist-credentials: false
-      - name: Measure 0.1.375 on the same Windows runner
-        if: contains(github.event.head_commit.message, '[compare-375]')
-        working-directory: reference375
+      - name: Measure 0.1.379 on the same Windows runner
+        if: contains(github.event.head_commit.message, '[compare-379]')
+        working-directory: reference379
         run: |
           Copy-Item ../Console/Assets/tunuino.ico Console/Assets/tunuino.ico
-          dotnet build Console/Tunuino.Console.csproj -c Release -p:Version=0.1.375 -o dist
+          dotnet build Console/Tunuino.Console.csproj -c Release -p:Version=0.1.379 -o dist
           if ($LASTEXITCODE) {throw 'Reference build failed'}
           $app = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
           if ($app.ExitCode) {throw 'Reference verification failed'}
-          Get-Content screens/navigation.txt | ForEach-Object { 'BASE375 ' + ($_ -replace 'Paint completed','ReferencePaint') }
+          Get-Content screens/navigation.txt | ForEach-Object { 'BASE379 ' + ($_ -replace 'Paint completed','ReferencePaint') }
       - name: Check offline startup and Proteus F4 selection
         run: |
           $process = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru

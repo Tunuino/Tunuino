@@ -217,7 +217,7 @@ internal static class StartChecks
                         if(!RedrawWindow(viewport.Handle,IntPtr.Zero,IntPtr.Zero,updateNow|allChildren))
                             throw new InvalidOperationException("Viewport update "+pathName);
                         displayed.Add((pathName,switching.ElapsedTicks,GC.CollectionCount(0)-start0,GC.CollectionCount(2)-start2));
-                        if(e.Node.Text is "Fuel general" or "Lambda Sensors" or "Trigger/Home inputs (F11)" or "Extra Fuel table 2")
+                        if(e.Node.Text is "EGT Correction" or "Fuel general" or "Lambda Sensors" or "Trigger/Home inputs (F11)" or "Extra Fuel table 2")
                             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Phase {pathName} selection {elapsed} total {switching.ElapsedMilliseconds} ms prepared {form.PreparedHandles} USER {form.UserObjects}\n");
                         if(e.Node.Text=="Trigger oscilloscope (F10)")
                             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Scope selection {elapsed} total {switching.ElapsedMilliseconds} ms\n");
@@ -372,6 +372,14 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"fuel-ve.png"));
                 var firstVe=(NumericUpDown)Find("fuelVEValue0");
                 var originalVe=firstVe.Value;
+                foreach(var name in new[]{"fuelVEY10","fuelVEY0","fuelVEX0"}){
+                    var point=Find(name);
+                    if(!StartWindow.MatrixCanvas.Displayed(point)||point.IsHandleCreated)throw new InvalidOperationException("Virtual VE axis "+name);
+                    StartWindow.MatrixCanvas.FocusCell(point);
+                    if(!veGrid.Controls.OfType<StartWindow.MatrixCanvas>().Any(b=>b.Controls.OfType<NumericUpDown>().Any(n=>n.Visible&&n.Tag==point)))
+                        throw new InvalidOperationException("Axis selection "+name);
+                    tree.Focus();Application.DoEvents();
+                }
                 ((StartWindow.MatrixCanvas)veGrid).ActivatePoint(firstVe.Location,MouseButtons.Left);
                 Application.DoEvents();
                 var liveEditor=veGrid.Controls.OfType<NumericUpDown>().Single(n=>n.Tag==firstVe);
@@ -3316,6 +3324,19 @@ internal static class StartChecks
             long scopeTotal=timer.ElapsedMilliseconds;
             if(!sample.Controls.Find("scopePage",true).Single().Visible)throw new InvalidOperationException("Scope probe");
             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Scope probe {enginePass} prepare {prime} selection {scopeSelect} paint {scopeTotal-scopeSelect} total {scopeTotal} ms\n");
+            var correction=target.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="EGT Correction");
+            target.Nodes[3].Expand();
+            Application.DoEvents();
+            if(prime)sample.PreparePages(45);
+            int gen2=GC.CollectionCount(2);
+            timer.Restart();
+            target.SelectedNode=correction;
+            long ecSelect=timer.ElapsedMilliseconds;
+            if(!RedrawWindow(view.Handle,IntPtr.Zero,IntPtr.Zero,0x180))throw new InvalidOperationException("EGT paint");
+            long ecTotal=timer.ElapsedMilliseconds;
+            var axis=sample.Controls.Find("ecListX0",true).Single();
+            if(!StartWindow.MatrixCanvas.Displayed(axis)||axis.IsHandleCreated)throw new InvalidOperationException("EGT axis virtualization");
+            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"EGT probe {enginePass} prepare {prime} selection {ecSelect} paint {ecTotal-ecSelect} total {ecTotal} ms GC2={GC.CollectionCount(2)-gen2}\n");
         }
     }
 

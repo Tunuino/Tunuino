@@ -1110,7 +1110,7 @@ internal sealed partial class StartWindow : Form
         };
         Control? currentPage=page;
         foreach(var mounted in routes.Values)if(mounted!=page)mounted.Visible=false;
-        var preparation=new PagePreparation(workspace,routes,inactiveInjectionControls,scopeNode,injectionNode,lambdaSensorsNode,triggerHomeNode,logging,manual,protocolsNode,modulesNode,modesNode,wireless,rev,usageNode,ecNode,adaptNode,warmupNode,boost,oilCut,lambdaNode,engine);
+        var preparation=new PagePreparation(workspace,routes,inactiveInjectionControls,scopeNode,injectionNode,ecNode,lambdaSensorsNode,triggerHomeNode,logging,manual,protocolsNode,modulesNode,modesNode,wireless,rev,usageNode,adaptNode,warmupNode,boost,oilCut,lambdaNode,engine);
         preparePages=preparation.Run;
         ContinuePreparation=preparation.Continue;
         tree.AfterExpand+=(_,e)=>preparation.Prioritize(e.Node);
