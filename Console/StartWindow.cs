@@ -20,6 +20,9 @@ internal sealed partial class StartWindow : Form
     internal bool MonitorSwitch {set=>workspace.MonitorSwitch=value;}
     internal int EmptyPaints=>workspace.EmptyPaints;
     private Action<int>? warmTable;
+    internal bool PrimeEnginePaint=true;
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="RedrawWindow")]
+    private static extern bool PaintPending(IntPtr window,IntPtr rect,IntPtr region,uint flags);
     internal Action<string,long>? RecordPreparation;
     internal Action<long,long,int>? RecordStagedSwitch;
     internal static int StartupPage(int tick)=>tick switch{
@@ -1009,7 +1012,10 @@ internal sealed partial class StartWindow : Form
             Control host=index switch{3=>openBoost,4=>powerHost,5=>stagedPage,6=>editor,7=>igPage,_=>mainTables[index]};
             host.Bounds=workspace.ClientRectangle;
             preparingHost=true;
-            try{host.Visible=true;}
+            try{
+                host.Visible=true;
+                if(index==6&&PrimeEnginePaint)PaintPending(host.Handle,IntPtr.Zero,IntPtr.Zero,0x100|0x80);
+            }
             finally{
                 try{host.Visible=false;}
                 finally{preparingHost=false;}

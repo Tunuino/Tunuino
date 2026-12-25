@@ -116,6 +116,7 @@ internal sealed partial class StartWindow
         var angles=new List<NumericUpDown>();
         int N()=>count.SelectedIndex+1;
         int Cycle()=>type.SelectedIndex==1 ? 360 : 720;
+        bool angleError=false;
         void LayoutSections()
         {
             int scale(int size)=>page.LogicalToDeviceUnits(size);
@@ -128,7 +129,7 @@ internal sealed partial class StartWindow
             }
             Place(basic,144);
             Place(firing,32+28*N());
-            Place(timing,60+(mode.SelectedIndex==1?28*N():0)+(error.Visible?34:0));
+            Place(timing,60+(mode.SelectedIndex==1?28*N():0)+(angleError?34:0));
         }
         void RefreshRows()
         {
@@ -139,7 +140,8 @@ internal sealed partial class StartWindow
             foreach(Control c in firing.Controls)
                 if(c.Tag is int firingRow)c.Visible=firingRow<countVisible;
             error.Top=page.LogicalToDeviceUnits(52+28*N());
-            error.Visible=manual && !ValidAngles(angles.Take(N()).Select(a=>a.Value).ToArray(),Cycle());
+            angleError=manual && !ValidAngles(angles.Take(N()).Select(a=>a.Value).ToArray(),Cycle());
+            error.Visible=angleError;
             LayoutSections();
         }
         for(int i=0;i<12;i++)
@@ -187,8 +189,8 @@ internal sealed partial class StartWindow
         count.SelectedIndexChanged += (_,_)=>ResetOrder();
         type.SelectedIndexChanged += (_,_)=>RefreshRows();
         mode.SelectedIndexChanged += (_,_)=>RefreshRows();
-        page.VisibleChanged += (_,_)=> { if(page.Visible) RefreshRows(); };
-        page.Resize += (_,_)=> { if(page.Visible) LayoutSections(); };
+        // Apply final bounds before the page is shown; only model changes affect row visibility.
+        page.ClientSizeChanged += (_,_)=> LayoutSections();
         return page;
     }
 }

@@ -217,6 +217,8 @@ internal static class StartChecks
                         if(!RedrawWindow(viewport.Handle,IntPtr.Zero,IntPtr.Zero,updateNow|allChildren))
                             throw new InvalidOperationException("Viewport update "+pathName);
                         displayed.Add((pathName,switching.ElapsedTicks,GC.CollectionCount(0)-start0,GC.CollectionCount(2)-start2));
+                        if(e.Node==tree.Nodes[1].Nodes[0])
+                            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Engine normal selection {elapsed} total {switching.ElapsedMilliseconds} ms\n");
                         // Outside the timing interval. Inspect only visible native windows.
                         bool Pending(Control c){
                             if(!c.IsHandleCreated||!c.Visible)return false;
@@ -3235,6 +3237,29 @@ internal static class StartChecks
             if(reopened.Usb.PollInterval!=5000) throw new InvalidOperationException("Preference persistence");
             if (reopened.SelectedProfile != null || reopened.Ecu.SelectedIndex != -1 || reopened.Features.Enabled)
                 throw new InvalidOperationException("Profile persisted across offline sessions");
+        }
+        // Compare independent windows on this same runner, after the main navigation suite.
+        int probe=0;
+        foreach(bool prime in new[]{false,true,true,false}){
+            using var sample=new StartWindow(start,"en",new Preferences(),Path.Combine(directory,$"engine-probe-{++probe}.xml")){
+                WindowState=FormWindowState.Normal,ClientSize=new Size(920,480),PrimeEnginePaint=prime
+            };
+            sample.Show();
+            sample.Ecu.SelectedIndex=0;
+            var target=sample.Controls.Find("navigation",true).OfType<TreeView>().Single();
+            var view=sample.Controls.Find("pageViewport",false).Single();
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            sample.WarmTable(6);
+            long setup=timer.ElapsedMilliseconds;
+            target.Nodes[1].Expand();
+            Application.DoEvents();
+            timer.Restart();
+            target.SelectedNode=target.Nodes[1].Nodes[0];
+            long selection=timer.ElapsedMilliseconds;
+            if(!RedrawWindow(view.Handle,IntPtr.Zero,IntPtr.Zero,0x180))throw new InvalidOperationException("Engine paint");
+            long total=timer.ElapsedMilliseconds;
+            if(!sample.Controls.Find("count",true).Single().Visible)throw new InvalidOperationException("Engine probe");
+            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Engine probe {probe} prime {prime} setup {setup} selection {selection} paint {total-selection} total {total} ms\n");
         }
     }
 
