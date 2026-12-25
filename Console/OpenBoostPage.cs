@@ -286,9 +286,15 @@ internal sealed partial class StartWindow
         }
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
             var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
-            c.Items.AddRange(items);c.SelectedIndex=(int)Read(key,initial,0,items.Length-1);
-            c.SelectedIndexChanged+=(_,_)=>{if(bindingChannel)return;data[key]=c.SelectedIndex;Save();};
-            reloadFields?.Add(()=>c.SelectedIndex=(int)Read(key,key=="ioAOperator"?(internalIndex<=6?2:0):initial,0,c.Items.Count-1));
+            c.Items.AddRange(items);
+            bool multiChoice=triggerHome && key=="trMulti";
+            int Index(int fallback)=>multiChoice?MultiIndex((int)Read(key,fallback,0,7)):(int)Read(key,fallback,0,c.Items.Count-1);
+            c.SelectedIndex=Index(initial);
+            c.SelectedIndexChanged+=(_,_)=>{
+                if(bindingChannel || (multiChoice && c.SelectedIndex<0))return;
+                data[key]=multiChoice?MultiId(c.SelectedIndex):c.SelectedIndex;Save();
+            };
+            reloadFields?.Add(()=>c.SelectedIndex=Index(key=="ioAOperator"?(internalIndex<=6?2:0):initial));
             row.Controls.Add(c);return c;
         }
         NumericUpDown Cell(Panel owner,string key,decimal initial,int digits,decimal min,decimal max,int x=200,int y=0,int width=100){

@@ -68,8 +68,9 @@ internal sealed partial class StartWindow
 {
     static void CheckMultiFirmware(int multi,Version version)
     {
+        if(MultiIndex(multi)<0)throw new InvalidOperationException("Multitooth · Home signal");
         if(multi is 1 or 2 or 3 or 7 && version<new Version(0,1,17))
-            throw new InvalidOperationException(Trigger_multi[multi]+" · Proteus ≥ 0.1.17");
+            throw new InvalidOperationException(Trigger_multi[MultiIndex(multi)]+" · Proteus ≥ 0.1.17");
         if(multi==5 && version<new Version(0,1,15))
             throw new InvalidOperationException("CBR1000RR · 0.1.15");
     }
@@ -127,6 +128,7 @@ internal sealed partial class StartWindow
             return system==4 ? Request(p,h,128,255) : Request(h,p,system==41?3:36,255);
         }
         int id=system switch {
+            19 when h==0 && cylinders==6=>39,19 when h==0 && cylinders==8=>65,
             27 when h==0=>46, 48=>121, 68=>112, 74=>26, 76 when h==0=>111,
             77=>110,83=>12,84=>23,86 when h==0=>95,
             94 when h!=0 && cylinders==4=>122,94 when h!=0 && cylinders==6=>123,
@@ -193,6 +195,18 @@ internal sealed partial class StartWindow
             CheckMultiFirmware(mode,new Version(0,1,17));
             Reject(()=>Key(mode,mode==2?2:12,new string[8]));
         }
+        foreach(int id in new[]{0,1,2,3,5,7})
+            if(MultiId(MultiIndex(id))!=id)throw new InvalidDataException("Multitooth storage");
+        foreach(int id in new[]{4,6}){
+            if(MultiIndex(id)!=-1)throw new InvalidDataException("Retired Multitooth");
+            Reject(()=>CheckMultiFirmware(id,new Version(0,1,17)));
+        }
+        foreach(var (count,profile) in new[]{(6,39),(8,65)}){
+            var ford=TdcKey(19,0,-1,0,0,count,new string[8]);
+            if(!ford.SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)profile,255}))throw new InvalidDataException("Ford PIP");
+            Reject(()=>TdcKey(19,0,-1,0,0,count,pins));
+        }
+        Reject(()=>TdcKey(19,0,-1,0,0,4,new string[8]));
         Packet(0,12,pins,84,78,84,82,1,2,12,0);
         Packet(1,2,pins,84,78,69,88,33,129,0,2);
         Packet(1,180,pins,84,78,69,88,33,129,0,180);
@@ -237,8 +251,9 @@ internal sealed partial class StartWindow
                 int Number(string n)=>(int)((NumericUpDown)Field(n)).Value;
                 int system=Pick("trDecoder");
                 if(system==4 && version<new Version(0,1,16))throw new InvalidOperationException("Alternating Trig/Home · 0.1.16");
-                if(system==3)CheckMultiFirmware(Pick("trMulti"),version);
-                byte[] Key()=>TdcKey(Pick("trDecoder"),Pick("trHome"),Pick("trMulti"),Number("trCount"),Number("trMissing"),
+                if(system==19 && version<new Version(0,1,15))throw new InvalidOperationException("Ford TFI Signature PIP · Proteus ≥ 0.1.15");
+                if(system==3)CheckMultiFirmware(MultiId(Pick("trMulti")),version);
+                byte[] Key()=>TdcKey(Pick("trDecoder"),Pick("trHome"),MultiId(Pick("trMulti")),Number("trCount"),Number("trMissing"),
                     ((ComboBox)engine.Controls.Find("count",true).Single()).SelectedIndex+1,pins);
                 var key=Key();
                 int value=(int)(angle.Value*10),flip=system<=3?position.SelectedIndex:0;
@@ -256,6 +271,7 @@ internal sealed partial class StartWindow
                 string inputs=string.Join(", ",pins.Select((s,i)=>(s,i)).Where(x=>x.s?.StartsWith("Trigger,")==true).Select(x=>PulsePins[x.i].Kind+" "+x.s));
                 if(!pins.Contains("Trigger, TRIGGER sensor")) inputs="D1 Trigger "+inputs;
                 string pattern=Trigger_decs[system];
+                if(system==19)pattern+=" · TFI Signature PIP · "+(key[6]==39?"6":"8")+" cyl";
                 if(system==3)pattern+=" · "+Trigger_multi[Pick("trMulti")]+" · Teethcount "+Number("trCount");
                 if(MessageBox.Show(this,$"{board.Serial}\n{pattern} · {inputs}\n{offset/10m:F1}° BTDC · +{phase*360}°\n{question}",
                     "Trigger/Home",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes || !Current())return;

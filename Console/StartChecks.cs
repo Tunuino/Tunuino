@@ -2539,6 +2539,10 @@ internal static class StartChecks
                 if(!Find("trMin").Visible||!Find("trRun").Visible||Find("trPercent").Visible)throw new InvalidOperationException("Trigger thresholds");
                 Capture(form,Path.Combine(directory,"trigger-advanced.png"));
                 trSystem.SelectedIndex=3;
+                var multiList=(ComboBox)Find("trMulti");
+                if(multiList.Items.Count!=6 || multiList.SelectedIndex!=1 ||
+                    !multiList.Items[4].ToString()!.Contains("CBR1000RR") ||
+                    !multiList.Items[5].ToString()!.Contains("BMW S14"))throw new InvalidOperationException("Multitooth list");
                 if(!Find("trMulti").Visible||Find("trMissing").Visible||Find("trGate").Visible)throw new InvalidOperationException("Multitooth");
                 for(int casIndex=59;casIndex<=61;casIndex++){
                     trSystem.SelectedIndex=casIndex;

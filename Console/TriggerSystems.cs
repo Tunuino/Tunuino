@@ -203,14 +203,16 @@ internal sealed partial class StartWindow
         "Development 199",
         "Development 200"
     ];
+    // Persist the original F11 identifiers. Retired IDs must never select another engine.
+    private static readonly int[] MultiIds=[0,1,2,3,5,7];
+    private static int MultiIndex(int id)=>Array.IndexOf(MultiIds,id);
+    private static int MultiId(int index)=>index>=0 && index<MultiIds.Length?MultiIds[index]:-1;
     private static readonly string[] Trigger_multi=[
         "On Crank",
         "On Cam",
         "Mitsubishi EVO cam",
         "Honda F20C",
-        "Honda J35A3",
         "Honda CBR1000RR (2+1)",
-        "Honda CB1100SF",
         "Crank+Cam (BMW S14)"
     ];
     private static readonly string[] Trigger_tols=[
