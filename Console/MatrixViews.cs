@@ -16,12 +16,15 @@ internal sealed partial class StartWindow
         bool Inside(int v,int a,int b)=>v>=Math.Min(a,b)&&v<=Math.Max(a,b);
         bool Selected(int i)=>Inside(i%nx,first%nx,last%nx)&&Inside(i/nx,first/nx,last/nx);
         IEnumerable<int> Range()=>Enumerable.Range(0,matrix.Length).Where(Selected);
-        void RefreshSelection(){
+        void RefreshValue(){
             int x=last%nx,y=ny-1-last/nx;
             value.Text=$"{revBreaks[x].Value:0.###} {horizontal()},  {throttleAxis[y].Value:0.###} {vertical()},  {matrix[last].Value:0.###} {title()}";
+            graph.Invalidate();
+        }
+        void RefreshSelection(){
+            RefreshValue();
             for(int i=0;i<matrix.Length;i++)
                 matrix[i].ForeColor=matrix[i].ReadOnly?Color.DarkRed:Selected(i)?Color.Blue:Color.FromArgb(30,34,41);
-            graph.Invalidate();
         }
         void SelectPoint(int i,bool extend){
             if(i<0)return;
@@ -251,7 +254,7 @@ internal sealed partial class StartWindow
         frame.Disposed+=(_,_)=>Resize-=ResizeSurface;
         frame.Resize+=(_,_)=>{ArrangeView();LayoutRows();};
         ArrangeView();
-        foreach(var n in matrix.Concat(revBreaks).Concat(throttleAxis))n.ValueChanged+=(_,_)=>RefreshSelection();
+        foreach(var n in matrix.Concat(revBreaks).Concat(throttleAxis))n.ValueChanged+=(_,_)=>RefreshValue();
         graph.VisibleChanged+=(_,_)=>{if(graph.Visible)RefreshSelection();};
         RefreshSelection();
         if(frame is TableFrame original)

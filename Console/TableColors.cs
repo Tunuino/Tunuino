@@ -16,18 +16,37 @@ internal sealed partial class StartWindow
     {
         var cells=fields.ToArray();
         if(cells.Length==0)return;
-        void PaintCells(){
-            decimal min=cells.Min(n=>n.Value),max=cells.Max(n=>n.Value);
-            foreach(var n in cells)n.BackColor=n.ContainsFocus?Color.FromArgb(189,182,251):
+        decimal min=0,max=0;
+        void PaintCell(NumericUpDown n){
+            var color=n.ContainsFocus?Color.FromArgb(189,182,251):
                 axis?Color.FromArgb(233,237,245):TableShade(n.Value,min,max);
+            if(n.BackColor!=color)n.BackColor=color;
+        }
+        void Recolor(object? sender,EventArgs args){
+            decimal low=0,high=0;
+            if(!axis){
+                low=high=cells[0].Value;
+                for(int i=1;i<cells.Length;i++){
+                    var value=cells[i].Value;
+                    if(value<low)low=value;
+                    if(value>high)high=value;
+                }
+            }
+            if(sender is NumericUpDown changed&&min==low&&max==high){
+                PaintCell(changed);
+                return;
+            }
+            min=low;max=high;
+            foreach(var n in cells)PaintCell(n);
         }
         foreach(var n in cells){
             n.ForeColor=Color.FromArgb(30,34,41);
             n.TextAlign=HorizontalAlignment.Center;
-            n.ValueChanged+=(_,_)=>PaintCells();
+            n.ValueChanged+=Recolor;
             n.Enter+=(_,_)=>n.BackColor=Color.FromArgb(189,182,251);
-            n.LostFocus+=(_,_)=>PaintCells();
+            n.Leave+=(_,_)=>PaintCell(n);
+            n.LostFocus+=(_,_)=>PaintCell(n);
         }
-        PaintCells();
+        Recolor(null,EventArgs.Empty);
     }
 }

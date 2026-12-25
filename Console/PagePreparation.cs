@@ -26,7 +26,7 @@ internal sealed partial class StartWindow
             foreach(var pair in routes.Reverse())
                 if(pair.Value.HasChildren&&!initial.Contains(pair.Key))pending.Push(pair.Key);
             for(int i=initial.Length-1;i>=0;i--)pending.Push(initial[i]);
-            timer.Tick+=(_,_)=>Run(2);
+            timer.Tick+=(_,_)=>Run(priority.Count>0?3:2);
         }
 
         internal void Continue(){
@@ -34,11 +34,11 @@ internal sealed partial class StartWindow
         }
         internal void Prioritize(TreeNode? node){
             if(node==null||viewport.IsDisposed)return;
-            if(current==node)return;
+            if(current==node||ready.Contains(node))return;
             priority.Clear();
             if(routes.ContainsKey(node))priority.Push(node);
             else foreach(TreeNode child in node.Nodes.Cast<TreeNode>().Reverse())
-                if(routes.ContainsKey(child))priority.Push(child);
+                if(routes.TryGetValue(child,out var childPage)&&childPage.HasChildren&&!ready.Contains(child))priority.Push(child);
             if(priority.Count==0)return;
             // Keep completed native handles, but don't let a long hidden subtree
             // block the next requested page or hold references to detached controls.
@@ -76,7 +76,7 @@ internal sealed partial class StartWindow
                     continue;
                 }
                 var item=work.Pop();
-                if(item.IsDisposed||item.Disposing||item.Visible||current==null||!routes[current].Contains(item)&&item!=routes[current]||item is MatrixNumber {Column:not null})continue;
+                if(item is EditorPanel {RequestedVisible:false}||item.IsDisposed||item.Disposing||item.Visible||current==null||!routes[current].Contains(item)&&item!=routes[current]||item is MatrixNumber {Column:not null})continue;
                 if(!item.IsHandleCreated){
                     _=item.Handle;
                     if(viewport.FindForm() is StartWindow start)start.PreparedHandles++;

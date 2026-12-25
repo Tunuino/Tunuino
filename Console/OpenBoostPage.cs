@@ -17,7 +17,17 @@ internal sealed partial class StartWindow
         return width;
     }
 
-    private sealed class SettingRow : Panel
+    // Control.Visible inherits false from a hidden parent. Track the local
+    // request so idle preparation skips controls disabled by the configuration.
+    private class EditorPanel : Panel
+    {
+        internal bool RequestedVisible {get;private set;}=true;
+        protected override void SetVisibleCore(bool value){
+            RequestedVisible=value;
+            base.SetVisibleCore(value);
+        }
+    }
+    private sealed class SettingRow : EditorPanel
     {
         readonly string caption,unit;
         readonly int unitX;
@@ -203,7 +213,7 @@ internal sealed partial class StartWindow
             finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
         Panel Group(string text){
-            var box=new Panel {Font=Font,ForeColor=ForeColor,BackColor=PanelColor,Width=710,Visible=false};
+            var box=new EditorPanel {Font=Font,ForeColor=ForeColor,BackColor=PanelColor,Width=710,Visible=false};
             var label=Caption(text,10,0,500,18);
             label.AutoSize=true;label.Padding=new Padding(5,0,5,0);
             box.Controls.Add(label);
