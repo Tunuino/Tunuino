@@ -324,6 +324,13 @@ internal sealed partial class StartWindow
             conditions[box]=condition??(()=>true);
             groups.Add((box,new()));
         }
+        void SensorCalibrationRow(){
+            Section("Proteus v0.7 · AutoTune");
+            var holder=Row("MAP + Wideband");
+            var open=new Button{Text=lang=="pt"?"Calibração e memória da ECU…":"Calibration and ECU storage…",Left=200,Width=260,Height=24,FlatStyle=FlatStyle.Flat,ForeColor=Color.White};
+            open.Click+=(_,_)=>SensorDialog(lang=="pt");
+            holder.Controls.Add(open);
+        }
         Panel Row(string text,string unit="",Func<bool>? show=null){
             bool wide=triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer;
             bool multiline=launch&&unit.Length>50;
@@ -1226,6 +1233,7 @@ internal sealed partial class StartWindow
                 AiRefresh(true);
             });
             AiRefresh();
+            SensorCalibrationRow();
         }else if(pulseInput>0){
             var pulsePin=PulsePins[pulseInput-1];
             Section($"{heading} Settings     {pulsePin}");
@@ -1366,6 +1374,7 @@ internal sealed partial class StartWindow
                 Values=[[-28,-12.2m,-3.4m,2.2m,6,8.9m,11,12.2m,13.5m,14.8m,16,
                     -26.3m,-11.5m,-3.2m,2,5.7m,8.3m,9.2m,10.2m,11.1m,12.1m,13]],
                 Locked=new bool[22],Unit="+/- %",Digits=1,Min=-3276.8m,Max=3276.7m},Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.LambdaSensors);
+            SensorCalibrationRow();
         }else if(triggerHome){
             ComboBox TriggerChoice(string label,string id,int initial,string[] options,int width,Func<bool>? show=null){
                 var choice=Pick(Row(label,"",show),id,initial,options);
