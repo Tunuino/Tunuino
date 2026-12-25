@@ -725,7 +725,7 @@ internal sealed partial class StartWindow
             body.Invalidate();bottom.Invalidate();
         }
         LiveConnection=state=>{
-            var board=state.Access is {Open:false}?null:state.Board;
+            var board=ProteusUsb.RequiresUnlock(state.Access)?null:state.Board;
             if(board!=null&&(!Version.TryParse(board.Firmware,out var version)||version<new Version(0,1,41)))board=null;
             if(connected==board)return;
             connected=board;

@@ -95,7 +95,13 @@ internal static class StartChecks
         var note=new ProteusUsb.Note(7,"Motor ä / afinação\r\n123");
         var lockBody=ProteusUsb.NoteRequest(testBoard,null);
         "TNPOLI01"u8.CopyTo(lockBody);
+        bool NeedsUnlock()=>ProteusUsb.RequiresUnlock(ProteusUsb.DecodePolicy(testBoard,ProteusUsb.Frame(lockBody)));
+        if(NeedsUnlock())throw new InvalidDataException("Inactive ECU policy blocked TDC / live data");
         lockBody[24]=1; lockBody[25]=4;
+        if(!NeedsUnlock())throw new InvalidDataException("Locked ECU");
+        lockBody[234]=1;
+        if(NeedsUnlock())throw new InvalidDataException("Authenticated ECU");
+        lockBody[234]=0;
         if(ProteusUsb.DecodePolicy(testBoard,ProteusUsb.Frame(lockBody)) is not {Active:true,Open:false,Mask:4}) throw new InvalidOperationException();
         lockBody[25]=8;
         try { ProteusUsb.DecodePolicy(testBoard,ProteusUsb.Frame(lockBody)); throw new InvalidOperationException(); } catch(InvalidDataException) {}

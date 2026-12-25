@@ -6,6 +6,9 @@ namespace Tunuino;
 internal sealed partial class ProteusUsb
 {
     internal record Policy(uint Revision,bool Active,byte Mask,string Salt,string Name,string Contact,bool Open,string Challenge);
+    // Open describes authentication for an active policy. An inactive ECU
+    // reports both flags clear, including immediately after a USB reset.
+    internal static bool RequiresUnlock(Policy? access)=>access is {Active:true,Open:false};
     internal enum LockChange { Set, Remove, Authenticate, Mask }
 
     static byte[] LockMessage(Identity board,ReadOnlySpan<byte> command,uint revision)

@@ -40,7 +40,8 @@ internal sealed partial class ProteusUsb
     internal byte[] CylinderRead(Identity board,Tdc record,byte[] plan){
         lock(gate){
             var state=Poll();
-            if(state.Board!=board || port==null || state.Access is {Open:false})throw new IOException("USB / ECU lock");
+            if(state.Board!=board || port==null)throw new IOException("USB · "+state.Status+" · "+board.Serial);
+            if(RequiresUnlock(state.Access))throw new IOException("Configuration → ECU Lock");
             var request=new byte[BodySize];
             "TNCYGET1"u8.CopyTo(request);
             FrameworkApi.FromHexString(board.Serial).CopyTo(request,8);
@@ -64,8 +65,8 @@ internal sealed partial class ProteusUsb
     {
         lock(gate){
             var state=Poll();
-            if(state.Board!=board || port==null || state.Access is {Open:false})
-                throw new IOException("USB / ECU lock");
+            if(state.Board!=board || port==null)throw new IOException("USB · "+state.Status+" · "+board.Serial);
+            if(RequiresUnlock(state.Access))throw new IOException("Configuration → ECU Lock");
             var connection=port;
             Tdc Exchange(Tdc? write){
                 byte[] request=new byte[BodySize];

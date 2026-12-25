@@ -1385,7 +1385,7 @@ internal sealed partial class StartWindow : Form
             var board=state.Board;
             if(board==null || board!=target) ShowWarnings(null);
             target=board;
-            MapConnection(board);
+            MapConnection(ProteusUsb.RequiresUnlock(state.Access)?null:board);
             toolbarState(board!=null);
             lockState(state);
             notesState(state.Access is {Open:false} p && (p.Mask&4)!=0 ? state with { Info=null } : state);
