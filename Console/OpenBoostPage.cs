@@ -473,27 +473,30 @@ internal sealed partial class StartWindow
             Populate();
             void Populate(){
                 var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
-                var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
-                frame.Controls.AddRange([grid,graph]);
-                if(!air)Help(frame,8,15);
-                Center(grid,unit,90,0,width);Center(grid,xLabel,90,baseline+24,width);
-                grid.Paint+=(_,e)=>{
-                    var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,baseline-1);e.Graphics.RotateTransform(-90);
-                    e.Graphics.DrawString(yLabel,grid.Font,Brushes.White,0,0);e.Graphics.Restore(state);
-                };
+                grid.SuspendLayout();
+                try{
+                    var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
+                    frame.Controls.AddRange([grid,graph]);
+                    if(!air)Help(frame,8,15);
+                    Center(grid,unit,90,0,width);Center(grid,xLabel,90,baseline+24,width);
+                    grid.Paint+=(_,e)=>{
+                        var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,baseline-1);e.Graphics.RotateTransform(-90);
+                        e.Graphics.DrawString(yLabel,grid.Font,Brushes.White,0,0);e.Graphics.Restore(state);
+                    };
 
-                var x=xs.Select((v,i)=>Cell(grid,key+"X"+i,v,air?1:xDigits,air?-100:0,air?300:30000,90+cw*i,baseline,cw)).ToArray();
-                var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,blip?0:yDigits,power?-5000:key=="scTime"?-100:0,(extraIgnition==3||power||fuelTable||lambdaTable||ignitionTable)?5000:(extraFuel==3||blip||speedLimit)?30000:(air||shiftcut)?5000:100,24,baseline-23*(i+1),66)).ToArray();
-                foreach(var axis in new[]{x,y}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
-                var cells=values.Select((v,i)=>Cell(grid,key+"Value"+i,v,digits,min,max,90+cw*(i%nx),23+23*(i/nx),cw)).ToArray();
-                foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
-                ShadeCells(cells);
-                if((power||fuelTable||lambdaTable||ignitionTable)&&nx>13){
-                    grid.AutoScroll=true;
-                    grid.Height+=SystemInformation.HorizontalScrollBarHeight+2;
-                    frame.Resize+=(_,_)=>grid.Width=90+cw*FrameworkApi.Clamp((frame.Width-106)/cw,1,nx);
-                }
-                MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
+                    var x=xs.Select((v,i)=>Cell(grid,key+"X"+i,v,air?1:xDigits,air?-100:0,air?300:30000,90+cw*i,baseline,cw)).ToArray();
+                    var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,blip?0:yDigits,power?-5000:key=="scTime"?-100:0,(extraIgnition==3||power||fuelTable||lambdaTable||ignitionTable)?5000:(extraFuel==3||blip||speedLimit)?30000:(air||shiftcut)?5000:100,24,baseline-23*(i+1),66)).ToArray();
+                    foreach(var axis in new[]{x,y}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
+                    var cells=values.Select((v,i)=>Cell(grid,key+"Value"+i,v,digits,min,max,90+cw*(i%nx),23+23*(i/nx),cw)).ToArray();
+                    foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
+                    ShadeCells(cells);
+                    if((power||fuelTable||lambdaTable||ignitionTable)&&nx>13){
+                        grid.AutoScroll=true;
+                        grid.Height+=SystemInformation.HorizontalScrollBarHeight+2;
+                        frame.Resize+=(_,_)=>grid.Width=90+cw*FrameworkApi.Clamp((frame.Width-106)/cw,1,nx);
+                    }
+                    MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
+                }finally{grid.ResumeLayout(true);}
                 grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
                 grid.Top=39;
             }
@@ -508,26 +511,29 @@ internal sealed partial class StartWindow
             Populate();
             void Populate(){
                 var grid=new MatrixCanvas{Name=key+"Grid",Left=7,Top=39,Width=90+width,Height=baseline+50};
-                var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
-                frame.Controls.AddRange([grid,graph]);
-                if(!extra&&!pid)Help(grid,0,0);
-                Center(grid,unit,90,0,width);Center(grid,xLabel,90,baseline+24,width);
-                grid.Paint+=(_,e)=>{
-                    var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,baseline-3);e.Graphics.RotateTransform(-90);
-                    e.Graphics.DrawString(yLabel,Font,Brushes.White,0,0);e.Graphics.Restore(state);
-                };
-                decimal[] ys=blankTarget ? [0,0] : targetMode ? [0,25,50,75,100] : pid ? [99.9m,142.7m,185.4m,228.9m,271.6m,314.4m,357.1m,399.9m] : extra ? [0,50.1m,99.9m,150,200,249.9m]:[100,120,140,160,180,200,220,240];
-                var x=Enumerable.Range(0,nx).Select(i=>Cell(grid,key+"X"+i,blankTarget?0:targetMode?new[]{3000,4667,6333,8000}[i]:pid?1000*(i+1):extra?1000+1400*i:3000+500*i,0,0,30000,90+48*i,baseline,48)).ToArray();
-                var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,blankTarget?0:1,0,blankTarget?30000:targetMode?100:5000,24,baseline-23*(i+1),66)).ToArray();
-                foreach(var axis in new[]{x,y}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
-                var cells=Enumerable.Range(0,nx*ny).Select(i=>{
-                    int row=i/nx;
-                    decimal v=blankTarget?0:targetMode?new decimal[]{200,200,175,137.5m,100}[row]:pid?(row switch{7=>0m,6=>26.7m,5=>53.3m,_=>80m}):extra?(row<4?100:80):(row<5?35:90);
-                    return Cell(grid,key+"Value"+i,v,1,extra?-100:0,targetMode?5000:extra?1000:100,90+48*(i%nx),23+23*row,48);
-                }).ToArray();
-                foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
-                ShadeCells(cells);
-                MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
+                grid.SuspendLayout();
+                try{
+                    var graph=new SurfacePanel{Name=key+"Graph",Visible=false};
+                    frame.Controls.AddRange([grid,graph]);
+                    if(!extra&&!pid)Help(grid,0,0);
+                    Center(grid,unit,90,0,width);Center(grid,xLabel,90,baseline+24,width);
+                    grid.Paint+=(_,e)=>{
+                        var state=e.Graphics.Save();e.Graphics.TranslateTransform(0,baseline-3);e.Graphics.RotateTransform(-90);
+                        e.Graphics.DrawString(yLabel,Font,Brushes.White,0,0);e.Graphics.Restore(state);
+                    };
+                    decimal[] ys=blankTarget ? [0,0] : targetMode ? [0,25,50,75,100] : pid ? [99.9m,142.7m,185.4m,228.9m,271.6m,314.4m,357.1m,399.9m] : extra ? [0,50.1m,99.9m,150,200,249.9m]:[100,120,140,160,180,200,220,240];
+                    var x=Enumerable.Range(0,nx).Select(i=>Cell(grid,key+"X"+i,blankTarget?0:targetMode?new[]{3000,4667,6333,8000}[i]:pid?1000*(i+1):extra?1000+1400*i:3000+500*i,0,0,30000,90+48*i,baseline,48)).ToArray();
+                    var y=ys.Select((v,i)=>Cell(grid,key+"Y"+i,v,blankTarget?0:1,0,blankTarget?30000:targetMode?100:5000,24,baseline-23*(i+1),66)).ToArray();
+                    foreach(var axis in new[]{x,y}){axes.Add(axis);EditRow(axis,true);ShadeCells(axis,true);}
+                    var cells=Enumerable.Range(0,nx*ny).Select(i=>{
+                        int row=i/nx;
+                        decimal v=blankTarget?0:targetMode?new decimal[]{200,200,175,137.5m,100}[row]:pid?(row switch{7=>0m,6=>26.7m,5=>53.3m,_=>80m}):extra?(row<4?100:80):(row<5?35:90);
+                        return Cell(grid,key+"Value"+i,v,1,extra?-100:0,targetMode?5000:extra?1000:100,90+48*(i%nx),23+23*row,48);
+                    }).ToArray();
+                    foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
+                    ShadeCells(cells);
+                    MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
+                }finally{grid.ResumeLayout(true);}
                 grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
                 grid.Top=39;
             }

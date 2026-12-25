@@ -5,6 +5,7 @@ internal sealed partial class StartWindow
     internal sealed class ScopeDisplay : Panel
     {
         private readonly List<(float[] Trigger,float[] Home)> history=new();
+        private PointF[] trace=Array.Empty<PointF>();
         private int index,zoom=1;
         private double center=.5;
         internal bool[] Channels {get;}=[true,true];
@@ -47,7 +48,9 @@ internal sealed partial class StartWindow
                 float peak=1;
                 for(int i=start;i<start+count;i++)peak=Math.Max(peak,Math.Abs(values[i]));
                 PointF At(int i)=>new(r.Left+r.Width*(float)i/(count-1),r.Top+r.Height*(.5f-.46f*values[start+i]/peak));
-                for(int i=1;i<count;i++)g.DrawLine(c==0?Pens.LightGreen:Pens.Orange,At(i-1),At(i));
+                if(trace.Length!=count)trace=new PointF[count];
+                for(int i=0;i<count;i++)trace[i]=At(i);
+                g.DrawLines(c==0?Pens.LightGreen:Pens.Orange,trace);
             }
         }
     }

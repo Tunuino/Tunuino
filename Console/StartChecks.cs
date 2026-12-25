@@ -331,6 +331,19 @@ internal static class StartChecks
                     if(Find("scopeCylinder").Visible!=(src==3)||((ComboBox)Find("scopeCylinder")).Items.Count!=12)
                         throw new InvalidOperationException("Scope cylinder");
                 }
+                if(code=="en"){
+                    var signal=Enumerable.Range(0,1024).Select(i=>(float)Math.Sin(i*.1)).ToArray();
+                    var scopeTimes=new List<double>();
+                    for(int frame=0;frame<50;frame++){
+                        signal[0]=frame%2;
+                        var duration=System.Diagnostics.Stopwatch.StartNew();
+                        scope.AddFrame(signal,signal);
+                        scope.Update();
+                        scopeTimes.Add(duration.Elapsed.TotalMilliseconds);
+                    }
+                    ReportReaction(directory,"Scope1024",scopeTimes);
+                    scope.ClearFrames();
+                }
                 scope.AddFrame([0,1,0],[1,0,1]);scope.AddFrame([1,0,1],[0,1,0]);
                 var hist=(TrackBar)Find("scopeHistory");
                 if(hist.Value!=1)throw new InvalidOperationException("Scope history");
@@ -364,6 +377,7 @@ internal static class StartChecks
                 liveEditor.Value+=liveEditor.Increment;
                 if(firstVe.Value!=liveEditor.Value)throw new InvalidOperationException("VE edit");
                 liveEditor.Value=originalVe;
+                if(code=="en")CheckLiveReaction(directory,form,veGrid,liveEditor,firstVe);
                 tree.Focus();Application.DoEvents();
                 ((Button)Find("fuelVEView1")).PerformClick();Application.DoEvents();
                 if(Find("fuelVEGrid").Visible||!Find("fuelVEGraph").Visible)throw new InvalidOperationException("VE surface");
@@ -3301,6 +3315,67 @@ internal static class StartChecks
             if(!sample.Controls.Find("scopePage",true).Single().Visible)throw new InvalidOperationException("Scope probe");
             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Scope probe {enginePass} prepare {prime} selection {scopeSelect} paint {scopeTotal-scopeSelect} total {scopeTotal} ms\n");
         }
+    }
+
+    static void ReportReaction(string directory,string name,List<double> times){
+        times.Sort();
+        File.AppendAllText(Path.Combine(directory,"navigation.txt"),FormattableString.Invariant(
+            $"Reaction {name} n={times.Count} median={times[times.Count/2]:F2} p95={times[(int)Math.Ceiling(times.Count*.95)-1]:F2} max={times.Last():F2} over30={times.Count(t=>t>=30)} ms\n"));
+    }
+
+    // Offline verification only. A producer posts simulated samples and logs a
+    // separate copy, while the actual VE editor saves to the disposable test tune.
+    static void CheckLiveReaction(string directory,Form form,Control grid,NumericUpDown editor,NumericUpDown cell){
+        const int count=100;
+        var path=Path.Combine(directory,"reaction-test.csv");
+        using var display=new Label{AutoSize=false,Bounds=new Rectangle(4,4,125,24),BackColor=Color.Black,ForeColor=Color.White};
+        form.Controls.Add(display);
+        display.BringToFront();
+        display.Update();
+        int received=0,painted=0;
+        var arrival=new List<double>();
+        var edits=new List<double>();
+        var writes=new List<double>();
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        var initial=editor.Value;
+        display.Paint+=(_,_)=>painted++;
+        var producer=System.Threading.Tasks.Task.Run(()=>{
+            using var log=new StreamWriter(path,false);
+            double start=clock.Elapsed.TotalMilliseconds;
+            for(int i=0;i<count;i++){
+                double target=start+i*20;
+                while(clock.Elapsed.TotalMilliseconds<target)System.Threading.Thread.Sleep(1);
+                int sequence=i;
+                int rpm=1200+sequence*10;
+                double stamp=clock.Elapsed.TotalMilliseconds;
+                form.BeginInvoke((Action)(()=>{
+                    if(received++!=sequence)throw new InvalidOperationException("Sample order");
+                    display.Text=rpm+" rpm";
+                    display.Update();
+                    arrival.Add(clock.Elapsed.TotalMilliseconds-stamp);
+                    if(sequence%5!=0)return;
+                    double editStart=clock.Elapsed.TotalMilliseconds;
+                    editor.Value=sequence%10==0?initial+editor.Increment:initial;
+                    if(editor.Value!=cell.Value)throw new InvalidOperationException("VE sample update");
+                    if(!RedrawWindow(grid.Handle,IntPtr.Zero,IntPtr.Zero,0x180))throw new InvalidOperationException("VE refresh");
+                    edits.Add(clock.Elapsed.TotalMilliseconds-editStart);
+                }));
+                log.WriteLine(sequence+","+rpm);
+                log.Flush();
+                writes.Add(clock.Elapsed.TotalMilliseconds-stamp);
+            }
+        });
+        while((!producer.IsCompleted||received<count)&&clock.ElapsedMilliseconds<15000){
+            Application.DoEvents();
+            if(producer.IsFaulted)break;
+            System.Threading.Thread.Sleep(1);
+        }
+        producer.GetAwaiter().GetResult();
+        if(received!=count||painted<count||cell.Value!=initial||!File.ReadLines(path).SequenceEqual(
+            Enumerable.Range(0,count).Select(i=>i+","+(1200+i*10))))throw new InvalidOperationException($"Live reaction {received} / {painted}");
+        ReportReaction(directory,"Synthetic50Hz",arrival);
+        ReportReaction(directory,"VEEdit",edits);
+        ReportReaction(directory,"CsvFlush",writes);
     }
 
     private static void CheckTransfer()
