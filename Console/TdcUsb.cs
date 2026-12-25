@@ -75,8 +75,10 @@ internal sealed partial class StartWindow
             throw new InvalidOperationException("CBR1000RR · 0.1.15");
     }
 
-    static bool PassiveWheel(int system)=>system is 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
+    static bool PassiveWheel(int system)=>system is 20 or 39 or 95 or 96 or 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
     static void CheckWheelFirmware(int system,Version version){
+        if(system is 20 or 39 or 95 or 96 && version<new Version(0,1,20))
+            throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.20");
         if(system is 2 or 33 or 44 or 51 && version<new Version(0,1,19))
             throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.19");
         if(PassiveWheel(system) && version<new Version(0,1,18))
@@ -135,6 +137,10 @@ internal sealed partial class StartWindow
                    home is <0 or >1 || (home==1)!=(h!=0))
                     throw new InvalidOperationException("High compression · Teethcount / Missing teeth / Home");
                 return [84,78,69,88,(byte)(p|(h<<4)),140,(byte)missing,(byte)count];
+            }
+            if(system is 20 or 39 or 95 or 96){
+                if(h!=0)throw new InvalidOperationException(Trigger_decs[system]+" · TRIGGER only");
+                return Request(p,0,system switch {20=>144,39=>145,95=>146,_=>147},255);
             }
             if(system is 44 or 51){
                 if(h!=0)throw new InvalidOperationException(Trigger_decs[system]+" · TRIGGER only");
@@ -265,7 +271,11 @@ internal sealed partial class StartWindow
         Reject(()=>TdcKey(2,2,0,60,2,4,pins));
         Reject(()=>TdcKey(2,1,0,6,3,4,pins));
         Reject(()=>TdcKey(33,0,0,0,0,6,crankOnly));
-        foreach(var (s,id) in new[]{(44,141),(51,142)}){
+        foreach(var (s,id) in new[]{(44,141),(51,142),(20,144),(39,145),(95,146),(96,147)}){
+            if(id>=144){
+                Reject(()=>CheckWheelFirmware(s,new Version(0,1,19)));
+                CheckWheelFirmware(s,new Version(0,1,20));
+            }
             Reject(()=>TdcKey(s,0,0,0,0,4,pins));
             if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
                 throw new InvalidDataException("Crank only");
@@ -338,7 +348,7 @@ internal sealed partial class StartWindow
                 if(PassiveWheel(system)){
                     pattern+=" · "+T("Passive diagnostics","Diagnóstico passivo","Passive Diagnose");
                     if(system==2)pattern+=" · "+Number("trCount")+"-"+Number("trMissing")+" · "+Trigger_homes[Pick("trHome")];
-                    if(system is 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
+                    if(system is 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
                     if(system is 50 or 70 or 93)pattern+=" · "+T("Symmetric + 1 cam pulse","Simétrico + 1 impulso de cames","Symmetrisch + 1 Nockenwellenimpuls");
                 }
                 if(system==19)pattern+=" · TFI Signature PIP · "+(key[6]==39?"6":"8")+" cyl";
