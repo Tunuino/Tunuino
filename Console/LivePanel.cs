@@ -65,6 +65,10 @@ internal sealed partial class StartWindow
         public Dictionary<string,string[]> Presets{get;set;}=new();
         public Dictionary<string,int> Colors{get;set;}=new();
         public int Height{get;set;}
+        public Dictionary<string,double[]> Scales{get;set;}=new();
+        public Dictionary<string,int> Areas{get;set;}=new();
+        public int PlotCount{get;set;}=3;
+        public bool Light{get;set;}=true;
         public int MeterHeight{get;set;}=69;
     }
     private sealed record LivePoint(double Seconds,Dictionary<string,double> Data);
@@ -82,7 +86,7 @@ internal sealed partial class StartWindow
         if(path!=null&&File.Exists(path)){
             try{
                 var read=JsonSerializer.Deserialize<LivePrefs>(File.ReadAllText(path));
-                if(read?.Favorites!=null&&read.Channels!=null&&read.Tabs!=null&&read.Presets!=null&&read.Colors!=null&&
+                if(read?.Scales!=null&&read.Areas!=null&&read.Favorites!=null&&read.Channels!=null&&read.Tabs!=null&&read.Presets!=null&&read.Colors!=null&&
                    read.Tabs.Values.Concat(read.Presets.Values).All(x=>x!=null&&x.Length>0&&x.All(v=>v!=null)))prefs=read;
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){}
         }
@@ -110,8 +114,8 @@ internal sealed partial class StartWindow
         var tabs=defaults.Keys.ToArray();
         string active=tabs[0];
         string[] Strip()=>prefs.Tabs.TryGetValue(active,out var custom)?custom:defaults[active];
-        int mode=1,zoom=1,plots=3;
-        bool pausedLog=false,light=true;
+        int mode=1,zoom=1,plots=Math.Max(1,Math.Min(8,prefs.PlotCount));
+        bool pausedLog=false,light=prefs.Light;
         var open=new HashSet<string>();
         var live=new Dictionary<string,double>();
         var history=new Queue<LivePoint>();
@@ -227,13 +231,42 @@ internal sealed partial class StartWindow
         Color Series(string key,int index)=>prefs.Colors.TryGetValue(key,out var color)?Color.FromArgb(color):palette[index%palette.Length];
         StreamWriter? recording=null;
         int cursorX=-1;
+        double? mark=null,endMark=null,pinned=null;
+        LivePoint[] visiblePoints=[];
+        bool armed=true;
+        void ClearRange(){mark=endMark=pinned=null;body.Invalidate();}
+        void AppendSample(LivePoint p){
+            if(p.Data.TryGetValue("Throttle position (%)",out var tps)){
+                if(tps<20&&p.Data.TryGetValue("RPM",out var rpm)&&rpm<2000)armed=true;
+                if(tps>80&&armed){armed=false;if(pausedLog)Toggle();}
+            }
+            if(pausedLog)return;
+            history.Enqueue(p);
+            while(history.Count>0&&history.Peek().Seconds<p.Seconds-600)history.Dequeue();
+        }
+        int Closest(LivePoint[] data,double seconds){
+            int a=0,b=data.Length-1;
+            while(a<b){int m=a+(b-a)/2;if(data[m].Seconds<seconds)a=m+1;else b=m;}
+            return a>0&&seconds-data[a-1].Seconds<data[a].Seconds-seconds?a-1:a;
+        }
+        double TimeAt(LivePoint[] data,int x,int width)=>data[0].Seconds+
+            (data[data.Length-1].Seconds-data[0].Seconds)*Math.Min(1,Math.Max(0,x/(double)Math.Max(1,width-1)));
+        void SelectTime(double time){
+            if(!pausedLog)Toggle();
+            if(!mark.HasValue||endMark.HasValue){mark=time;endMark=null;}
+            else{endMark=Math.Max(mark.Value,time);mark=Math.Min(mark.Value,time);}
+            pinned=time;body.Invalidate();
+        }
+        int Lane(string key,int i,int count)=>prefs.Areas.TryGetValue(key,out var area)&&area>=0&&area<count?area:i%count;
 
-        void Graph(Graphics g,Rectangle bounds,string[] channels,bool small){
+        void Graph(Graphics g,Rectangle bounds,string[] channels,bool small,LivePoint[]? file=null,int factor=1,int hover=-1){
             if(bounds.Width<20||bounds.Height<16)return;
-            var samples=history.ToArray();
-            int span=Math.Max(2,(small?200:1200)/zoom);
-            var points=samples.Skip(Math.Max(0,samples.Length-span)).ToArray();
-
+            var samples=file??history.ToArray();
+            int span=Math.Max(2,(small?200:samples.Length)/(file==null?zoom:factor));
+            int start=Math.Max(0,samples.Length-span);
+            if(file==null&&!small&&pinned.HasValue&&samples.Length>0)start=Math.Max(0,Math.Min(start,Closest(samples,pinned.Value)-span/2));
+            var points=samples.Skip(start).Take(span).ToArray();
+            if(file==null&&!small)visiblePoints=points;
             var fore=light?Color.Black:Color.WhiteSmoke;
             int areas=small?1:Math.Min(plots,Math.Max(1,bounds.Height/38));
             for(int i=0;i<areas;i++){
@@ -242,7 +275,19 @@ internal sealed partial class StartWindow
                 for(int line=1;line<10;line++)g.DrawLine(light?Pens.Gainsboro:Pens.DarkSlateGray,bounds.X+line*bounds.Width/10,y,bounds.X+line*bounds.Width/10,y+h);
                 g.DrawLine(Pens.DimGray,bounds.Left,y+h/2,bounds.Right,y+h/2);
             }
-            int position=!small&&cursorX>=0&&points.Length>0?Math.Min(points.Length-1,Math.Max(0,(cursorX-bounds.Left)*(points.Length-1)/Math.Max(1,bounds.Width-1))):points.Length-1;
+            int cx=file==null?cursorX:hover;
+            int position=points.Length-1;
+            if(!small&&points.Length>0){
+                int X(double t)=>bounds.Left+(int)((bounds.Width-1)*Math.Min(1,Math.Max(0,(t-points[0].Seconds)/Math.Max(.001,points[points.Length-1].Seconds-points[0].Seconds))));
+                if(file==null&&mark.HasValue){
+                    int a=X(mark.Value),b=X(endMark??mark.Value);
+                    using var tint=new SolidBrush(Color.FromArgb(63,Color.LimeGreen));
+                    g.FillRectangle(tint,a,bounds.Y,b-a+1,bounds.Height);
+                    g.DrawLine(Pens.Green,a,bounds.Top,a,bounds.Bottom);
+                }
+                if(file==null&&pinned.HasValue&&cx<0)cx=X(pinned.Value);
+                if(cx>=0)position=Closest(points,TimeAt(points,cx-bounds.Left,bounds.Width));
+            }
             if(!small&&points.Length==0){
                 for(int a=0;a<areas;a++){
                     int y=bounds.Top+a*bounds.Height/areas,h=bounds.Height/areas;
@@ -256,15 +301,16 @@ internal sealed partial class StartWindow
             }
             int[] legends=new int[areas];
             for(int i=0;i<channels.Length;i++){
-                string key=channels[i];int area=i%areas,y=bounds.Top+area*bounds.Height/areas,h=bounds.Height/areas;
+                string key=channels[i];int area=Lane(key,i,areas),y=bounds.Top+area*bounds.Height/areas,h=bounds.Height/areas;
                 double min=double.MaxValue,max=double.MinValue;
                 foreach(var p in points)if(p.Data.TryGetValue(key,out double v)){min=Math.Min(min,v);max=Math.Max(max,v);}
+                if(prefs.Scales.TryGetValue(key,out var scale)&&scale!=null&&scale.Length==2&&scale[0]<scale[1]){min=scale[0];max=scale[1];}
                 if(min==max){min-=1;max+=1;}
                 using var pen=new Pen(Series(key,i),1.5f);
                 Point? last=null;
                 for(int j=0;j<points.Length;j++){
                     if(!points[j].Data.TryGetValue(key,out double v)){last=null;continue;}
-                    var point=new Point(bounds.Left+(int)((bounds.Width-1)*(points[j].Seconds-points[0].Seconds)/Math.Max(.001,points[points.Length-1].Seconds-points[0].Seconds)),y+h-4-(int)((h-8)*(v-min)/(max-min)));
+                    var point=new Point(bounds.Left+(int)((bounds.Width-1)*(points[j].Seconds-points[0].Seconds)/Math.Max(.001,points[points.Length-1].Seconds-points[0].Seconds)),y+h-4-(int)((h-8)*Math.Max(0,Math.Min(1,(v-min)/(max-min)))));
                     if(last.HasValue&&points[j].Seconds-points[j-1].Seconds<.6)g.DrawLine(pen,last.Value,point);
                     last=point;
                 }
@@ -273,9 +319,9 @@ internal sealed partial class StartWindow
                 Draw(g,label,new Rectangle(bounds.X+6+legends[area],y+1,width,17),pen.Color,Font);
                 legends[area]+=width;
             }
-            if(!small&&position>=0&&cursorX>=0){
-                g.DrawLine(Pens.Silver,cursorX,bounds.Top,cursorX,bounds.Bottom);
-                Draw(g,points[position].Seconds.ToString("0.000")+" s",new Rectangle(Math.Max(3,Math.Min(bounds.Right-95,cursorX+5)),bounds.Bottom-19,94,18),fore,Font);
+            if(!small&&position>=0&&cx>=0){
+                g.DrawLine(Pens.Silver,cx,bounds.Top,cx,bounds.Bottom);
+                Draw(g,points[position].Seconds.ToString("0.000")+" s",new Rectangle(Math.Max(3,Math.Min(bounds.Right-95,cx+5)),bounds.Bottom-19,94,18),fore,Font);
             }
         }
         top.Paint+=(_,e)=>{
@@ -401,15 +447,16 @@ internal sealed partial class StartWindow
         }
         tree.NodeMouseClick+=(_,e)=>{if(e.Button==MouseButtons.Right&&e.Node.Nodes.Count==0)ShortcutMenu(tree,e.Location,e.Node.FullPath);};
         workspace.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right&&tree.SelectedNode is TreeNode n)ShortcutMenu(workspace,e.Location,n.FullPath);};
-        void Toggle(){pausedLog=!pausedLog;top.Invalidate();}
+        void Toggle(){pausedLog=!pausedLog;if(!pausedLog)ClearRange();top.Invalidate();}
         void Zoom(int n){zoom=Math.Max(1,Math.Min(32,n));body.Invalidate();top.Invalidate();}
         string[] columns=all.Where(k=>k is "RPM" or "Battery voltage (V)" or "Baro pressure (kPa)" or "Lost sync count").Concat(groups["Proteus F4"]).Distinct().ToArray();
         string Csv(LivePoint point)=>point.Seconds.ToString("F3",CultureInfo.InvariantCulture)+","+string.Join(",",columns.Select(k=>point.Data.TryGetValue(k,out double n)?n.ToString(CultureInfo.InvariantCulture):""));
+        string Header()=>"Time (s),"+string.Join(",",columns.Select(k=>"\""+k.Replace("\"","\"\"")+"\""));
         StreamWriter? NewLog(){
             using var box=new SaveFileDialog{Filter="CSV (*.csv)|*.csv",DefaultExt="csv",FileName="Tunuino-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".csv"};
             if(box.ShowDialog(this)!=DialogResult.OK)return null;
             var writer=new StreamWriter(box.FileName,false,Encoding.UTF8);
-            writer.WriteLine("Time (s),"+string.Join(",",columns.Select(k=>"\""+k.Replace("\"","\"\"")+"\"")));
+            writer.WriteLine(Header());
             return writer;
         }
         void Record(){
@@ -419,9 +466,84 @@ internal sealed partial class StartWindow
             }catch(Exception ex){MessageBox.Show(this,ex.Message);}
             top.Invalidate();
         }
-        void Export(){
-            try{using var writer=NewLog();if(writer!=null)foreach(var p in history)writer.WriteLine(Csv(p));}
+        void Export(IEnumerable<LivePoint> data){
+            try{using var writer=NewLog();if(writer!=null)foreach(var p in data)writer.WriteLine(Csv(p));}
             catch(Exception ex){MessageBox.Show(this,ex.Message);}
+        }
+        LivePoint[] ParseLog(IEnumerable<string> lines){
+            using var reader=lines.GetEnumerator();
+            if(!reader.MoveNext()||reader.Current!=Header())throw new InvalidDataException("Expected a Tunuino CSV log.");
+            var list=new List<LivePoint>();
+            while(reader.MoveNext()){
+                var row=reader.Current.Split(',');
+                double Number(string input){
+                    if(!double.TryParse(input,NumberStyles.Float,CultureInfo.InvariantCulture,out double n)||double.IsNaN(n)||Math.Abs(n)>1E12)throw new InvalidDataException("Invalid log value");
+                    return n;
+                }
+                if(row.Length!=columns.Length+1||list.Count>=150000)throw new InvalidDataException("Invalid or oversized log.");
+                double t=Number(row[0]);
+                if(t<0||list.Count>0&&t<list[list.Count-1].Seconds)throw new InvalidDataException("Invalid timestamp");
+                var values=new Dictionary<string,double>();
+                for(int i=0;i<columns.Length;i++)if(row[i+1]!="")values[columns[i]]=Number(row[i+1]);
+                list.Add(new LivePoint(t,values));
+            }
+            if(list.Count==0)throw new InvalidDataException("No data");
+            return list.ToArray();
+        }
+        void ViewLog(LivePoint[] data){
+            if(data.Length==0)return;
+            var win=new Form{Text="Tunuino — Logger",Size=new Size(940,510),StartPosition=FormStartPosition.CenterParent};
+            var graph=new LiveSurface{Dock=DockStyle.Fill};
+            var pick=new Button{Text="Select channels...",Dock=DockStyle.Top,Height=30};
+            int factor=1,hover=-1;
+            var channels=prefs.Channels;
+            pick.Click+=(_,_)=>{if(Choose(channels) is string[] result){channels=result;graph.Invalidate();}};
+            graph.Paint+=(_,e)=>Graph(e.Graphics,graph.ClientRectangle,channels,false,data,factor,hover);
+            graph.MouseMove+=(_,e)=>{hover=e.X;graph.Invalidate();};
+            win.MouseWheel+=(_,e)=>{factor=Math.Min(32,Math.Max(1,e.Delta>0?factor*2:factor/2));graph.Invalidate();};
+            win.Controls.AddRange([graph,pick]);win.Show(this);
+        }
+        void OpenLog(){
+            using var dialog=new OpenFileDialog{Filter="Tunuino CSV (*.csv)|*.csv"};
+            if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+            try{
+                if(new FileInfo(dialog.FileName).Length>32000000)throw new InvalidDataException("Log exceeds 32 MB.");
+                ViewLog(ParseLog(File.ReadLines(dialog.FileName)));
+            }catch(Exception ex)when(ex is IOException or InvalidDataException or UnauthorizedAccessException){MessageBox.Show(this,ex.Message);}
+        }
+        void Configure(string key){
+            using var form=new Form{Text=key,ClientSize=new Size(334,212),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false};
+            int i=Array.IndexOf(prefs.Channels,key);
+            var color=new Button{Text="Color",Bounds=new Rectangle(206,10,110,30),BackColor=Series(key,i)};
+            color.Click+=(_,_)=>{using var picker=new ColorDialog{Color=color.BackColor};if(picker.ShowDialog(form)==DialogResult.OK)color.BackColor=picker.Color;};
+            var auto=new CheckBox{Text="Automatic scale",Bounds=new Rectangle(12,12,175,26),Checked=!prefs.Scales.ContainsKey(key)};
+            var range=prefs.Scales.TryGetValue(key,out var r)&&r!=null&&r.Length==2?r:new double[]{0,100};
+            var low=new TextBox{Left=150,Top=51,Width=165,Text=range[0].ToString(),Enabled=!auto.Checked};
+            var high=new TextBox{Left=150,Top=84,Width=165,Text=range[1].ToString(),Enabled=!auto.Checked};
+            auto.CheckedChanged+=(_,_)=>low.Enabled=high.Enabled=!auto.Checked;
+            var lane=new ComboBox{Left=150,Top=117,Width=165,DropDownStyle=ComboBoxStyle.DropDownList};
+            for(int j=1;j<=plots;j++)lane.Items.Add(j);lane.SelectedIndex=Lane(key,i,plots);
+            var ok=new Button{Text="OK",Bounds=new Rectangle(230,164,85,32)};
+            ok.Click+=(_,_)=>{
+                if(auto.Checked)prefs.Scales.Remove(key);
+                else if(double.TryParse(low.Text,NumberStyles.Float,CultureInfo.CurrentCulture,out var a)&&double.TryParse(high.Text,NumberStyles.Float,CultureInfo.CurrentCulture,out var b)&&a<b&&a>=-1E12&&b<=1E12)prefs.Scales[key]=[a,b];
+                else{MessageBox.Show(form,"Invalid scale");return;}
+                prefs.Areas[key]=lane.SelectedIndex;prefs.Colors[key]=color.BackColor.ToArgb();
+                SaveLive();body.Invalidate();bottom.Invalidate();form.Close();
+            };
+            form.Controls.AddRange([auto,color,low,high,lane,ok,new Label{Left=14,Top=54,Text="Minimum"},new Label{Left=14,Top=87,Text="Maximum"},new Label{Left=14,Top=120,Text="Plot area"}]);
+            form.AcceptButton=ok;form.ShowDialog(this);
+        }
+        void SavePreset(){
+            using var form=new Form{Text="Save channel preset",ClientSize=new Size(320,90),StartPosition=FormStartPosition.CenterParent};
+            var name=new TextBox{Left=10,Top=10,Width=300,MaxLength=60};
+            var ok=new Button{Left=225,Top=46,Text="Save",DialogResult=DialogResult.OK};
+            form.Controls.AddRange([name,ok]);form.AcceptButton=ok;
+            if(form.ShowDialog(this)!=DialogResult.OK)return;
+            string key=name.Text.Trim();
+            if(key.Length==0)return;
+            if(prefs.Presets.ContainsKey(key)&&MessageBox.Show(this,"Replace preset?",key,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            prefs.Presets[key]=prefs.Channels.ToArray();SaveLive();
         }
         void ChartMenu(Point pt){
             ClearMenu();
@@ -429,8 +551,7 @@ internal sealed partial class StartWindow
             var setup=new ToolStripMenuItem("Channel setup");
             foreach(string k in prefs.Channels){
                 var item=new ToolStripMenuItem(k);
-                item.Click+=(_,_)=>{using var colors=new ColorDialog{Color=Series(k,Array.IndexOf(prefs.Channels,k))};
-                    if(colors.ShowDialog(this)==DialogResult.OK){prefs.Colors[k]=colors.Color.ToArgb();SaveLive();body.Invalidate();bottom.Invalidate();}};
+                item.Click+=(_,_)=>Configure(k);
                 setup.DropDownItems.Add(item);
             }
             menu.Items.Add(setup);
@@ -440,17 +561,29 @@ internal sealed partial class StartWindow
                 pick.Click+=(_,_)=>{prefs.Channels=prefs.Tabs.TryGetValue(tab,out var saved)?saved:defaults[tab];SaveLive();body.Invalidate();};
                 preset.DropDownItems.Add(pick);
             }
+            preset.DropDownItems.Add("Save preset...",null,(_,_)=>SavePreset());
+            foreach(var pair in prefs.Presets)preset.DropDownItems.Add(pair.Key,null,(_,_)=>{prefs.Channels=pair.Value.ToArray();SaveLive();body.Invalidate();});
             menu.Items.Add(preset);
+            if(mark.HasValue&&endMark.HasValue){
+                var selection=new ToolStripMenuItem("Selection");
+                var data=history.Where(p=>p.Seconds>=mark.Value&&p.Seconds<=endMark.Value).ToArray();
+                selection.DropDownItems.Add("Clear selection",null,(_,_)=>ClearRange());
+                foreach(string label in new[]{"Import as baseline for Power Management","Autotune VE"})selection.DropDownItems.Add(new ToolStripMenuItem(label){Enabled=false});
+                selection.DropDownItems.Add("Save selection as new log file...",null,(_,_)=>Export(data));
+                selection.DropDownItems.Add("Open selection in log window",null,(_,_)=>ViewLog(data));
+                menu.Items.Add(selection);
+            }
             var scale=new ToolStripMenuItem("Zoom");
             foreach(int n in new[]{1,2,4,8,16,32}){
                 var level=new ToolStripMenuItem(n+"×"){Checked=zoom==n};
                 level.Click+=(_,_)=>Zoom(n);scale.DropDownItems.Add(level);
             }
             menu.Items.Add(scale);
-            Item("White background",()=>{light=!light;body.Invalidate();bottom.Invalidate();},light);
-            Item("Add plot area",()=>{plots=Math.Min(plots+1,8);body.Invalidate();});
-            Item("Remove plot area",()=>{plots=Math.Max(1,plots-1);body.Invalidate();});
-            Item("Save last log data",Export);
+            Item("White background",()=>{prefs.Light=light=!light;SaveLive();body.Invalidate();bottom.Invalidate();},light);
+            Item("Add plot area",()=>{prefs.PlotCount=plots=Math.Min(plots+1,8);SaveLive();body.Invalidate();});
+            Item("Remove plot area",()=>{prefs.PlotCount=plots=Math.Max(1,plots-1);SaveLive();body.Invalidate();});
+            Item("Save log-file (last 10 min)...",()=>Export(history.ToArray()));
+            Item("Open log-file...",OpenLog);
             Item(pausedLog?"Resume (Space)":"Pause (Space)",Toggle);
             Item(recording==null?"Record":"Stop recording",Record);
             menu.Show(body,pt);
@@ -490,13 +623,18 @@ internal sealed partial class StartWindow
         body.MouseDown+=(_,e)=>{body.Focus();
             if(mode==0){
                 if(e.Button==MouseButtons.Right)ChartMenu(e.Location);
+                else if(visiblePoints.Length>0&&e.Button==MouseButtons.Left){
+                    double t=visiblePoints[Closest(visiblePoints,TimeAt(visiblePoints,e.X,body.Width))].Seconds;
+                    if((ModifierKeys&Keys.Shift)!=0)SelectTime(t);
+                    else if(pausedLog){pinned=t;body.Invalidate();}
+                }
                 else if(history.Count==0&&e.X<108){
                     int count=Math.Min(plots,Math.Max(1,body.Height/38));
                     int row=Math.Min(count-1,e.Y*count/Math.Max(1,body.Height));
-                    var chosen=prefs.Channels.Where((_,i)=>i%count==row).ToArray();
+                    var chosen=prefs.Channels.Where((_,i)=>Lane(prefs.Channels[i],i,count)==row).ToArray();
                     if(Choose(chosen) is string[] selected){
-                        var lanes=Enumerable.Range(0,count).Select(n=>n==row?selected:prefs.Channels.Where((_,i)=>i%count==n).ToArray()).ToArray();
-                        prefs.Channels=Enumerable.Range(0,lanes.Max(l=>l.Length)).SelectMany(i=>lanes.Where(l=>i<l.Length).Select(l=>l[i])).Distinct().ToArray();
+                        foreach(var k in selected)prefs.Areas[k]=row;
+                        prefs.Channels=prefs.Channels.Except(chosen).Concat(selected).Distinct().ToArray();
                         SaveLive();body.Invalidate();
                     }
                 }
@@ -531,7 +669,7 @@ internal sealed partial class StartWindow
         long lastUpdate=0;
 
         void ResetLive(){
-            live=new();history.Clear();lastUpdate=0;
+            live=new();history.Clear();visiblePoints=[];ClearRange();armed=true;lastUpdate=0;
             body.Invalidate();bottom.Invalidate();
         }
         LiveConnection=state=>{
@@ -555,10 +693,7 @@ internal sealed partial class StartWindow
                 if(IsDisposed||board!=connected||sample==null||Flashing)return;
                 live=sample;lastUpdate=clock.ElapsedMilliseconds;
                 var point=new LivePoint(clock.Elapsed.TotalSeconds,sample);
-                if(!pausedLog){
-                    history.Enqueue(point);
-                    if(history.Count>12000)history.Dequeue();
-                }
+                AppendSample(point);
                 if(recording!=null){
                     try{recording.WriteLine(Csv(point));}
                     catch(IOException ex){Record();MessageBox.Show(this,ex.Message);}
@@ -577,7 +712,7 @@ internal sealed partial class StartWindow
         CheckLiveUi=()=>{
             if(mode!=1||active!="General Tuning"||!dock.Visible||!search.Visible||items.Any(i=>!i.Group)||defaults[active].Length!=11)
                 throw new InvalidOperationException("Live panel startup");
-            if(topHandle.Cursor!=Cursors.SizeNS||meterHandle.Cursor!=Cursors.SizeNS||plots!=3)
+            if(topHandle.Cursor!=Cursors.SizeNS||meterHandle.Cursor!=Cursors.SizeNS||plots<1)
                 throw new InvalidOperationException("Live panel handles");
             int initialHeight=dock.Height;
             if(ClientSize.Height>initialHeight+260){
@@ -590,7 +725,23 @@ internal sealed partial class StartWindow
             if(!items.Any(i=>i.Key=="Battery voltage (V)"))throw new InvalidDataException("Channel search");
             search.Clear();
             SelectMode(0);Toggle();if(!pausedLog)throw new InvalidOperationException("Pause");Toggle();
-            SelectMode(2);
+            var test=new LivePoint(1,new(){{"RPM",1250},{"Battery voltage (V)",13.6}});
+            AppendSample(test);AppendSample(test with {Seconds=601});
+            if(history.Count!=2)throw new InvalidDataException("Logger boundary");
+            AppendSample(test with {Seconds=601.2});
+            if(history.Count!=2||history.Peek().Seconds!=601)throw new InvalidDataException("Logger retention");
+            var log=ParseLog(new[]{Header(),Csv(test),Csv(test with {Seconds=2}),Csv(test with {Seconds=9})});
+            if(log.Length!=3||log[0].Data["RPM"]!=1250||Closest(log,6)!=2)throw new InvalidDataException("Logger timeline");
+            SelectTime(601.2);SelectTime(601);
+            if(!pausedLog||mark!=601||endMark!=601.2)throw new InvalidDataException("Logger selection");
+            AppendSample(new LivePoint(602,new(){{"Throttle position (%)",85}}));
+            if(pausedLog||mark!=null)throw new InvalidDataException("Logger resume");
+            Toggle();AppendSample(new LivePoint(603,new(){{"Throttle position (%)",85}}));
+            if(!pausedLog)throw new InvalidDataException("Logger latch");
+            AppendSample(new LivePoint(604,new(){{"Throttle position (%)",5},{"RPM",950}}));
+            AppendSample(new LivePoint(605,new(){{"Throttle position (%)",90}}));
+            if(pausedLog)throw new InvalidDataException("Logger rearm");
+            ResetLive();SelectMode(2);
             foreach(string tab in tabs){
                 active=tab;
                 if(Strip().Any(k=>!all.Contains(k)))throw new InvalidDataException("Unknown live channel "+tab+" "+string.Join(",",Strip().Where(k=>!all.Contains(k))));
