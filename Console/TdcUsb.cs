@@ -111,6 +111,12 @@ internal sealed partial class StartWindow
 
     internal static byte[] TdcKey(int system,int home,int multi,int count,int missing,int cylinders,string[] pins)
     {
+        if(DecoderIndex(system)<0)throw new InvalidOperationException("F11 · Trigger system");
+        return EncodeTrigger(system,home,multi,count,missing,cylinders,pins);
+    }
+    // Wire-format regression tests also cover historical identifiers.
+    static byte[] EncodeTrigger(int system,int home,int multi,int count,int missing,int cylinders,string[] pins)
+    {
         int Pin(string name){
             var ids=Enumerable.Range(0,pins.Length).Where(i=>pins[i]==name).ToArray();
             if(ids.Length>1) throw new InvalidOperationException(name);
@@ -219,7 +225,7 @@ internal sealed partial class StartWindow
                 return Request(p,0,system==44?141:142,255);
             }
             if(system==28){
-                if(h!=0)throw new InvalidOperationException("K20 · TRIGGER only");
+                if(h!=0)return Request(p,h,139,255);
                 return Request(p,0,46,255);
             }
             if(h==0)throw new InvalidOperationException("Pulse Inputs · Trigger, CAM/HOME sensor");
@@ -247,28 +253,28 @@ internal sealed partial class StartWindow
 
     internal static void VerifyTdc(){
         string[] pins=new string[8];
-        if(!TdcKey(0,0,0,60,2,4,pins).SequenceEqual(new byte[]{84,78,84,82,1,0,60,2}))throw new InvalidDataException();
+        if(!EncodeTrigger(0,0,0,60,2,4,pins).SequenceEqual(new byte[]{84,78,84,82,1,0,60,2}))throw new InvalidDataException();
         pins[1]="Trigger, CAM/HOME sensor";
         foreach(var (system,id) in new[]{(4,128),(41,3),(81,36)}){
             foreach(var pair in new[]{(1,2),(8,7),(3,6)}){
                 string[] inputs=new string[8];
                 inputs[pair.Item1-1]="Trigger, TRIGGER sensor";
                 void Reject(){
-                    try{TdcKey(system,0,0,60,2,4,inputs);}
+                    try{EncodeTrigger(system,0,0,60,2,4,inputs);}
                     catch(InvalidOperationException){return;}
                     throw new InvalidDataException("Trigger/Home routing");
                 }
                 Reject();
                 inputs[pair.Item2-1]="Trigger, CAM/HOME sensor";
                 var (a,b)=system==4?pair:(pair.Item2,pair.Item1);
-                if(!TdcKey(system,0,0,60,2,4,inputs).SequenceEqual(new byte[]{84,78,84,82,(byte)a,(byte)b,(byte)id,255}))
+                if(!EncodeTrigger(system,0,0,60,2,4,inputs).SequenceEqual(new byte[]{84,78,84,82,(byte)a,(byte)b,(byte)id,255}))
                     throw new InvalidDataException("Trigger/Home packet");
                 inputs[3]="Trigger, CAM/HOME sensor";
                 Reject();
             }
         }
         VerifyMultitooth(pins);
-        var key=TdcKey(3,0,5,12,0,4,pins);
+        var key=EncodeTrigger(3,0,5,12,0,4,pins);
         if(!key.SequenceEqual(new byte[]{84,78,69,88,33,125,0,12}))throw new InvalidDataException();
         byte[] body=new byte[2056];
         "TNNOTE01"u8.CopyTo(body);
@@ -287,7 +293,7 @@ internal sealed partial class StartWindow
             try{action();}catch(InvalidOperationException){return;}
             throw new InvalidDataException("Invalid Multitooth accepted");
         }
-        byte[] Key(int m,int n,string[] input)=>TdcKey(3,0,m,n,0,4,input);
+        byte[] Key(int m,int n,string[] input)=>EncodeTrigger(3,0,m,n,0,4,input);
         void Packet(int m,int n,string[] input,params byte[] expected){
             var bytes=Key(m,n,input);
             if(!bytes.SequenceEqual(expected))throw new InvalidDataException("Multitooth packet "+m);
@@ -310,21 +316,23 @@ internal sealed partial class StartWindow
             Reject(()=>CheckMultiFirmware(id,new Version(0,1,17)));
         }
         foreach(var (count,profile) in new[]{(6,39),(8,65)}){
-            var ford=TdcKey(19,0,-1,0,0,count,new string[8]);
+            var ford=EncodeTrigger(19,0,-1,0,0,count,new string[8]);
             if(!ford.SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)profile,255}))throw new InvalidDataException("Ford PIP");
-            Reject(()=>TdcKey(19,0,-1,0,0,count,pins));
+            Reject(()=>EncodeTrigger(19,0,-1,0,0,count,pins));
         }
-        Reject(()=>TdcKey(19,0,-1,0,0,4,new string[8]));
+        Reject(()=>EncodeTrigger(19,0,-1,0,0,4,new string[8]));
         foreach(var (system,profile) in new[]{(28,46),(29,139),(32,37),(43,138),(50,136),(70,135),(93,137)}){
             Reject(()=>CheckWheelFirmware(system,new Version(0,1,17)));
             CheckWheelFirmware(system,new Version(0,1,18));
             var signals=new string[8];signals[6]="Trigger, TRIGGER sensor";
-            if(system!=28)Reject(()=>TdcKey(system,0,0,0,0,4,signals));
+            if(system!=28)Reject(()=>EncodeTrigger(system,0,0,0,0,4,signals));
             signals[2]="Trigger, CAM/HOME sensor";
             if(system==28){
-                Reject(()=>TdcKey(system,0,0,0,0,4,signals));signals[2]="";
+                if(!EncodeTrigger(system,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,7,3,139,255}))
+                    throw new InvalidDataException("K20 12+1 / 4+1");
+                signals[2]="";
             }
-            var wire=TdcKey(system,0,0,0,0,4,signals);
+            var wire=EncodeTrigger(system,0,0,0,0,4,signals);
             if(!wire.SequenceEqual(new byte[]{84,78,84,82,(byte)(system==32?3:7),
                 (byte)(system==28?0:system==32?7:3),(byte)profile,255}))
                 throw new InvalidDataException("Trigger profile "+system);
@@ -334,14 +342,17 @@ internal sealed partial class StartWindow
             CheckWheelFirmware(s,new Version(0,1,19));
         }
         var crankOnly=new string[8];
-        var viper=TdcKey(14,0,0,0,0,4,pins);
+        foreach(int retired in new[]{8,12,15,16,22,23,44,61,73,85,90,95,96})
+            Reject(()=>TdcKey(retired,0,0,0,0,4,crankOnly));
+        if(TdcKey(28,0,0,0,0,4,pins)[6]!=139)throw new InvalidDataException("K20 CAM");
+        var viper=EncodeTrigger(14,0,0,0,0,4,pins);
         Reject(()=>CheckPhaseFirmware(viper,new Version(0,1,30)));
         CheckPhaseFirmware(viper,new Version(0,1,31));
         if(!viper.SequenceEqual(new byte[]{84,78,84,82,1,2,186,255}))
             throw new InvalidDataException("Trigger 0.1.31");
         foreach(var (s,id) in new[]{(51,183),(55,184),(62,185)}){
-            CheckPhaseFirmware(TdcKey(s,0,0,0,0,4,crankOnly),new Version(0,1,29));
-            var route=TdcKey(s,0,0,0,0,4,pins);
+            CheckPhaseFirmware(EncodeTrigger(s,0,0,0,0,4,crankOnly),new Version(0,1,29));
+            var route=EncodeTrigger(s,0,0,0,0,4,pins);
             Reject(()=>CheckPhaseFirmware(route,new Version(0,1,29)));
             CheckPhaseFirmware(route,new Version(0,1,30));
             if(!route.SequenceEqual(new byte[]{84,78,84,82,1,2,(byte)id,255}))
@@ -350,55 +361,55 @@ internal sealed partial class StartWindow
         foreach(var (s,id) in new[]{(35,178),(45,179),(52,180),(53,181),(54,182)}){
             var signals=new string[8];
             if(s==35){
-                Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+                Reject(()=>EncodeTrigger(s,0,0,0,0,4,pins));
                 signals[6]="Trigger, TRIGGER sensor";
                 signals[7]="Trigger, CAM/HOME sensor";
-                Reject(()=>TdcKey(s,0,0,0,0,4,signals));
+                Reject(()=>EncodeTrigger(s,0,0,0,0,4,signals));
                 signals[7]="";
             }
-            CheckPhaseFirmware(TdcKey(s,0,0,0,0,4,signals),new Version(0,1,28));
+            CheckPhaseFirmware(EncodeTrigger(s,0,0,0,0,4,signals),new Version(0,1,28));
             signals[1]="Trigger, CAM/HOME sensor";
-            var route=TdcKey(s,0,0,0,0,4,signals);
+            var route=EncodeTrigger(s,0,0,0,0,4,signals);
             Reject(()=>CheckPhaseFirmware(route,new Version(0,1,28)));
             CheckPhaseFirmware(route,new Version(0,1,29));
             if(!route.SequenceEqual(new byte[]{84,78,84,82,(byte)(s==35?7:1),2,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.29");
         }
-        Reject(()=>TdcKey(39,1,0,0,0,4,crankOnly));
+        Reject(()=>EncodeTrigger(39,1,0,0,0,4,crankOnly));
         foreach(var (s,id) in new[]{(39,174),(88,175),(64,176),(65,177)}){
-            var route=TdcKey(s,s==39?1:0,0,0,0,4,pins);
+            var route=EncodeTrigger(s,s==39?1:0,0,0,0,4,pins);
             Reject(()=>CheckPhaseFirmware(route,new Version(0,1,27)));
             CheckPhaseFirmware(route,new Version(0,1,28));
-            CheckPhaseFirmware(TdcKey(s,0,0,0,0,4,crankOnly),new Version(0,1,27));
+            CheckPhaseFirmware(EncodeTrigger(s,0,0,0,0,4,crankOnly),new Version(0,1,27));
             if(!route.SequenceEqual(new byte[]{84,78,84,82,1,2,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.28");
         }
         foreach(var (s,id) in new[]{(8,170),(14,171),(15,171),(61,172),(85,173)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,26)));
             CheckWheelFirmware(s,new Version(0,1,27));
-            if(s!=14)Reject(()=>TdcKey(s,0,0,0,0,4,pins));
-            if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
+            if(s!=14)Reject(()=>EncodeTrigger(s,0,0,0,0,4,pins));
+            if(!EncodeTrigger(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.27");
         }
         foreach(var (s,id) in new[]{(10,166),(16,167),(30,168),(90,169)}){
             bool paired=s is 10 or 30;
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,25)));
             CheckWheelFirmware(s,new Version(0,1,26));
-            Reject(()=>TdcKey(s,0,0,0,0,4,paired?crankOnly:pins));
-            if(!TdcKey(s,0,0,0,0,4,paired?pins:crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,(byte)(paired?2:0),(byte)id,255}))
+            Reject(()=>EncodeTrigger(s,0,0,0,0,4,paired?crankOnly:pins));
+            if(!EncodeTrigger(s,0,0,0,0,4,paired?pins:crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,(byte)(paired?2:0),(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.26");
         }
         foreach(var (s,id) in new[]{(21,162),(22,163),(23,164),(88,165)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,24)));
             CheckWheelFirmware(s,new Version(0,1,25));
-            if(s!=88)Reject(()=>TdcKey(s,0,0,0,0,4,s==21?crankOnly:pins));
-            if(!TdcKey(s,0,0,0,0,4,s==21?pins:crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,(byte)(s==21?2:0),(byte)id,255}))
+            if(s!=88)Reject(()=>EncodeTrigger(s,0,0,0,0,4,s==21?crankOnly:pins));
+            if(!EncodeTrigger(s,0,0,0,0,4,s==21?pins:crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,(byte)(s==21?2:0),(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.25");
         }
         foreach(var (s,id) in new[]{(52,158),(53,159),(54,160),(64,161)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,23)));
             CheckWheelFirmware(s,new Version(0,1,24));
-            if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
+            if(!EncodeTrigger(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.24");
         }
         foreach(var (s,id) in new[]{(35,154),(45,155),(62,156),(65,157)}){
@@ -406,49 +417,49 @@ internal sealed partial class StartWindow
             CheckWheelFirmware(s,new Version(0,1,23));
             var signals=new string[8];
             if(s==35){
-                Reject(()=>TdcKey(s,0,0,0,0,4,signals));
+                Reject(()=>EncodeTrigger(s,0,0,0,0,4,signals));
                 signals[6]="Trigger, TRIGGER sensor";
             }
-            if(!TdcKey(s,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,(byte)(s==35?7:1),0,(byte)id,255}))
+            if(!EncodeTrigger(s,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,(byte)(s==35?7:1),0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.23");
             signals[1]="Trigger, CAM/HOME sensor";
         }
         foreach(var (s,id) in new[]{(42,150),(71,151),(82,152),(73,153)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,21)));
             CheckWheelFirmware(s,new Version(0,1,22));
-            Reject(()=>TdcKey(s,0,0,0,0,4,s==73?pins:crankOnly));
-            if(!TdcKey(s,0,0,0,0,4,s==73?crankOnly:pins).SequenceEqual(new byte[]{84,78,84,82,1,(byte)(s==73?0:2),(byte)id,255}))
+            Reject(()=>EncodeTrigger(s,0,0,0,0,4,s==73?pins:crankOnly));
+            if(!EncodeTrigger(s,0,0,0,0,4,s==73?crankOnly:pins).SequenceEqual(new byte[]{84,78,84,82,1,(byte)(s==73?0:2),(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.22");
         }
         foreach(var (s,id) in new[]{(11,6),(12,148),(55,142),(69,149)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,20)));
             CheckWheelFirmware(s,new Version(0,1,21));
-            if(s is not (51 or 55))Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+            if(s is not (51 or 55))Reject(()=>EncodeTrigger(s,0,0,0,0,4,pins));
             var signals=new string[8];
             if(s==69){
                 signals[6]="Trigger, TRIGGER sensor";
-                Reject(()=>TdcKey(s,0,0,0,0,4,signals));
+                Reject(()=>EncodeTrigger(s,0,0,0,0,4,signals));
                 signals[1]="Trigger, CAM/HOME sensor";
             }
-            if(!TdcKey(s,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,(byte)(s==69?7:1),(byte)(s==69?2:0),(byte)id,255}))
+            if(!EncodeTrigger(s,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,(byte)(s==69?7:1),(byte)(s==69?2:0),(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.21");
         }
-        if(!TdcKey(2,1,0,60,2,4,pins).SequenceEqual(new byte[]{84,78,69,88,33,140,2,60}) ||
-           !TdcKey(2,0,0,36,1,4,crankOnly).SequenceEqual(new byte[]{84,78,69,88,1,140,1,36}) ||
-           !TdcKey(33,0,0,0,0,6,pins).SequenceEqual(new byte[]{84,78,84,82,1,2,143,255}))
+        if(!EncodeTrigger(2,1,0,60,2,4,pins).SequenceEqual(new byte[]{84,78,69,88,33,140,2,60}) ||
+           !EncodeTrigger(2,0,0,36,1,4,crankOnly).SequenceEqual(new byte[]{84,78,69,88,1,140,1,36}) ||
+           !EncodeTrigger(33,0,0,0,0,6,pins).SequenceEqual(new byte[]{84,78,84,82,1,2,143,255}))
             throw new InvalidDataException("Trigger 0.1.19");
-        Reject(()=>TdcKey(2,1,0,60,2,4,crankOnly));
-        Reject(()=>TdcKey(2,0,0,60,2,4,pins));
-        Reject(()=>TdcKey(2,2,0,60,2,4,pins));
-        Reject(()=>TdcKey(2,1,0,6,3,4,pins));
-        Reject(()=>TdcKey(33,0,0,0,0,6,crankOnly));
+        Reject(()=>EncodeTrigger(2,1,0,60,2,4,crankOnly));
+        Reject(()=>EncodeTrigger(2,0,0,60,2,4,pins));
+        Reject(()=>EncodeTrigger(2,2,0,60,2,4,pins));
+        Reject(()=>EncodeTrigger(2,1,0,6,3,4,pins));
+        Reject(()=>EncodeTrigger(33,0,0,0,0,6,crankOnly));
         foreach(var (s,id) in new[]{(44,141),(51,142),(20,144),(39,145),(95,146),(96,147)}){
             if(id>=144){
                 Reject(()=>CheckWheelFirmware(s,new Version(0,1,19)));
                 CheckWheelFirmware(s,new Version(0,1,20));
             }
-            if(s is not (51 or 55))Reject(()=>TdcKey(s,0,0,0,0,4,pins));
-            if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
+            if(s is not (51 or 55))Reject(()=>EncodeTrigger(s,0,0,0,0,4,pins));
+            if(!EncodeTrigger(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
                 throw new InvalidDataException("Crank only");
         }
         Packet(0,12,pins,84,78,84,82,1,2,12,0);
@@ -491,7 +502,13 @@ internal sealed partial class StartWindow
             }
             busy=true;
             try{
-                int Pick(string n)=>((ComboBox)Field(n)).SelectedIndex;
+                int Pick(string n){
+                    int index=((ComboBox)Field(n)).SelectedIndex;
+                    if(n!="trDecoder")return index;
+                    int id=DecoderId(index);
+                    if(id<0)throw new InvalidOperationException("F11 · Trigger system");
+                    return id;
+                }
                 int Number(string n)=>(int)((NumericUpDown)Field(n)).Value;
                 int system=Pick("trDecoder");
                 if(system==4 && version<new Version(0,1,16))throw new InvalidOperationException("Alternating Trig/Home · 0.1.16");
@@ -524,7 +541,8 @@ internal sealed partial class StartWindow
                     if(system==61)pattern+=" · "+T("GM LT1 low-resolution track only","Só pista de baixa resolução GM LT1","Nur GM LT1 mit niedriger Auflösung");
                     if(system is 85 or 90 or 11 or 12)pattern+=" · "+T("Cam on TRIGGER","Cames em TRIGGER","Nockenwelle an TRIGGER");
                     if(system==62)pattern+=key[6]==185?" · Tiida (16 × 2)":" · QR25 (16 × 2)";
-                    if(key[6] is >=174 and <=186 && key[7]==255)
+                    if(system==28 && key[6]==139)pattern+=" · 12+1 / CAM 4+1";
+                    else if(key[6] is >=174 and <=186 && key[7]==255)
                         pattern+=" · "+T("Experimental relative phase","Fase relativa experimental","Experimentelle relative Phase")+" · CAM/HOME";
                     else if(system is 14 or 15 or 52 or 53 or 54 or 35 or 62 or 65)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
                     else if(system is 8 or 16 or 22 or 23 or 88 or 64 or 45 or 73 or 55 or 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");

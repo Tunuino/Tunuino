@@ -287,12 +287,13 @@ internal sealed partial class StartWindow
         ComboBox Pick(Panel row,string key,int initial,params string[] items){
             var c=new ComboBox{Name=key,Left=(triggerHome||scriptPage==2||filterCodes||protocols||sensorSetup||speedGear||power||antiLag||powerHold||waterpump||speedometer)?244:200,Width=(antiLag||launch)?130:165,DropDownStyle=ComboBoxStyle.DropDownList};
             c.Items.AddRange(items);
+            bool decoderChoice=triggerHome && key=="trDecoder";
             bool multiChoice=triggerHome && key=="trMulti";
-            int Index(int fallback)=>multiChoice?MultiIndex((int)Read(key,fallback,0,7)):(int)Read(key,fallback,0,c.Items.Count-1);
+            int Index(int fallback)=>decoderChoice?DecoderIndex((int)Read(key,fallback,-1,Trigger_decs.Length-1)):multiChoice?MultiIndex((int)Read(key,fallback,0,7)):(int)Read(key,fallback,0,c.Items.Count-1);
             c.SelectedIndex=Index(initial);
             c.SelectedIndexChanged+=(_,_)=>{
-                if(bindingChannel || (multiChoice && c.SelectedIndex<0))return;
-                data[key]=multiChoice?MultiId(c.SelectedIndex):c.SelectedIndex;Save();
+                if(bindingChannel || ((multiChoice || decoderChoice) && c.SelectedIndex<0))return;
+                data[key]=decoderChoice?DecoderId(c.SelectedIndex):multiChoice?MultiId(c.SelectedIndex):c.SelectedIndex;Save();
             };
             reloadFields?.Add(()=>c.SelectedIndex=Index(key=="ioAOperator"?(internalIndex<=6?2:0):initial));
             row.Controls.Add(c);return c;
@@ -1344,24 +1345,25 @@ internal sealed partial class StartWindow
                 return choice;
             }
             Section("Trigger decoder");
-            var decoder=TriggerChoice("Trigger system","trDecoder",0,Trigger_decs,300);
-            bool MissingHome()=>decoder.SelectedIndex is 0 or 2;
-            TriggerChoice("Home signal","trLotusHome",0,["On crank","On cam"],320,()=>decoder.SelectedIndex==39);
+            var decoder=TriggerChoice("Trigger system","trDecoder",0,DecoderIds.Select(i=>Trigger_decs[i]).ToArray(),300);
+            int Decoder()=>DecoderId(decoder.SelectedIndex);
+            bool MissingHome()=>Decoder() is 0 or 2;
+            TriggerChoice("Home signal","trLotusHome",0,["On crank","On cam"],320,()=>Decoder()==39);
             var homeSignal=TriggerChoice("Home signal","trHome",0,Trigger_homes,320,MissingHome);
-            TriggerChoice("Home signal","trMulti",1,Trigger_multi,260,()=>decoder.SelectedIndex==3);
+            TriggerChoice("Home signal","trMulti",1,Trigger_multi,260,()=>Decoder()==3);
             bool DecelSync()=>MissingHome()&&homeSignal.SelectedIndex==20;
             bool MapSync()=>MissingHome()&&homeSignal.SelectedIndex is 41 or 42;
             Cell(Row("Tooth offset 1","",DecelSync),"trOffset1",-8,0,-32768,32767);
             Cell(Row("Tooth offset 2","",DecelSync),"trOffset2",-12,0,-32768,32767);
             Cell(Row("Min difference","%",DecelSync),"trDiff",50,0,0,65535);
             Cell(Row("MAP Dip Threshold","kPa",MapSync),"trDip",0,1,0,6553.5m);
-            TriggerChoice("Cam signal position","trPosition",0,["Before TDC cylinder 1","After TDC cylinder 1 (360 degree offset)"],290,()=>decoder.SelectedIndex<=3);
-            Cell(Row("Teethcount","",()=>decoder.SelectedIndex<=3),"trCount",60,0,1,65535);
-            Cell(Row("Missing teeth","",()=>decoder.SelectedIndex<=2),"trMissing",2,0,0,65535);
-            Cell(Row("Sync window size","",()=>decoder.SelectedIndex is 59 or 60 or 61),"trWindow",24,0,0,65535);
-            TriggerChoice("CAS error detection","trCas",0,["Normal","Accept some sync window errors"],260,()=>decoder.SelectedIndex==59);
-            Section("Advanced trigger options",()=>decoder.SelectedIndex is 0 or 1);
-            TriggerChoice("Unsynchronized start","trUnsync",0,Trigger_unsync,430,()=>decoder.SelectedIndex==0&&homeSignal.SelectedIndex>0&&!DecelSync()&&!MapSync());
+            TriggerChoice("Cam signal position","trPosition",0,["Before TDC cylinder 1","After TDC cylinder 1 (360 degree offset)"],290,()=>Decoder() is >=0 and <=3);
+            Cell(Row("Teethcount","",()=>Decoder() is >=0 and <=3),"trCount",60,0,1,65535);
+            Cell(Row("Missing teeth","",()=>Decoder() is >=0 and <=2),"trMissing",2,0,0,65535);
+            Cell(Row("Sync window size","",()=>Decoder() is 59 or 60 or 61),"trWindow",24,0,0,65535);
+            TriggerChoice("CAS error detection","trCas",0,["Normal","Accept some sync window errors"],260,()=>Decoder()==59);
+            Section("Advanced trigger options",()=>Decoder() is 0 or 1);
+            TriggerChoice("Unsynchronized start","trUnsync",0,Trigger_unsync,430,()=>Decoder()==0&&homeSignal.SelectedIndex>0&&!DecelSync()&&!MapSync());
             var advancedTrigger=TriggerChoice("Advanced trigger options","trAdvanced",0,["Default (recommended)","User settings"],200);
             bool CustomTrigger()=>advancedTrigger.SelectedIndex==1;
             var tolerance=TriggerChoice("Trigger time tolerance","trTolerance",1,Trigger_tols,330,CustomTrigger);

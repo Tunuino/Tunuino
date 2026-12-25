@@ -2521,7 +2521,7 @@ internal static class StartChecks
                 var trSystem=FilterPick("trDecoder");
                 var trSignal=FilterPick("trHome");
                 if(!f11Event.SuppressKeyPress||tree.SelectedNode!=inputNodes.Nodes[2]||!trSystem.Visible||
-                    trSystem.Items.Count!=110||trSignal.Items.Count!=87||trSignal.Text!="No"||
+                    trSystem.Items.Count!=97||trSignal.Items.Count!=87||trSignal.Text!="No"||
                     ((NumericUpDown)Find("trCount")).Value!=60||((NumericUpDown)Find("trMissing")).Value!=2||
                     ((NumericUpDown)Find("trFirst")).Value!=90||Find("trGate").Visible)
                     throw new InvalidOperationException("Trigger defaults");
@@ -2544,8 +2544,14 @@ internal static class StartChecks
                     !multiList.Items[4].ToString()!.Contains("CBR1000RR") ||
                     !multiList.Items[5].ToString()!.Contains("BMW S14"))throw new InvalidOperationException("Multitooth list");
                 if(!Find("trMulti").Visible||Find("trMissing").Visible||Find("trGate").Visible)throw new InvalidOperationException("Multitooth");
-                for(int casIndex=59;casIndex<=61;casIndex++){
-                    trSystem.SelectedIndex=casIndex;
+                for(int i=0;i<110;i++){
+                    int index=StartWindow.DecoderIndex(i);
+                    if(i is 8 or 12 or 15 or 16 or 22 or 23 or 44 or 61 or 73 or 85 or 90 or 95 or 96){
+                        if(index!=-1)throw new InvalidOperationException("Retired decoder");
+                    }else if(StartWindow.DecoderId(index)!=i)throw new InvalidOperationException("Decoder ID");
+                }
+                for(int casIndex=59;casIndex<=60;casIndex++){
+                    trSystem.SelectedIndex=StartWindow.DecoderIndex(casIndex);
                     if(!Find("trWindow").Visible||Find("trCas").Visible!=(casIndex==59))throw new InvalidOperationException("CAS");
                 }
                 trSystem.SelectedIndex=0;
