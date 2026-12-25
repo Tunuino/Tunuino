@@ -3239,9 +3239,9 @@ internal static class StartChecks
                 throw new InvalidOperationException("Profile persisted across offline sessions");
         }
         // Compare independent windows on this same runner, after the main navigation suite.
-        int probe=0;
+        int enginePass=0;
         foreach(bool prime in new[]{false,true,true,false}){
-            using var sample=new StartWindow(start,"en",new Preferences(),Path.Combine(directory,$"engine-probe-{++probe}.xml")){
+            using var sample=new StartWindow(start,"en",new Preferences(),Path.Combine(directory,$"engine-probe-{++enginePass}.xml")){
                 WindowState=FormWindowState.Normal,ClientSize=new Size(920,480),PrimeEnginePaint=prime
             };
             sample.Show();
@@ -3259,7 +3259,7 @@ internal static class StartChecks
             if(!RedrawWindow(view.Handle,IntPtr.Zero,IntPtr.Zero,0x180))throw new InvalidOperationException("Engine paint");
             long total=timer.ElapsedMilliseconds;
             if(!sample.Controls.Find("count",true).Single().Visible)throw new InvalidOperationException("Engine probe");
-            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Engine probe {probe} prime {prime} setup {setup} selection {selection} paint {total-selection} total {total} ms\n");
+            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Engine probe {enginePass} prime {prime} setup {setup} selection {selection} paint {total-selection} total {total} ms\n");
         }
     }
 
