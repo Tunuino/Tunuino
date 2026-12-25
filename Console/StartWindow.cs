@@ -1371,6 +1371,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(navigation);
         Controls.Add(warningStrip);
         Controls.Add(header);
+        InstallLivePanel(tree);
         UsePlainNumbers(this);
         BindTdc(triggerHomePage,tunePulse,editor,language.Attribute("id")!.Value);
         InstallBar(header,start,locale,()=>{
@@ -1380,6 +1381,7 @@ internal sealed partial class StartWindow : Form
             ((Button)triggerLogPage.Controls.Find("triggerOpen",true).Single()).PerformClick();
         },offlineCopy);
         DisplayUsb = state => {
+            LiveConnection(state);
             var board=state.Board;
             if(board==null || board!=target) ShowWarnings(null);
             target=board;

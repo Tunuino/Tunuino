@@ -133,6 +133,7 @@ internal static class StartChecks
             form.WindowState = FormWindowState.Normal;
             form.ClientSize = new Size(920, 480);
             form.Show();
+            StartWindow.VerifyLive();form.CheckLiveUi();
             var viewport=form.Controls.Find("pageViewport",false).Single();
             void VerifyViewport(){
                 if(viewport.Left<=0 || viewport.Top<=0 || viewport.Width<=0 || viewport.Height<=0)
