@@ -19,6 +19,44 @@ internal sealed partial class ProteusUsb
             throw new InvalidDataException();
         return new(revision,body[24..36].ToArray());
     }
+    internal static byte[] CylinderPlan(int type,int[] order,decimal[]? manual)
+    {
+        int n=order.Length;
+        if(type is <0 or >1 || n is <1 or >12 || order[0]!=1 ||
+           !order.OrderBy(i=>i).SequenceEqual(Enumerable.Range(1,n)) ||
+           (manual!=null && (manual.Length!=n || manual[0]!=0 || manual[n-1]>=(type==0?720:360) ||
+           manual.Zip(manual.Skip(1),(x,y)=>x>=y).Any(b=>b))))return Array.Empty<byte>();
+        var plan=new byte[63];
+        plan[0]=(byte)type;plan[1]=(byte)n;plan[2]=(byte)(manual==null?0:1);
+        for(int i=0;i<n;i++){
+            plan[3+i]=(byte)order[i];
+            if(manual!=null)BinaryPrimitives.WriteUInt32BigEndian(plan.AsSpan(15+4*i),(uint)(100*manual[i]));
+        }
+        return plan;
+    }
+    internal byte[] CylinderRead(Identity board,Tdc record,byte[] plan){
+        lock(gate){
+            var state=Poll();
+            if(state.Board!=board || port==null || state.Access is {Open:false})throw new IOException("USB / ECU lock");
+            var request=new byte[BodySize];
+            "TNCYGET1"u8.CopyTo(request);
+            FrameworkApi.FromHexString(board.Serial).CopyTo(request,8);
+            record.Payload.CopyTo(request,24);
+            plan.CopyTo(request,36);
+            var packet=Query(port,request,BodySize+6,6000);
+            if(packet.Length!=BodySize+6 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=BodySize ||
+               Crc(packet.AsSpan(2,BodySize))!=BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(BodySize+2)) ||
+               !packet.AsSpan(10,12).SequenceEqual(request.AsSpan(8,12)))throw new InvalidDataException();
+            if(packet.AsSpan(2,8).SequenceEqual("TNERROR1"u8))return Array.Empty<byte>();
+            if(!packet.AsSpan(2,8).SequenceEqual("TNCYLIN1"u8) ||
+               !packet.AsSpan(26,12).SequenceEqual(record.Payload) || packet[38]>2)throw new InvalidDataException();
+            if(packet[38]==2){
+                int i=Array.IndexOf(plan,packet[39],3,plan[1]);
+                if(i<3 || plan[3+(i-2)%plan[1]]!=packet[40])throw new InvalidDataException();
+            }
+            return packet.AsSpan(38,20).ToArray();
+        }
+    }
     internal Tdc TransferTdc(Identity board,byte[] key,Tdc? edit=null)
     {
         lock(gate){
@@ -260,6 +298,12 @@ internal sealed partial class StartWindow
     }
 
     internal static void VerifyTdc(){
+        var oddPlan=ProteusUsb.CylinderPlan(0,new[]{1,2},new decimal[]{0,270});
+        if(oddPlan.Length!=63 || BinaryPrimitives.ReadUInt32BigEndian(oddPlan.AsSpan(19))!=27000 ||
+           ProteusUsb.CylinderPlan(1,new[]{1,2},new decimal[]{0,360}).Length!=0 ||
+           ProteusUsb.CylinderPlan(0,new[]{1,1},null).Length!=0 ||
+           ProteusUsb.CylinderPlan(0,new[]{2,1},null).Length!=0)
+            throw new InvalidDataException("Cylinder PMS");
         string[] pins=new string[8];
         if(!EncodeTrigger(0,0,0,60,2,4,pins).SequenceEqual(new byte[]{84,78,84,82,1,0,60,2}))throw new InvalidDataException();
         pins[1]="Trigger, CAM/HOME sensor";
@@ -548,6 +592,23 @@ internal sealed partial class StartWindow
                     (system>3 && record.Payload[10]!=0)))throw new InvalidOperationException(T("No matching TDC","Sem PMS compatível","Kein passender OT"));
                 int offset=save?value:BinaryPrimitives.ReadUInt16BigEndian(record.Payload.AsSpan(8));
                 int phase=save?flip:record.Payload[10];
+                string diagnostic="";
+                if(!save && version>=new Version(0,1,35)){
+                    byte[] Plan(){
+                        int Choice(string name)=>((ComboBox)engine.Controls.Find(name,true).Single()).SelectedIndex;
+                        var rows=Enumerable.Range(0,Choice("count")+1);
+                        return ProteusUsb.CylinderPlan(Choice("engineType"),rows.Select(i=>Choice("fire"+i)+1).ToArray(),
+                            Choice("angleMode")==1?rows.Select(i=>((NumericUpDown)engine.Controls.Find("angle"+i,true).Single()).Value).ToArray():null);
+                    }
+                    var plan=Plan();
+                    var sample=plan.Length==0?Array.Empty<byte>():await Task.Run(()=>Usb.CylinderRead(board,record,plan));
+                    if(!Current() || !plan.SequenceEqual(Plan()))return;
+                    diagnostic=sample.Length==0?T("Cylinder reference unavailable","Referência de cilindro indisponível","Zylinderreferenz fehlt"):
+                        sample[0]==0?T("No sync","Sem sincronismo","Nicht synchron"):
+                        sample[0]==1?T("720° phase required","Falta fase de 720°","720° Phase fehlt"):
+                        T("Calculated TDC at last edge","PMS calculado no último impulso","Berechneter OT bei letzter Flanke")+
+                        $" · #{sample[1]} +{BinaryPrimitives.ReadUInt32BigEndian(sample.AsSpan(8))/100m:F2}° → #{sample[2]} −{BinaryPrimitives.ReadUInt32BigEndian(sample.AsSpan(12))/100m:F2}°";
+                }
                 string question=save?T("Stopped bench only. Select inputs and replace ECU calibration?","Só em bancada, com o motor parado. Selecionar entradas e substituir a calibração na ECU?","Nur am Prüfstand bei Motorstillstand. Eingänge auswählen und Kalibrierung ersetzen?"):
                     T("Load into local settings?","Carregar nas definições locais?","Lokal übernehmen?");
                 string inputs=string.Join(", ",pins.Select((s,i)=>(s,i)).Where(x=>x.s?.StartsWith("Trigger,")==true).Select(x=>PulsePins[x.i].Kind+" "+x.s));
@@ -571,12 +632,13 @@ internal sealed partial class StartWindow
                 }
                 if(system==19)pattern+=" · TFI Signature PIP · "+(key[6]==39?"6":"8")+" cyl";
                 if(system==3)pattern+=" · "+Trigger_multi[Pick("trMulti")]+" · Teethcount "+Number("trCount");
+                if(diagnostic.Length>0)question=diagnostic+"\n"+question;
                 if(MessageBox.Show(this,$"{board.Serial}\n{pattern} · {inputs}\n{offset/10m:F1}° BTDC · +{phase*360}°\n{question}",
                     "Trigger/Home",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes || !Current())return;
                 if(save){
                     byte[] payload=[..key,(byte)(offset>>8),(byte)offset,(byte)phase,1];
                     var verified=await Task.Run(()=>Usb.TransferTdc(board,key,new(record.Revision,payload)));
-                    if(!IsDisposed)MessageBox.Show(this,T("TDC verified","PMS verificado","OT geprüft")+" · "+board.Serial+" · "+verified.Revision);
+                    if(!IsDisposed)MessageBox.Show(this,T("TDC record saved","Registo de PMS gravado","OT-Daten gespeichert")+" · "+board.Serial+" · "+verified.Revision);
                 }else{
                     angle.Value=offset/10m;
                     if(system<=3)position.SelectedIndex=phase;
