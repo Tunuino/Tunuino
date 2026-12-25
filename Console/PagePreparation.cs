@@ -26,7 +26,7 @@ internal sealed partial class StartWindow
             foreach(var pair in routes.Reverse())
                 if(pair.Value.HasChildren&&!initial.Contains(pair.Key))pending.Push(pair.Key);
             for(int i=initial.Length-1;i>=0;i--)pending.Push(initial[i]);
-            timer.Tick+=(_,_)=>Run(4);
+            timer.Tick+=(_,_)=>Run(2);
             Application.Idle+=OnIdle;
         }
 
@@ -34,7 +34,7 @@ internal sealed partial class StartWindow
         // the timer has not ticked yet. Never pump nested events during a switch.
         bool busy;
         void OnIdle(object? sender,EventArgs args){
-            if(timer.Enabled&&!busy)Run(3);
+            if(timer.Enabled&&!busy&&priority.Count!=0)Run(2);
         }
 
         internal void Continue(){

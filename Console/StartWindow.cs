@@ -1014,7 +1014,7 @@ internal sealed partial class StartWindow : Form
             preparingHost=true;
             try{
                 host.Visible=true;
-                if(index==6&&PrimeEnginePaint)PaintPending(host.Handle,IntPtr.Zero,IntPtr.Zero,0x100|0x80);
+                if(index<3||(index==6&&PrimeEnginePaint))PaintPending(host.Handle,IntPtr.Zero,IntPtr.Zero,0x100|0x80);
             }
             finally{
                 try{host.Visible=false;}
@@ -1110,7 +1110,7 @@ internal sealed partial class StartWindow : Form
         };
         Control? currentPage=page;
         foreach(var mounted in routes.Values)if(mounted!=page)mounted.Visible=false;
-        var preparation=new PagePreparation(workspace,routes,protocolsNode,lambdaSensorsNode,triggerHomeNode,modulesNode,modesNode,wireless,injectionNode,adaptNode,rev,warmupNode,boost,oilCut,lambdaNode,scopeNode,engine);
+        var preparation=new PagePreparation(workspace,routes,scopeNode,protocolsNode,lambdaSensorsNode,triggerHomeNode,modulesNode,modesNode,wireless,injectionNode,adaptNode,rev,warmupNode,boost,oilCut,lambdaNode,engine);
         preparePages=preparation.Run;
         ContinuePreparation=preparation.Continue;
         tree.AfterExpand+=(_,e)=>preparation.Prioritize(e.Node);
