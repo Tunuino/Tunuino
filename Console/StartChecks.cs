@@ -1267,6 +1267,7 @@ internal static class StartChecks
                Find("outValueVirtual12").Text!="Disabled"||Find("outTestGP1").Enabled)throw new InvalidOperationException("Output banks");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"outputs.png"));
+                StartWindow.VerifyOutputStorage();
                 var outputCount=(ComboBox)Find("count");
                 int originalOutputCount=outputCount.SelectedIndex;
                 foreach(int n in new[]{4,6,12}){

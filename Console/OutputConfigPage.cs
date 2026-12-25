@@ -248,17 +248,73 @@ internal sealed partial class StartWindow
             }
             changed();
         };
-        assignOutput=(id,value)=>{
-            if(!scroll.Enabled||!Allowed(id,value)||outputAssignments[id]==value)return;
+        bool Persist(Dictionary<string,string> next){
             if(file!=null){
                 var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
                 try{
                     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-                    File.WriteAllText(tmp,JsonSerializer.Serialize(new Dictionary<string,string>(overrides){[id]=value}));
+                    File.WriteAllText(tmp,JsonSerializer.Serialize(next));
                     FrameworkApi.Move(tmp,file,true);
-                }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");return;}
+                }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");return false;}
                 finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
             }
+            return true;
+        }
+        bool busy=false;
+        string Tx(string en,string pt,string de,string fr)=>lang switch{"pt"=>pt,"de"=>de,"fr"=>fr,_=>en};
+        offline=Tx("Ctrl+S save to ECU · Ctrl+R load from ECU · Physical outputs locked",
+            "Ctrl+S gravar na ECU · Ctrl+R ler da ECU · Saídas físicas bloqueadas",
+            "Strg+S in ECU speichern · Strg+R aus ECU laden · Ausgänge gesperrt",
+            "Ctrl+S enregistrer dans le calculateur · Ctrl+R lire · Sorties verrouillées");
+        if(scroll.Enabled)status.Text=offline;
+        KeyDown+=async (_,e)=>{
+            if(!page.Visible||!page.Enabled||!scroll.Enabled||!e.Control||e.Alt||e.Shift||e.KeyCode is not (Keys.S or Keys.R))return;
+            e.SuppressKeyPress=true;
+            if(busy||Flashing)return;
+            var board=target;
+            if(board==null||!Version.TryParse(board.Firmware,out var version)||version<new Version(0,1,42)){
+                MessageBox.Show(this,"Proteus v0.7 · Firmware 0.1.42+ USB",heading);return;
+            }
+            busy=true;
+            bool save=e.KeyCode==Keys.S;
+            bool Current()=>!IsDisposed&&!page.IsDisposed&&page.Visible&&target==board&&!Flashing;
+            try{
+                var codec=new OutputCodec();
+                var record=await Task.Run(()=>Usb.ExchangeOutputs(board));
+                if(!Current())return;
+                bool empty=record.Data.All(v=>v==0);
+                if(!save&&empty){
+                    MessageBox.Show(this,Tx("No stored assignments.","Sem configuração gravada.","Keine Zuordnung gespeichert.","Aucune configuration enregistrée."),heading);return;
+                }
+                var stored=empty?new Dictionary<string,string>():codec.Decode(record.Data);
+                string question=save?Tx("Engine stopped on bench. Replace ECU output assignments?",
+                    "Motor parado em bancada. Substituir a configuração de saídas da ECU?",
+                    "Motor aus, Prüfstand. ECU-Ausgänge überschreiben?","Moteur arrêté au banc. Remplacer les affectations du calculateur ?"):
+                    Tx("Replace local assignments?","Substituir as atribuições locais?","Lokale Zuordnungen ersetzen ?","Remplacer les affectations locales ?");
+                if(MessageBox.Show(this,board.Serial+" · "+record.Revision+"\n"+question,heading,MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||!Current())return;
+                if(save){
+                    var data=codec.Encode(overrides);
+                    var check=await Task.Run(()=>Usb.ExchangeOutputs(board,new(record.Revision,data)));
+                    if(!IsDisposed)MessageBox.Show(this,Tx("Saved and verified","Gravado e verificado","Gespeichert und geprüft","Enregistré et vérifié")+" · "+board.Serial+" · "+check.Revision,heading);
+                }else{
+                    if(!Persist(stored))return;
+                    overrides=stored;
+                    foreach(var (bank,n) in new[]{("GP",16),("INJ",16),("IGN",12),("Virtual",12)})
+                        for(int i=1;i<=n;i++){
+                            string id=bank+i;
+                            outputAssignments[id]=stored.TryGetValue(id,out var v)?v:ProteusDefault(bank,i,cylinderCount.SelectedIndex+1);
+                            Render(id);
+                        }
+                    status.Text=offline;changed();
+                }
+            }catch(Exception ex){
+                if(!IsDisposed)MessageBox.Show(this,Tx("Operation not confirmed","Operação não confirmada","Vorgang nicht bestätigt","Opération non confirmée")+"\n"+ex.Message,heading);
+            }finally{busy=false;}
+        };
+        assignOutput=(id,value)=>{
+            if(busy||!scroll.Enabled||!Allowed(id,value)||outputAssignments[id]==value)return;
+            if(!Persist(new Dictionary<string,string>(overrides){[id]=value}))return;
             overrides[id]=outputAssignments[id]=value;Render(id);status.Text=offline;changed();
         };
         return page;
