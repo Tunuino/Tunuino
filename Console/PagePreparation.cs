@@ -34,7 +34,8 @@ internal sealed partial class StartWindow
         }
         internal void Prioritize(TreeNode? node){
             if(node==null||viewport.IsDisposed)return;
-            if(current==node)return;
+            if(current==node||ready.Contains(node))return;
+            if(routes.TryGetValue(node,out var target)&&(!target.HasChildren||target.Visible||target.IsDisposed))return;
             priority.Clear();
             if(routes.ContainsKey(node))priority.Push(node);
             else foreach(TreeNode child in node.Nodes.Cast<TreeNode>().Reverse())

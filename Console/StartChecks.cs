@@ -7,6 +7,16 @@ internal static class StartChecks
     internal static void Run(XElement start, string directory)
     {
         Directory.CreateDirectory(directory);
+        using(var probe=new StartWindow.SettingRow("Test","",false)){
+            int clicks=0;
+            probe.SetHelp(176,StartWindow.HelpTopic.CanModules,()=>clicks++);
+            var click=typeof(StartWindow.SettingRow).GetMethod("OnMouseClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+            void Hit(int x,MouseButtons button=MouseButtons.Left)=>click.Invoke(probe,new object[]{new MouseEventArgs(button,1,x,10,0)});
+            Hit(175);Hit(185,MouseButtons.Right);Hit(185);
+            probe.MoveHelp(220);Hit(185);Hit(225);
+            probe.HideHelp();Hit(225);
+            if(clicks!=2||probe.HasInlineHelp)throw new InvalidOperationException("Inline help hit testing");
+        }
         var docs=FrameworkApi.Temp("Tunuino-Help-");
         try{
             var folder=Directory.CreateDirectory(Path.Combine(docs.FullName,"GitHub","Tunuino","Tunuino_Documentation","webhelp"));
@@ -118,7 +128,7 @@ internal static class StartChecks
             using var form = new StartWindow(start, code,new Preferences(),path);
             static IEnumerable<Control> HelpIcons(Control parent){
                 foreach(Control child in parent.Controls){
-                    if(child is Label && child.Text=="?")yield return child;
+                    if(child is Label && child.Text=="?" || child is StartWindow.SettingRow {HasInlineHelp:true})yield return child;
                     foreach(var nested in HelpIcons(child))yield return nested;
                 }
             }
