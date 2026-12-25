@@ -70,7 +70,9 @@ internal sealed partial class StartWindow
         var layouts=new List<Action>();
         // A hidden AutoScroll panel can temporarily drop its scrollbar. Reserve
         // its width on the secondary page so showing it cannot rewrap the pulse rows.
-        int LayoutWidth()=>Math.Max(680,(secondary?page.ClientSize.Width-SystemInformation.VerticalScrollBarWidth:scroll.ClientSize.Width)-28);
+        // Both injector editors can gain a scrollbar during the first layout.
+        // Reserve it up front so the first show never reflows all injector bands.
+        int LayoutWidth()=>Math.Max(680,page.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-28);
         int arrangedWidth=-1;
         bool arranging=false;
         void Arrange(){
@@ -568,8 +570,7 @@ internal sealed partial class StartWindow
         RenderProfile();
         PreferencesChanged+=()=>{syncing=true;try{foreach(var sync in units)sync();RenderProfile();Arrange();}finally{syncing=false;}};
         void FitWidth(){if(arrangedWidth!=LayoutWidth())Arrange();}
-        if(secondary)page.ClientSizeChanged+=(_,_)=>FitWidth();
-        else scroll.Resize+=(_,_)=>FitWidth();
+        page.ClientSizeChanged+=(_,_)=>FitWidth();
         page.VisibleChanged+=(_,_)=>{
             // Settings, units and resize already trigger layout. Do not rebuild
             // an unchanged injection page when returning to the same viewport.

@@ -217,6 +217,8 @@ internal static class StartChecks
                         if(!RedrawWindow(viewport.Handle,IntPtr.Zero,IntPtr.Zero,updateNow|allChildren))
                             throw new InvalidOperationException("Viewport update "+pathName);
                         displayed.Add((pathName,switching.ElapsedTicks,GC.CollectionCount(0)-start0,GC.CollectionCount(2)-start2));
+                        if(e.Node.Text is "Fuel general" or "Lambda Sensors" or "Trigger/Home inputs (F11)" or "Extra Fuel table 2")
+                            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Phase {pathName} selection {elapsed} total {switching.ElapsedMilliseconds} ms prepared {form.PreparedHandles} USER {form.UserObjects}\n");
                         if(e.Node.Text=="Trigger oscilloscope (F10)")
                             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Scope selection {elapsed} total {switching.ElapsedMilliseconds} ms\n");
                         if(e.Node==tree.Nodes[1].Nodes[0])
