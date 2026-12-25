@@ -65,6 +65,7 @@ internal sealed partial class StartWindow
         public Dictionary<string,string[]> Presets{get;set;}=new();
         public Dictionary<string,int> Colors{get;set;}=new();
         public int Height{get;set;}
+        public int MeterHeight{get;set;}=69;
     }
     private sealed record LivePoint(double Seconds,Dictionary<string,double> Data);
     private void InstallLivePanel(TreeView tree,Control heading,Control outline){
@@ -73,7 +74,7 @@ internal sealed partial class StartWindow
         var bottom=new LiveSurface{Dock=DockStyle.Bottom,Height=69};
         var body=new LiveSurface{Dock=DockStyle.Fill,Name="liveBody",BackColor=Color.FromArgb(36,36,39)};
         var bar=new HScrollBar{Dock=DockStyle.Bottom,Height=14,SmallChange=60};
-        var grip=new LiveSurface{Dock=DockStyle.Top,Height=4,Cursor=Cursors.HSplit,BackColor=Color.FromArgb(60,60,65)};
+        var grip=new LiveSurface{Dock=DockStyle.Top,Height=4,BackColor=Color.FromArgb(60,60,65)};
         dock.Controls.AddRange([body,bar,top,bottom,grip]);
         Controls.Add(dock);
         var path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"live.json");
@@ -191,15 +192,37 @@ internal sealed partial class StartWindow
         bar.ValueChanged+=(_,_)=>{search.Left=5-bar.Value;prompt.Left=8-bar.Value;body.Invalidate();};
         body.Resize+=(_,_)=>Reflow();
         void ResizeDock(){
-            int h=prefs.Height>0?prefs.Height:grip.Height+top.Height+bottom.Height+6+8*17;
-            dock.Height=Math.Max(136,Math.Min(h,ClientSize.Height-220));
+            int limit=Math.Max(160,ClientSize.Height-220);
+            bottom.Height=Math.Min(Math.Max(69,prefs.MeterHeight),limit-90);
+            int h=prefs.Height>0?prefs.Height:grip.Height+top.Height+69+6+8*17;
+            dock.Height=Math.Max(bottom.Height+90,Math.Min(h+bottom.Height-69,limit));
         }
         Resize+=(_,_)=>ResizeDock();
-        int anchor=0;
-        grip.MouseDown+=(_,e)=>{anchor=Cursor.Position.Y+dock.Height;grip.Capture=true;};
-        grip.MouseMove+=(_,e)=>{if(grip.Capture){prefs.Height=Math.Max(136,anchor-Cursor.Position.Y);ResizeDock();}};
-        grip.MouseUp+=(_,_)=>{grip.Capture=false;SaveLive();};
-        grip.DoubleClick+=(_,_)=>{prefs.Height=0;ResizeDock();SaveLive();};
+        LiveSurface HandleFor(Control host,bool lower){
+            var handle=new LiveSurface{Left=228,Top=1,Width=65,Height=19,Cursor=Cursors.SizeNS,BackColor=host.BackColor};
+            handle.Paint+=(_,e)=>e.Graphics.FillRectangle(Brushes.Gainsboro,4,7,57,6);
+            host.Controls.Add(handle);
+            int start=0,original=0;
+            bool dragging=false;
+            handle.MouseDown+=(_,e)=>{
+                if(e.Button!=MouseButtons.Left)return;
+                start=Cursor.Position.Y;original=lower?bottom.Height:dock.Height-bottom.Height+69;
+                dragging=true;handle.Capture=true;
+            };
+            handle.MouseMove+=(_,_)=>{
+                if(!dragging||!handle.Capture)return;
+                int size=original+start-Cursor.Position.Y;
+                if(lower)prefs.MeterHeight=Math.Max(69,Math.Min(size,ClientSize.Height-310));
+                else prefs.Height=Math.Max(159,Math.Min(size,ClientSize.Height-220-bottom.Height+69));
+                ResizeDock();
+            };
+            handle.MouseCaptureChanged+=(_,_)=>{if(dragging&&!handle.Capture){dragging=false;SaveLive();}};
+            handle.MouseUp+=(_,_)=>handle.Capture=false;
+            handle.DoubleClick+=(_,_)=>{if(lower)prefs.MeterHeight=69;else prefs.Height=0;ResizeDock();SaveLive();};
+            return handle;
+        }
+        var topHandle=HandleFor(top,false);
+        var meterHandle=HandleFor(bottom,true);
         var palette=new[]{Color.DeepSkyBlue,Color.Gold,Color.LimeGreen,Color.OrangeRed,Color.MediumPurple,Color.Turquoise};
         Color Series(string key,int index)=>prefs.Colors.TryGetValue(key,out var color)?Color.FromArgb(color):palette[index%palette.Length];
         StreamWriter? recording=null;
@@ -262,11 +285,10 @@ internal sealed partial class StartWindow
                 if(mode==i)Border(e.Graphics,r);
                 Draw(e.Graphics,mainTabs[i],r,Color.WhiteSmoke,bold,true);
             }
-            if(mode!=0)e.Graphics.FillRectangle(Brushes.Gainsboro,232,10,57,6);
             if(mode==0){
-                Draw(e.Graphics,pausedLog?"▶  Resume":"Ⅱ  Pause",new Rectangle(232,1,86,24),Color.WhiteSmoke,Font);
-                Draw(e.Graphics,recording==null?"●  Record":"■  Stop",new Rectangle(320,1,84,24),Color.OrangeRed,Font);
-                Draw(e.Graphics,zoom+"×",new Rectangle(407,1,48,24),Color.Silver,Font);
+                Draw(e.Graphics,pausedLog?"▶  Resume":"Ⅱ  Pause",new Rectangle(300,1,86,24),Color.WhiteSmoke,Font);
+                Draw(e.Graphics,recording==null?"●  Record":"■  Stop",new Rectangle(388,1,84,24),Color.OrangeRed,Font);
+                Draw(e.Graphics,zoom+"×",new Rectangle(475,1,48,24),Color.Silver,Font);
             }
         };
         body.Paint+=(_,e)=>{
@@ -306,20 +328,20 @@ internal sealed partial class StartWindow
                 if(name==active)Border(g,rect);
                 Draw(g,name,rect,Color.WhiteSmoke,Font,true);
             }
-            g.FillRectangle(Brushes.Gainsboro,x+6,8,57,6);
+            meterHandle.Left=x+2;
             var keys=Strip();
-            var box=new Rectangle(0,21,bottom.Width,47);
+            var box=new Rectangle(0,21,bottom.Width,bottom.Height-22);
             if(active=="Graph 1")Graph(g,box,keys,true);
             else for(int i=0;i<keys.Length;i++){
                 int start=i*bottom.Width/keys.Length;
-                var cell=new Rectangle(start,22,(i+1)*bottom.Width/keys.Length-start,45);
+                var cell=new Rectangle(start,22,(i+1)*bottom.Width/keys.Length-start,bottom.Height-24);
                 string key=keys[i];meterHits.Add((cell,key));
-                if(i>0)g.DrawLine(Pens.DimGray,start,26,start,63);
+                if(i>0)g.DrawLine(Pens.DimGray,start,26,start,bottom.Height-6);
                 Draw(g,Title(key),new Rectangle(start+3,23,cell.Width-5,17),Color.Gainsboro,Font,false);
                 string value=Value(key,live);
                 if(connected==null&&active=="General Tuning"&&key!="Lambda"&&value=="—")
                     value=key=="RPM"?"0 rpm":key=="Lost sync count"?"0":(Unit(key) switch {"V"=>"0.00","ms"=>"0.000",_=>"0.0"})+" "+Unit(key);
-                Draw(g,value,new Rectangle(start+1,39,cell.Width-2,25),Color.WhiteSmoke,
+                Draw(g,value,new Rectangle(start+1,39,cell.Width-2,bottom.Height-44),Color.WhiteSmoke,
                     TextRenderer.MeasureText(value,meter).Width>cell.Width?bold:meter,true);
             }
             Border(g,box);
@@ -435,8 +457,8 @@ internal sealed partial class StartWindow
         }
         top.MouseDown+=(_,e)=>{
             for(int i=0;i<3;i++)if(e.X>=lefts[i]&&e.X<lefts[i+1]){SelectMode(i);return;}
-            if(mode==0&&e.X>=232&&e.X<318)Toggle();
-            else if(mode==0&&e.X>=320&&e.X<405)Record();
+            if(mode==0&&e.X>=300&&e.X<386)Toggle();
+            else if(mode==0&&e.X>=388&&e.X<473)Record();
         };
         bottom.MouseDown+=(_,e)=>{
             foreach(var hit in tabHits)if(hit.Box.Contains(e.Location)){
@@ -555,6 +577,15 @@ internal sealed partial class StartWindow
         CheckLiveUi=()=>{
             if(mode!=1||active!="General Tuning"||!dock.Visible||!search.Visible||items.Any(i=>!i.Group)||defaults[active].Length!=11)
                 throw new InvalidOperationException("Live panel startup");
+            if(topHandle.Cursor!=Cursors.SizeNS||meterHandle.Cursor!=Cursors.SizeNS||plots!=3)
+                throw new InvalidOperationException("Live panel handles");
+            int initialHeight=dock.Height;
+            if(ClientSize.Height>initialHeight+260){
+                int previous=prefs.MeterHeight,oldBody=body.Height;
+                prefs.MeterHeight=bottom.Height+20;ResizeDock();
+                if(dock.Height!=initialHeight+20||body.Height!=oldBody)throw new InvalidOperationException("Meter resize");
+                prefs.MeterHeight=previous;ResizeDock();
+            }
             SelectMode(1);search.Text="Battery voltage";
             if(!items.Any(i=>i.Key=="Battery voltage (V)"))throw new InvalidDataException("Channel search");
             search.Clear();
