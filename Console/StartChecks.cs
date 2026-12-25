@@ -7,6 +7,10 @@ internal static class StartChecks
     internal static void Run(XElement start, string directory)
     {
         Directory.CreateDirectory(directory);
+        if(Environment.GetEnvironmentVariable("TUNUINO_VERIFY_EGT")=="1"){
+            CheckFreshEgt(start,directory);
+            return;
+        }
         var docs=FrameworkApi.Temp("Tunuino-Help-");
         try{
             var folder=Directory.CreateDirectory(Path.Combine(docs.FullName,"GitHub","Tunuino","Tunuino_Documentation","webhelp"));
@@ -153,7 +157,7 @@ internal static class StartChecks
                 }
                 form.RecordPreparation=null;
                 form.ContinuePreparation();
-                if(prepared.Count!=8)throw new InvalidOperationException("Missing startup editor");
+                if(prepared.Count!=9)throw new InvalidOperationException("Missing startup editor");
                 foreach(var entry in prepared)File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared editor {entry.Key} {entry.Value} ms\n");
                 foreach(var name in new[]{"openBoostPage","powerPage","stagedPage"}){
                     var target=viewport.Controls.Find(name,true).Single();
@@ -3371,6 +3375,38 @@ internal static class StartChecks
             if(!launched.Controls.Find("egtCorrectionPage",true).Single().Visible)throw new InvalidOperationException("EGT startup");
             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"EGT startup {pass} selection {selection} paint {total-selection} total {total} ms GC2={GC.CollectionCount(2)-gen2}\n");
         }
+    }
+
+    static void CheckFreshEgt(XElement start,string directory){
+        using var splash=new LaunchPanel();
+        splash.Show();
+        splash.Refresh();
+        using var app=new StartWindow(start,"en",new Preferences(),Path.Combine(directory,"offline.xml")){
+            WindowState=FormWindowState.Normal,ClientSize=new Size(920,480)
+        };
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        splash.LoadWindow(app);
+        app.Show();
+        while(!splash.IsDisposed&&splash.Visible&&timer.ElapsedMilliseconds<15000){
+            Application.DoEvents();
+            System.Threading.Thread.Sleep(1);
+        }
+        if(splash.Visible)throw new TimeoutException("EGT splash");
+        long startup=timer.ElapsedMilliseconds;
+        app.Ecu.SelectedIndex=0;
+        var tree=app.Controls.Find("navigation",true).OfType<TreeView>().Single();
+        var view=app.Controls.Find("pageViewport",false).Single();
+        tree.Nodes[3].Expand();
+        var node=tree.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="EGT Correction");
+        Application.DoEvents();
+        int gen2=GC.CollectionCount(2);
+        timer.Restart();
+        tree.SelectedNode=node;
+        long select=timer.ElapsedMilliseconds;
+        if(!RedrawWindow(view.Handle,IntPtr.Zero,IntPtr.Zero,0x180))throw new InvalidOperationException("EGT fresh paint");
+        long total=timer.ElapsedMilliseconds;
+        if(!app.Controls.Find("egtCorrectionPage",true).Single().Visible)throw new InvalidOperationException("EGT fresh selection");
+        File.WriteAllText(Path.Combine(directory,"egt.txt"),$"EGT fresh splash {startup} selection {select} paint {total-select} total {total} ms GC2={GC.CollectionCount(2)-gen2}");
     }
 
     static void ReportReaction(string directory,string name,List<double> times){

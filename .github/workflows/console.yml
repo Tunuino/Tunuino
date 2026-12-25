@@ -55,6 +55,15 @@ jobs:
           Get-Content screens/navigation.txt
           foreach ($shot in 'calibration') { Write-Host ($shot + ' ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes("screens/$shot.png"))) }
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
+      - name: Check first EGT selection in three separate processes
+        env:
+          TUNUINO_VERIFY_EGT: '1'
+        run: |
+          foreach ($n in 1..3) {
+            $process = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', "egt-$n" -Wait -PassThru
+            if ($process.ExitCode) { Get-Content verify-error.txt; throw "EGT startup failed" }
+            Get-Content "egt-$n/egt.txt"
+          }
       - name: Build and verify Windows installer
         run: |
           $v = "0.1.$env:GITHUB_RUN_NUMBER"
