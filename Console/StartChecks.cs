@@ -3130,14 +3130,17 @@ internal static class StartChecks
                 var axisX=(SourceGrid.Grid)Find(key+"x0BandSourceGrid");
                 var axisY=rows==1?null:(SourceGrid.Grid)Find(key+"y0BandSourceGrid");
                 var startPoint=values.PointToScreen(Point.Empty);
-                if(axisX.PointToScreen(Point.Empty)!=new Point(startPoint.X,startPoint.Y+values.Height) ||
+                var corner=Find(key+"Corner");
+                if(corner.Height!=axisX.Height || corner.PointToScreen(new Point(corner.Width,0))!=axisX.PointToScreen(Point.Empty) ||
+                   axisX.PointToScreen(Point.Empty)!=new Point(startPoint.X,startPoint.Y+values.Height) ||
                    (axisY!=null && axisY.PointToScreen(new Point(axisY.Width,0))!=startPoint))
                     throw new InvalidOperationException("Warmup axis position "+key);
                 for(int r=0;r<rows;r++)for(int c=0;c<cols;c++){
                     var source=Inj(key+"v"+((rows-1-r)*cols+c));
                     var item=values[r,c];
                     var extent=TextRenderer.MeasureText(item.Value.ToString(),values.Font);
-                    if(((SourceGrid.Cells.Views.Cell)item.View).BackColor!=source.BackColor ||
+                    if(!Equals(item.Value,source.Value.ToString("F"+source.DecimalPlaces)) ||
+                        ((SourceGrid.Cells.Views.Cell)item.View).BackColor!=source.BackColor ||
                         values.Columns[c].Width!=axisX.Columns[c].Width ||
                         (axisY!=null && values.Rows[r].Height!=axisY.Rows[r].Height) ||
                         extent.Width>values.Columns[c].Width || extent.Height>values.Rows[r].Height)

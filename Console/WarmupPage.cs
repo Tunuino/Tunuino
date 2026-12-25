@@ -126,7 +126,12 @@ internal sealed partial class StartWindow
                 field.TextAlign=HorizontalAlignment.Center;
                 field.BackColor=Color.FromArgb(233,237,245);
             }
-            p.Controls.Add(new Panel{Left=15,Top=bottom,Width=73,Height=24,BackColor=Color.FromArgb(233,237,245)});
+            var corner=new Panel{Name=key+"Corner",Left=15,Top=bottom,Width=73,Height=24,BackColor=Color.FromArgb(233,237,245)};
+            p.Controls.Add(corner);
+            void AlignCorner(){
+                var first=(MatrixNumber)axes[^1][0];
+                corner.Height=first.Band?.Height??first.Height;
+            }
             EditRow(axes[^1],true);
             foreach(var row in map.Chunk(x.Length))EditRow(row,false,axes[^1]);
             var axis=Caption(temps==null?W(25):W(11)+" (s)",88,bottom+24,x.Length*73,22);
@@ -137,6 +142,7 @@ internal sealed partial class StartWindow
                 var temperatures=axes[^1];
                 frame.Prepare(map,temperatures);
                 MatrixCanvas.AddAxisBands(frame,temperatures,Array.Empty<NumericUpDown>());
+                AlignCorner();
                 AttachAxes(frame,key,()=>Snapshot(map,temperatures,axis.Text,"%"),new Rectangle(15,origin,73,24),
                     ()=>{},map.Concat(temperatures).Select(n=>n.ContextMenuStrip));
                 return;
@@ -147,6 +153,7 @@ internal sealed partial class StartWindow
             var display=map.Chunk(x.Length).Reverse().SelectMany(row=>row).ToArray();
             MatrixViews("ase",frame,p,graph,display,axes[^1],axes[^2],
                 ()=>"%",()=>axis.Text,()=>W(25),()=>owner.Height=frame.Bottom+9);
+            AlignCorner();
             foreach(var button in frame.Controls.OfType<Button>())
                 button.Click+=(_,_)=>scroll.ScrollControlIntoView(owner);
         }
