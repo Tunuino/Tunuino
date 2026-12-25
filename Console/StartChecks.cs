@@ -3433,6 +3433,9 @@ internal static class StartChecks
         var point=grid.Controls.OfType<NumericUpDown>().Single(n=>n.Name=="fuelVEValue1");
         decimal saved=point.Value;
         var surface=grid.Controls.OfType<SourceGrid.GridVirtual>().Single();
+        var scheduled=new List<double>();
+        var correctionSchedule=new List<double>();
+        var logSchedule=new List<double>();
         var arrival=new List<double>();
         var edits=new List<double>();
         var writes=new List<double>();
@@ -3454,13 +3457,17 @@ internal static class StartChecks
                     if(received++!=sequence)throw new InvalidOperationException("Sample order");
                     display.Text=rpm+" rpm";
                     display.Update();
-                    arrival.Add(clock.Elapsed.TotalMilliseconds-stamp);
+                    var drawn=clock.Elapsed.TotalMilliseconds;
+                    arrival.Add(drawn-stamp);
+                    scheduled.Add(drawn-target);
                     // Replay precomputed offline corrections only. No ECU command
                     // or fuel calculation. Include the queue, local save and redraw.
                     if(sequence%5==2){
                         point.Value=sequence%10==2?saved+point.Increment:saved;
                         if(!RedrawWindow(grid.Handle,IntPtr.Zero,IntPtr.Zero,0x180))throw new InvalidOperationException("Correction refresh");
-                        corrections.Add(clock.Elapsed.TotalMilliseconds-stamp);
+                        var refreshed=clock.Elapsed.TotalMilliseconds;
+                        corrections.Add(refreshed-stamp);
+                        correctionSchedule.Add(refreshed-target);
                         if(!Equals(((SourceGrid.Cells.Cell)surface.GetCell(0,1)).Value,point.Value.ToString("F"+point.DecimalPlaces)))
                             throw new InvalidOperationException("Stale VE correction");
                     }
@@ -3473,7 +3480,9 @@ internal static class StartChecks
                 }));
                 log.WriteLine(sequence+","+rpm);
                 log.Flush();
-                writes.Add(clock.Elapsed.TotalMilliseconds-stamp);
+                var logged=clock.Elapsed.TotalMilliseconds;
+                writes.Add(logged-stamp);
+                logSchedule.Add(logged-target);
             }
         });
         while((!producer.IsCompleted||received<count)&&clock.ElapsedMilliseconds<15000){
@@ -3490,6 +3499,9 @@ internal static class StartChecks
         ReportReaction(directory,"CorrectionReplay",corrections);
         ReportReaction(directory,"VEEdit",edits);
         ReportReaction(directory,"CsvFlush",writes);
+        ReportReaction(directory,"ScheduledDisplay",scheduled);
+        ReportReaction(directory,"ScheduledCorrection",correctionSchedule);
+        ReportReaction(directory,"ScheduledCsv",logSchedule);
     }
 
     private static void CheckTransfer()

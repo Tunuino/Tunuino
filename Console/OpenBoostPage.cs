@@ -506,7 +506,6 @@ internal sealed partial class StartWindow
                         frame.Resize+=(_,_)=>grid.Width=90+cw*FrameworkApi.Clamp((frame.Width-106)/cw,1,nx);
                     }
                     MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
-                    MatrixCanvas.AddAxisBands(grid,x,y);
                 }finally{grid.ResumeLayout(true);}
                 grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
                 grid.Top=39;
@@ -544,7 +543,6 @@ internal sealed partial class StartWindow
                     foreach(var row in cells.Chunk(nx))EditRow(row,false,x);
                     ShadeCells(cells);
                     MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
-                    MatrixCanvas.AddAxisBands(grid,x,y);
                 }finally{grid.ResumeLayout(true);}
                 grid.LocationChanged+=(_,_)=>{if(grid.Top<39)grid.Top=39;};
                 grid.Top=39;

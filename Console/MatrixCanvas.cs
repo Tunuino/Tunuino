@@ -87,8 +87,12 @@ internal sealed partial class StartWindow
         internal static void AddAxisBands(Control host,NumericUpDown[] x,NumericUpDown[] y){
             // ScrollableControl moves visible children, but not hidden backing
             // fields. Wide maps use the native X positions for scrolling and hit tests.
-            if(x.Length>=4 && host is not ScrollableControl {AutoScroll:true})AddBand(host,x).Visible=true;
-            if(y.Length<4)return;
+            bool Eligible(NumericUpDown[] axis)=>axis.Length>=4 &&
+                axis.All(n=>n.Parent==host && n is MatrixNumber {Column:null,Band:null});
+            if(host is not ScrollableControl {AutoScroll:true} && Eligible(x) &&
+               x.Select((n,i)=>n.Top==x[0].Top&&(i==0||x[i-1].Right==n.Left)).All(ok=>ok))
+                AddBand(host,x).Visible=true;
+            if(!Eligible(y))return;
             var ordered=y.OrderBy(n=>n.Top).ToArray();
             int pitch=ordered[1].Top-ordered[0].Top;
             if(pitch<=0||ordered.Where((n,i)=>n.Top!=ordered[0].Top+i*pitch||n.Left!=ordered[0].Left||n.Width!=ordered[0].Width).Any())return;

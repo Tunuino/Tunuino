@@ -198,6 +198,7 @@ internal sealed partial class StartWindow
         ShadeCells(xs,true);ShadeCells(cells);
         EditRow(xs,true);EditRow(cells,false,xs);
             ((MatrixCanvas)cells[0].Parent!).Prepare(cells,xs);
+        MatrixCanvas.AddAxisBands(frame,xs,Array.Empty<NumericUpDown>());
         foreach(var m in cells.Select(c=>c.ContextMenuStrip!).Distinct()){
             foreach(ToolStripItem item in m.Items)
                 item.Available=item.Text?.StartsWith("Interpolate horizontal")==true||item.Text?.StartsWith("Load from file")==true;

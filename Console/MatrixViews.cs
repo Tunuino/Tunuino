@@ -7,6 +7,7 @@ internal sealed partial class StartWindow
     {
         var canvas=(MatrixCanvas)grid;
         canvas.Prepare(matrix,revBreaks);
+        if(frame is TableFrame)MatrixCanvas.AddAxisBands(canvas,revBreaks,throttleAxis);
         var surface=(SurfacePanel)graph;
         var info=new GroupBox{Name=prefix+"Selected",Text="Selected cell",Left=10,Width=448,Height=46,ForeColor=Color.White};
         var value=Caption("",7,16,430,23);
