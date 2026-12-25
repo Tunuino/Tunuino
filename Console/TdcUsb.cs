@@ -75,8 +75,10 @@ internal sealed partial class StartWindow
             throw new InvalidOperationException("CBR1000RR · 0.1.15");
     }
 
-    static bool PassiveWheel(int system)=>system is 28 or 29 or 32 or 43 or 50 or 70 or 93;
+    static bool PassiveWheel(int system)=>system is 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
     static void CheckWheelFirmware(int system,Version version){
+        if(system is 2 or 33 or 44 or 51 && version<new Version(0,1,19))
+            throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.19");
         if(PassiveWheel(system) && version<new Version(0,1,18))
             throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.18");
     }
@@ -128,6 +130,16 @@ internal sealed partial class StartWindow
             return Request(p|(system==1?64:0),h,count,system==3?0:missing);
         }
         if(PassiveWheel(system)){
+            if(system==2){
+                if(count is <6 or >180 || missing is <1 or >3 || count-missing<5 ||
+                   home is <0 or >1 || (home==1)!=(h!=0))
+                    throw new InvalidOperationException("High compression · Teethcount / Missing teeth / Home");
+                return [84,78,69,88,(byte)(p|(h<<4)),140,(byte)missing,(byte)count];
+            }
+            if(system is 44 or 51){
+                if(h!=0)throw new InvalidOperationException(Trigger_decs[system]+" · TRIGGER only");
+                return Request(p,0,system==44?141:142,255);
+            }
             if(system==28){
                 if(h!=0)throw new InvalidOperationException("K20 · TRIGGER only");
                 return Request(p,0,46,255);
@@ -135,7 +147,7 @@ internal sealed partial class StartWindow
             if(h==0)throw new InvalidOperationException("Pulse Inputs · Trigger, CAM/HOME sensor");
             // Jeep 18-2-2-2 stores the 720° marker on track zero.
             if(system==32)return Request(h,p,37,255);
-            int profile=system switch {29=>139,43=>138,50=>136,70=>135,93=>137,
+            int profile=system switch {33=>143,29=>139,43=>138,50=>136,70=>135,93=>137,
                 _=>throw new InvalidOperationException("Trigger/Home")};
             return Request(p,h,profile,255);
         }
@@ -239,6 +251,25 @@ internal sealed partial class StartWindow
                 (byte)(system==28?0:system==32?7:3),(byte)profile,255}))
                 throw new InvalidDataException("Trigger profile "+system);
         }
+        foreach(int s in new[]{2,33,44,51}){
+            Reject(()=>CheckWheelFirmware(s,new Version(0,1,18)));
+            CheckWheelFirmware(s,new Version(0,1,19));
+        }
+        var crankOnly=new string[8];
+        if(!TdcKey(2,1,0,60,2,4,pins).SequenceEqual(new byte[]{84,78,69,88,33,140,2,60}) ||
+           !TdcKey(2,0,0,36,1,4,crankOnly).SequenceEqual(new byte[]{84,78,69,88,1,140,1,36}) ||
+           !TdcKey(33,0,0,0,0,6,pins).SequenceEqual(new byte[]{84,78,84,82,1,2,143,255}))
+            throw new InvalidDataException("Trigger 0.1.19");
+        Reject(()=>TdcKey(2,1,0,60,2,4,crankOnly));
+        Reject(()=>TdcKey(2,0,0,60,2,4,pins));
+        Reject(()=>TdcKey(2,2,0,60,2,4,pins));
+        Reject(()=>TdcKey(2,1,0,6,3,4,pins));
+        Reject(()=>TdcKey(33,0,0,0,0,6,crankOnly));
+        foreach(var (s,id) in new[]{(44,141),(51,142)}){
+            Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+            if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
+                throw new InvalidDataException("Crank only");
+        }
         Packet(0,12,pins,84,78,84,82,1,2,12,0);
         Packet(1,2,pins,84,78,69,88,33,129,0,2);
         Packet(1,180,pins,84,78,69,88,33,129,0,180);
@@ -306,7 +337,8 @@ internal sealed partial class StartWindow
                 string pattern=Trigger_decs[system];
                 if(PassiveWheel(system)){
                     pattern+=" · "+T("Passive diagnostics","Diagnóstico passivo","Passive Diagnose");
-                    if(system==28)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
+                    if(system==2)pattern+=" · "+Number("trCount")+"-"+Number("trMissing")+" · "+Trigger_homes[Pick("trHome")];
+                    if(system is 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
                     if(system is 50 or 70 or 93)pattern+=" · "+T("Symmetric + 1 cam pulse","Simétrico + 1 impulso de cames","Symmetrisch + 1 Nockenwellenimpuls");
                 }
                 if(system==19)pattern+=" · TFI Signature PIP · "+(key[6]==39?"6":"8")+" cyl";
