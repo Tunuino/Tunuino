@@ -197,6 +197,7 @@ internal static class StartChecks
                 if(code=="en")File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Painted submenu {node.Text} {elapsed.ElapsedMilliseconds} ms\n");
             }
             var firstVisits=new Dictionary<TreeNode,(string path,long ms)>();
+            var unfinished=new List<string>();
             var displayed=new List<(string path,long ticks,int gen0,int gen2)>();
             var switching=System.Diagnostics.Stopwatch.StartNew();
             if(code=="en"){
@@ -216,6 +217,15 @@ internal static class StartChecks
                         if(!RedrawWindow(viewport.Handle,IntPtr.Zero,IntPtr.Zero,updateNow|allChildren))
                             throw new InvalidOperationException("Viewport update "+pathName);
                         displayed.Add((pathName,switching.ElapsedTicks,GC.CollectionCount(0)-start0,GC.CollectionCount(2)-start2));
+                        // Outside the timing interval. Inspect only visible native windows.
+                        bool Pending(Control c){
+                            if(!c.IsHandleCreated||!c.Visible)return false;
+                            if(GetUpdateRect(c.Handle,IntPtr.Zero,false))return true;
+                            if(c.HasChildren)foreach(Control child in c.Controls)if(Pending(child))return true;
+                            return false;
+                        }
+                        if(Pending(viewport)||!viewport.Controls.Cast<Control>().Any(p=>p.Visible&&p.Bounds.Contains(viewport.ClientRectangle)))
+                            unfinished.Add(pathName);
                     }
                     form.MonitorSwitch=false;
                 };
@@ -3153,6 +3163,7 @@ internal static class StartChecks
                 var results=$"First selections {ordered.Length}, median {ordered[ordered.Length/2].ms} ms, p95 {ordered[(ordered.Length-1)*95/100].ms} ms, USER {form.UserObjects}\n";
                 var paints=displayed.OrderBy(p=>p.ticks).ToArray();
                 double Milliseconds(long ticks)=>ticks*1000d/System.Diagnostics.Stopwatch.Frequency;
+                results+=$"Pending or uncovered viewport after paint {unfinished.Count}/{displayed.Count} {string.Join(" | ",unfinished.Take(6))}\n";
                 results+=$"Empty viewport paints during navigation {form.EmptyPaints}\n";
                 results+=$"Under 30 ms selection {ordered.Count(p=>p.ms<30)}/{ordered.Length} paint {paints.Count(p=>Milliseconds(p.ticks)<30)}/{paints.Length}, median {Milliseconds(paints[paints.Length/2].ticks):F1} ms, p95 {Milliseconds(paints[(paints.Length-1)*95/100].ticks):F1} ms\n";
                 foreach(var item in paints.AsEnumerable().Reverse())results+=$"Paint completed {Milliseconds(item.ticks):F1} ms {item.path} GC0={item.gen0} GC2={item.gen2}\n";
@@ -3262,6 +3273,8 @@ internal static class StartChecks
         }
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll",SetLastError=true)]
+    private static extern bool GetUpdateRect(IntPtr window,IntPtr rect,bool erase);
     [System.Runtime.InteropServices.DllImport("user32.dll",SetLastError=true)]
     private static extern bool RedrawWindow(IntPtr hwnd,IntPtr rect,IntPtr region,uint flags);
 

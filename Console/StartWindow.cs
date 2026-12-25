@@ -1127,7 +1127,7 @@ internal sealed partial class StartWindow : Form
                 if(measure!=null)RecordStagedSwitch?.Invoke(measure.ElapsedMilliseconds-show,show,StagedLayouts-layoutsBefore);
                 return;
             }
-            if(previous!=null)ShowPage(previous,false);
+            // Keep the mounted editor behind the incoming dynamic host until it is populated.
             bool viewingScope=tree.SelectedNode==scopeNode;
             if(viewingScope&&scopeHost.Controls.Count==0){
                 var scopePage=TriggerScopePage(scopeSelection);
@@ -1262,6 +1262,7 @@ internal sealed partial class StartWindow : Form
             ShowPage(alternatorHost,viewingAlternator);
             if(!viewingAlternator&&alternatorHost.Controls.Count!=0)recentEditors.Park(alternatorHost);
             if(nextPage!=null)ShowPage(nextPage,true);
+            if(previous!=null)ShowPage(previous,false);
             }finally{
                 workspace.ResumeLayout(true);
                 if(tree.SelectedNode is {} activeNode)tree.Invalidate(activeNode.Bounds);

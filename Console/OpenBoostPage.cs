@@ -74,6 +74,8 @@ internal sealed partial class StartWindow
         protected override void OnMouseMove(MouseEventArgs e){
             base.OnMouseMove(e);
             Cursor=IsHelp(e.Location)?Cursors.Hand:Cursors.Default;
+            // Prepare native fields under the pointer for normal selection, dragging and context menus.
+            if(e.Y<23&&e.X is >=137 and <237 or >=295 and <395 or >=470 and <675)Edit();
         }
         protected override void OnMouseClick(MouseEventArgs e){
             base.OnMouseClick(e);
