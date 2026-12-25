@@ -171,7 +171,7 @@ internal sealed partial class StartWindow
     };
     private (string X,string Y,decimal[] Columns,decimal[] Rows)? copiedAxes;
     private void AttachAxes(TableFrame host,string id,Func<AxisMap> snapshot,Rectangle slot,
-        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null,ComboBox? userResolution=null,HelpTopic? mapHelp=null){
+        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null,ComboBox? userResolution=null,HelpTopic? mapHelp=null,AltMapBinding? altBinding=null){
         bool custom=userResolution!=null||mapHelp!=null;
         string prefix=id+"Extra";
         string? path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"axes-"+id+".json");
@@ -541,6 +541,10 @@ internal sealed partial class StartWindow
             };
         }
         if(mapHelp!=null)saved??=snapshot();
+        if(altBinding!=null){
+            altBinding.Get=Current;
+            altBinding.Set=next=>{layer=0;saved=next;Render();};
+        }
         if(userResolution!=null){
             saved??=snapshot();
             userResolution.SelectedIndex=saved.Digits;

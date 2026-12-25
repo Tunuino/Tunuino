@@ -240,7 +240,7 @@ internal sealed partial class StartWindow
             return data[key]=n;
         }
         bool bindingChannel=false;
-        var reloadFields=mathIndex is >=1 and <=10||canInput>0||canOutput>0||analogInput>0||canTool>0||internalIndex is >=1 and <=24?new List<Action>():null;
+        var reloadFields=alternator||mathIndex is >=1 and <=10||canInput>0||canOutput>0||analogInput>0||canTool>0||internalIndex is >=1 and <=24?new List<Action>():null;
         ChannelSelector ChannelPick(Panel row,string key,string[] options){
             var box=new ChannelSelector{Name=key,DropDownStyle=ComboBoxStyle.DropDownList,
                 Left=scriptPage==2?244:200,Width=415};
@@ -949,6 +949,14 @@ internal sealed partial class StartWindow
                 BleedButton("Stop bleeding routine","pumpStop");
             }
         }else if(alternator){
+            var altVBinding=new AltMapBinding();
+            var altDBinding=new AltMapBinding();
+            offline=lang switch{
+                "pt"=>"Ctrl+S gravar na ECU · Ctrl+R ler da ECU · PWM físico bloqueado",
+                "de"=>"Strg+S in ECU speichern · Strg+R aus ECU laden · PWM gesperrt",
+                "fr"=>"Ctrl+S enregistrer · Ctrl+R lire le calculateur · PWM verrouillé",
+                _=>"Ctrl+S save to ECU · Ctrl+R load from ECU · Physical PWM locked"};
+            if(scroll.Enabled)status.Text=offline;
             Section("Alternator Voltage Control");
             Pick(Row("Voltage control"),"altEnabled",0,["Disabled","Enabled"]);
             Pick(Row("Output type"),"altPolarity",0,["Normal, high duty = high power","Inverted, low duty = high power"]).Width=265;
@@ -959,7 +967,7 @@ internal sealed partial class StartWindow
                 Cell(fixedRow,key+"Fixed",initial,digits,0,max);
                 var frame=Table(label,124,()=>choice.SelectedIndex==1);
                 AttachAxes(frame,key,()=>new AxisMap{Columns=[0],Rows=[0],Values=[[0m]],Locked=[false],
-                    Unit=tableUnit,Digits=digits,Min=0,Max=max},Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.Alternator);
+                    Unit=tableUnit,Digits=digits,Min=0,Max=max},Rectangle.Empty,Arrange,[],matrix:true,mapHelp:HelpTopic.Alternator,altBinding:key=="altVoltage"?altVBinding:altDBinding);
                 choice.SelectedIndexChanged+=(_,_)=>Arrange();
             }
             AlternatorTarget("Target Voltage","Target Voltage","altVoltage","V","(V)",14.20m,2,655.35m);
@@ -968,6 +976,12 @@ internal sealed partial class StartWindow
             Cell(Row("I Gain","%/s/v"),"altI",20,1,0,6553.5m);
             Cell(Row("Min control duty","%"),"altMin",0,1,0,100);
             AlternatorTarget("Max duty","Max control duty","altDuty","%","(max duty %)",90,1,100);
+            BindAlternator(page,scroll,lang,heading,file,model,altVBinding,altDBinding,()=>{
+                bindingChannel=true;
+                try{foreach(var altReload in reloadFields!)altReload();}
+                finally{bindingChannel=false;}
+                Arrange();
+            });
         }else if(airCon){
             Section("AC Magnetic Clutch");
             Cell(Row("Disable above TPS","%"),"acCutTps",85,1,0,100);

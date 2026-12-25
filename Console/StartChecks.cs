@@ -1539,6 +1539,7 @@ internal static class StartChecks
                     !new[]{"altVoltageFixed","altFrequency","altP","altI","altMin","altDutyFixed"}
                         .Select(k=>((NumericUpDown)Find(k)).Value).SequenceEqual(new decimal[]{14.20m,1000,20,20,0,90}))
                     throw new InvalidOperationException("Alternator defaults");
+                StartWindow.VerifyAlternatorStorage();
                 Capture(form,Path.Combine(directory,"alternator.png"));
                 ((ComboBox)Find("altEnabled")).SelectedIndex=1;
                 foreach(string id in new[]{"altVoltage","altDuty"}){
