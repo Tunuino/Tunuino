@@ -27,14 +27,6 @@ internal sealed partial class StartWindow
                 if(pair.Value.HasChildren&&!initial.Contains(pair.Key))pending.Push(pair.Key);
             for(int i=initial.Length-1;i>=0;i--)pending.Push(initial[i]);
             timer.Tick+=(_,_)=>Run(2);
-            Application.Idle+=OnIdle;
-        }
-
-        // A short slice after dispatching messages also works on systems where
-        // the timer has not ticked yet. Never pump nested events during a switch.
-        bool busy;
-        void OnIdle(object? sender,EventArgs args){
-            if(timer.Enabled&&!busy&&priority.Count!=0)Run(2);
         }
 
         internal void Continue(){
@@ -42,8 +34,7 @@ internal sealed partial class StartWindow
         }
         internal void Prioritize(TreeNode? node){
             if(node==null||viewport.IsDisposed)return;
-            if(current==node||ready.Contains(node))return;
-            if(routes.TryGetValue(node,out var target)&&(!target.HasChildren||target.Visible||target.IsDisposed))return;
+            if(current==node)return;
             priority.Clear();
             if(routes.ContainsKey(node))priority.Push(node);
             else foreach(TreeNode child in node.Nodes.Cast<TreeNode>().Reverse())
@@ -60,12 +51,6 @@ internal sealed partial class StartWindow
         }
 
         internal void Run(int milliseconds){
-            if(busy)return;
-            busy=true;
-            try{PrepareBatch(milliseconds);}
-            finally{busy=false;}
-        }
-        void PrepareBatch(int milliseconds){
             if(viewport.IsDisposed||!viewport.Visible||!viewport.IsHandleCreated){timer.Stop();return;}
             var clock=System.Diagnostics.Stopwatch.StartNew();
             int batch=0;
@@ -100,6 +85,6 @@ internal sealed partial class StartWindow
                 for(int i=item.Controls.Count-1;i>=0;i--)work.Push(item.Controls[i]);
             }
         }
-        public void Dispose(){Application.Idle-=OnIdle;timer.Dispose();}
+        public void Dispose()=>timer.Dispose();
     }
 }
