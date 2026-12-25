@@ -67,7 +67,7 @@ internal sealed partial class StartWindow
         public int Height{get;set;}
     }
     private sealed record LivePoint(double Seconds,Dictionary<string,double> Data);
-    private void InstallLivePanel(TreeView tree){
+    private void InstallLivePanel(TreeView tree,Control heading,Control outline){
         var dock=new LiveSurface{Name="liveDock",Dock=DockStyle.Bottom};
         var top=new LiveSurface{Dock=DockStyle.Top,Height=27};
         var bottom=new LiveSurface{Dock=DockStyle.Bottom,Height=69};
@@ -109,8 +109,8 @@ internal sealed partial class StartWindow
         var tabs=defaults.Keys.ToArray();
         string active=tabs[0];
         string[] Strip()=>prefs.Tabs.TryGetValue(active,out var custom)?custom:defaults[active];
-        int mode=1,zoom=1,plots=1;
-        bool pausedLog=false,light=false;
+        int mode=1,zoom=1,plots=3;
+        bool pausedLog=false,light=true;
         var open=new HashSet<string>();
         var live=new Dictionary<string,double>();
         var history=new Queue<LivePoint>();
@@ -165,6 +165,11 @@ internal sealed partial class StartWindow
         }
         string[] startupGroups=["Accelerometer","Analog Inputs (raw voltage)","Auto Transmission Control","Boost control","Cruise Control","Digital Input States","ECU Diagnostics","Engine Control","Engine Monitoring","E-Throttle","E-Throttle Voltages","Fuel","Fuel consumption","Idle control","Ignition","Ignition correction","Internal output states","Knock sensing","Logging","Math channels","Misc","Nitrous","O2 Diagnostics","Output states","Power Management","Speed/Gear","Switch Decoder","System States","Timers/Counters","Traction Control","Trigger","Trigger Debug","Trigger/Pulse inputs","User PID","User PWM Channels","User Scripts","User Tables","VVT","VVT PID","Proteus F4"];
         var regular= startupGroups.Where(groups.ContainsKey).Select(k=>new KeyValuePair<string,string[]>(k,groups[k])).ToArray();
+        string[][] help=[
+            ["Tuning","F5   Fuel table","F6   Lambda table","F7   Ignition table"],
+            ["Diagnostics","F9   Trigger logger","F10   Trigger oscilloscope","F11   Trigger/Home inputs"],
+            ["Logger","Space   Pause / resume","Up   Zoom in","Down   Zoom out"]
+        ];
         void Populate(){
             items.Clear();
             if(mode==1){
@@ -175,7 +180,7 @@ internal sealed partial class StartWindow
                     items.Add((group.Key,true));
                     if(filter.Length!=0||open.Contains(group.Key))foreach(var v in data)items.Add((v,false));
                 }
-            }else if(mode==2)foreach(var v in prefs.Favorites)items.Add((v,false));
+            }
             Reflow();
         }
         void SelectMode(int m){
@@ -215,6 +220,17 @@ internal sealed partial class StartWindow
                 g.DrawLine(Pens.DimGray,bounds.Left,y+h/2,bounds.Right,y+h/2);
             }
             int position=!small&&cursorX>=0&&points.Length>0?Math.Min(points.Length-1,Math.Max(0,(cursorX-bounds.Left)*(points.Length-1)/Math.Max(1,bounds.Width-1))):points.Length-1;
+            if(!small&&points.Length==0){
+                for(int a=0;a<areas;a++){
+                    int y=bounds.Top+a*bounds.Height/areas,h=bounds.Height/areas;
+                    var r=new Rectangle(3,y+1,104,h-2);
+                    g.FillRectangle(Brushes.Gainsboro,r);
+                    Draw(g,"More values...",r,Color.Black,Font,true);
+                    Draw(g,"No data",new Rectangle(110,y,Math.Max(1,bounds.Width-220),h),Color.Gray,Font,true);
+                    g.DrawLine(Pens.DimGray,0,y,bounds.Width,y);
+                }
+                return;
+            }
             int[] legends=new int[areas];
             for(int i=0;i<channels.Length;i++){
                 string key=channels[i];int area=i%areas,y=bounds.Top+area*bounds.Height/areas,h=bounds.Height/areas;
@@ -255,7 +271,11 @@ internal sealed partial class StartWindow
         };
         body.Paint+=(_,e)=>{
             var g=e.Graphics;hits.Clear();
-            if(mode==0)Graph(g,body.ClientRectangle,prefs.Channels,false);
+            if(mode==2){
+                for(int c=0;c<help.Length;c++)
+                    for(int j=0;j<help[c].Length;j++)
+                        Draw(g,help[c][j],new Rectangle(6+c*body.Width/3,4+17*j,body.Width/3-7,17),Color.WhiteSmoke,j==0?bold:Font);
+            }else if(mode==0)Graph(g,body.ClientRectangle,prefs.Channels,false);
             else{
                 int rows=Lines();
                 for(int i=Math.Max(0,bar.Value/col*rows-Reserved());i<items.Count;i++){
@@ -332,9 +352,27 @@ internal sealed partial class StartWindow
         IEnumerable<TreeNode> Walk(TreeNodeCollection nodes){
             foreach(TreeNode n in nodes){yield return n;foreach(var child in Walk(n.Nodes))yield return child;}
         }
+        var quick=new ListBox{Dock=DockStyle.Fill,BackColor=tree.BackColor,ForeColor=Color.WhiteSmoke,BorderStyle=BorderStyle.None,Visible=false,IntegralHeight=false};
+        outline.Controls.Add(quick);
+        var quickTab=new Label{Text="Shortcuts",Left=118,Top=1,Width=80,Height=24,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.WhiteSmoke,BackColor=Color.FromArgb(52,52,55)};
+        heading.Controls.Add(quickTab);
+        void RefreshQuick(){
+            quick.Items.Clear();
+            foreach(var k in prefs.Favorites)quick.Items.Add(k);
+        }
+        heading.Click+=(_,_)=>{quick.Hide();tree.BringToFront();};
+        quickTab.Click+=(_,_)=>{RefreshQuick();quick.Show();quick.BringToFront();};
+        quick.MouseDown+=(_,e)=>{
+            int index=quick.IndexFromPoint(e.Location);
+            if(index<0)return;
+            string key=prefs.Favorites[index];
+            if(e.Button==MouseButtons.Right){ShortcutMenu(quick,e.Location,key);return;}
+            var node=Walk(tree.Nodes).FirstOrDefault(n=>n.FullPath==key);
+            if(node!=null){quick.Hide();tree.BringToFront();tree.SelectedNode=node;node.EnsureVisible();tree.Focus();}
+        };
         void Favorite(string key){
             prefs.Favorites=prefs.Favorites.Contains(key)?prefs.Favorites.Where(k=>k!=key).ToArray():prefs.Favorites.Append(key).ToArray();
-            SaveLive();Populate();
+            SaveLive();RefreshQuick();Populate();
         }
         void ShortcutMenu(Control control,Point p,string key){
             ClearMenu();Item(prefs.Favorites.Contains(key)?"Remove from shortcuts page":"Add to shortcuts page",()=>Favorite(key));menu.Show(control,p);
@@ -427,17 +465,24 @@ internal sealed partial class StartWindow
             if(mode==0)Zoom(e.Delta>0?zoom*2:zoom/2);
             else bar.Value=Math.Max(0,Math.Min(bar.Maximum-bar.LargeChange+1,bar.Value-Math.Sign(e.Delta)*col));
         };
-        body.MouseDown+=(_,e)=>{
-            if(mode==0){if(e.Button==MouseButtons.Right)ChartMenu(e.Location);return;}
+        body.MouseDown+=(_,e)=>{body.Focus();
+            if(mode==0){
+                if(e.Button==MouseButtons.Right)ChartMenu(e.Location);
+                else if(history.Count==0&&e.X<108){
+                    int count=Math.Min(plots,Math.Max(1,body.Height/38));
+                    int row=Math.Min(count-1,e.Y*count/Math.Max(1,body.Height));
+                    var chosen=prefs.Channels.Where((_,i)=>i%count==row).ToArray();
+                    if(Choose(chosen) is string[] selected){
+                        var lanes=Enumerable.Range(0,count).Select(n=>n==row?selected:prefs.Channels.Where((_,i)=>i%count==n).ToArray()).ToArray();
+                        prefs.Channels=Enumerable.Range(0,lanes.Max(l=>l.Length)).SelectMany(i=>lanes.Where(l=>i<l.Length).Select(l=>l[i])).Distinct().ToArray();
+                        SaveLive();body.Invalidate();
+                    }
+                }
+                return;
+            }
             var hit=hits.FirstOrDefault(x=>x.Box.Contains(e.Location));
             if(hit.Key==null)return;
             string key=hit.Key;
-            if(mode==2){
-                if(e.Button==MouseButtons.Right){ShortcutMenu(body,e.Location,key);return;}
-                var node=Walk(tree.Nodes).FirstOrDefault(n=>n.FullPath==key);
-                if(node!=null){tree.SelectedNode=node;node.EnsureVisible();tree.Focus();}
-                return;
-            }
             if(hit.Group){
                 if(search.TextLength>0){search.Clear();open.Add(key);}
                 else if(!open.Add(key))open.Remove(key);
@@ -451,11 +496,13 @@ internal sealed partial class StartWindow
             }
         };
         KeyDown+=(_,e)=>{
-            if(mode!=0||e.KeyData!=Keys.Space)return;
+            if(mode!=0||(e.KeyData!=Keys.Space&&e.KeyData!=Keys.Up&&e.KeyData!=Keys.Down))return;
             Control? focused=ActiveControl;
             while(focused is ContainerControl c&&c.ActiveControl!=null)focused=c.ActiveControl;
             if(focused is TextBoxBase or ComboBox or ButtonBase or UpDownBase)return;
-            e.SuppressKeyPress=true;Toggle();
+            if(e.KeyData!=Keys.Space&&!body.ContainsFocus)return;
+            e.SuppressKeyPress=true;
+            if(e.KeyData==Keys.Space)Toggle();else Zoom(e.KeyData==Keys.Up?zoom*2:zoom/2);
         };
         var timer=new System.Windows.Forms.Timer{Interval=80};
         bool busy=false;

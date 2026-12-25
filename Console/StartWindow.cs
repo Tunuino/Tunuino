@@ -1371,7 +1371,7 @@ internal sealed partial class StartWindow : Form
         Controls.Add(navigation);
         Controls.Add(warningStrip);
         Controls.Add(header);
-        InstallLivePanel(tree);
+        InstallLivePanel(tree,heading,outline);
         UsePlainNumbers(this);
         BindTdc(triggerHomePage,tunePulse,editor,language.Attribute("id")!.Value);
         InstallBar(header,start,locale,()=>{
