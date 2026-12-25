@@ -76,6 +76,8 @@ internal sealed partial class StartWindow
     }
 
     static void CheckPhaseFirmware(byte[] key,Version version){
+        if(key[2]==84 && key[7]==255 && key[6] is >=178 and <=182 && version<new Version(0,1,29))
+            throw new InvalidOperationException("CAM/HOME · Proteus ≥ 0.1.29");
         if(key[2]==84 && key[7]==255 && key[6] is >=174 and <=177 && version<new Version(0,1,28))
             throw new InvalidOperationException("CAM/HOME · Proteus ≥ 0.1.28");
     }
@@ -152,6 +154,11 @@ internal sealed partial class StartWindow
         if(PassiveWheel(system)){
             if(system==39 && (home is <0 or >1 || (home==1)!=(h!=0)))
                 throw new InvalidOperationException("Lotus · Home signal / CAM/HOME");
+            if(h!=0 && system is 35 or 45 or 52 or 53 or 54){
+                if(system==35 && (p is not (7 or 8) || h>6))
+                    throw new InvalidOperationException("Jeep YJ · VR1/VR2 + CAM/HOME D1–D6");
+                return Request(p,h,system switch {35=>178,45=>179,52=>180,53=>181,_=>182},255);
+            }
             if(h!=0 && system is 39 or 88 or 64 or 65)
                 return Request(p,h,system switch {39=>174,88=>175,64=>176,_=>177},255);
             if(system==2){
@@ -317,6 +324,23 @@ internal sealed partial class StartWindow
             CheckWheelFirmware(s,new Version(0,1,19));
         }
         var crankOnly=new string[8];
+        foreach(var (s,id) in new[]{(35,178),(45,179),(52,180),(53,181),(54,182)}){
+            var signals=new string[8];
+            if(s==35){
+                Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+                signals[6]="Trigger, TRIGGER sensor";
+                signals[7]="Trigger, CAM/HOME sensor";
+                Reject(()=>TdcKey(s,0,0,0,0,4,signals));
+                signals[7]="";
+            }
+            CheckPhaseFirmware(TdcKey(s,0,0,0,0,4,signals),new Version(0,1,28));
+            signals[1]="Trigger, CAM/HOME sensor";
+            var route=TdcKey(s,0,0,0,0,4,signals);
+            Reject(()=>CheckPhaseFirmware(route,new Version(0,1,28)));
+            CheckPhaseFirmware(route,new Version(0,1,29));
+            if(!route.SequenceEqual(new byte[]{84,78,84,82,(byte)(s==35?7:1),2,(byte)id,255}))
+                throw new InvalidDataException("Trigger 0.1.29");
+        }
         Reject(()=>TdcKey(39,1,0,0,0,4,crankOnly));
         foreach(var (s,id) in new[]{(39,174),(88,175),(64,176),(65,177)}){
             var route=TdcKey(s,s==39?1:0,0,0,0,4,pins);
@@ -351,7 +375,6 @@ internal sealed partial class StartWindow
         foreach(var (s,id) in new[]{(52,158),(53,159),(54,160),(64,161)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,23)));
             CheckWheelFirmware(s,new Version(0,1,24));
-            if(s!=64)Reject(()=>TdcKey(s,0,0,0,0,4,pins));
             if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.24");
         }
@@ -366,7 +389,7 @@ internal sealed partial class StartWindow
             if(!TdcKey(s,0,0,0,0,4,signals).SequenceEqual(new byte[]{84,78,84,82,(byte)(s==35?7:1),0,(byte)id,255}))
                 throw new InvalidDataException("Trigger 0.1.23");
             signals[1]="Trigger, CAM/HOME sensor";
-            if(s!=65)Reject(()=>TdcKey(s,0,0,0,0,4,signals));
+            if(s==62)Reject(()=>TdcKey(s,0,0,0,0,4,signals));
         }
         foreach(var (s,id) in new[]{(42,150),(71,151),(82,152),(73,153)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,21)));
@@ -479,7 +502,7 @@ internal sealed partial class StartWindow
                     if(system==61)pattern+=" · "+T("GM LT1 low-resolution track only","Só pista de baixa resolução GM LT1","Nur GM LT1 mit niedriger Auflösung");
                     if(system is 85 or 90 or 11 or 12)pattern+=" · "+T("Cam on TRIGGER","Cames em TRIGGER","Nockenwelle an TRIGGER");
                     if(system==62)pattern+=" · QR25 (16 × 2)";
-                    if(key[6] is >=174 and <=177 && key[7]==255)
+                    if(key[6] is >=174 and <=182 && key[7]==255)
                         pattern+=" · "+T("Experimental relative phase","Fase relativa experimental","Experimentelle relative Phase")+" · CAM/HOME";
                     else if(system is 14 or 15 or 52 or 53 or 54 or 35 or 62 or 65)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
                     else if(system is 8 or 16 or 22 or 23 or 88 or 64 or 45 or 73 or 55 or 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
