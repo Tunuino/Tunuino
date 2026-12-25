@@ -41,6 +41,34 @@ internal sealed partial class StartWindow
     {
         private readonly string caption;
         readonly Action showHelp;
+        internal Action? CreateFields;
+        internal string InitialName="",InitialUnit="",InitialScale="";
+        internal void Edit(){
+            if(CreateFields is not {} build)return;
+            CreateFields=null;
+            build();
+            TabStop=false;
+            Invalidate();
+        }
+        protected override void OnGotFocus(EventArgs e){
+            base.OnGotFocus(e);
+            Edit();
+            if(HasChildren)Controls[(ModifierKeys&Keys.Shift)!=0?2:0].Focus();
+        }
+        protected override void OnMouseDown(MouseEventArgs e){
+            int index=e.X switch{>=137 and <237=>0,>=295 and <395=>1,>=470 and <675=>2,_=>-1};
+            if(index>=0&&e.Y<23){
+                Edit();
+                var field=Controls[index];
+                field.Focus();
+                if(field is TextBox box){
+                    box.SelectionStart=box.GetCharIndexFromPosition(new Point(e.X-field.Left,e.Y));
+                    if(e.X-field.Left>=TextRenderer.MeasureText(box.Text,box.Font).Width-3)box.SelectionStart=box.TextLength;
+                    box.SelectionLength=0;
+                }else if(field is ComboBox pick&&e.Button==MouseButtons.Left)pick.DroppedDown=true;
+            }
+            base.OnMouseDown(e);
+        }
         static readonly Rectangle NameHelp=new(116,0,18,21),ScaleHelp=new(451,0,18,21);
         static bool IsHelp(Point p)=>NameHelp.Contains(p)||ScaleHelp.Contains(p);
         protected override void OnMouseMove(MouseEventArgs e){
@@ -52,6 +80,9 @@ internal sealed partial class StartWindow
             if(e.Button==MouseButtons.Left&&IsHelp(e.Location))showHelp();
         }
         public ScriptValueRow(int slot,Action showHelp){
+            SetStyle(ControlStyles.Selectable,true);
+            TabStop=true;
+            TabIndex=slot;
             this.showHelp=showHelp;
             DoubleBuffered=true;
             caption=$"RT-Val {slot} name";
@@ -61,6 +92,19 @@ internal sealed partial class StartWindow
             base.OnPaint(e);
             void Draw(string value,int x,int width)=>TextRenderer.DrawText(e.Graphics,value,Font,
                 new Rectangle(x,0,width,23),ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix);
+            if(!HasChildren){
+                void Preview(int x,int width,string value,bool list=false){
+                    var rect=new Rectangle(x,0,width,23);
+                    e.Graphics.FillRectangle(list?SystemBrushes.Control:SystemBrushes.Window,rect);
+                    ControlPaint.DrawBorder(e.Graphics,rect,SystemColors.WindowFrame,ButtonBorderStyle.Solid);
+                    if(list)ControlPaint.DrawComboButton(e.Graphics,x+width-18,1,17,21,ButtonState.Flat);
+                    TextRenderer.DrawText(e.Graphics,value,Font,new Rectangle(x+2,1,width-(list?21:4),21),
+                        SystemColors.WindowText,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+                }
+                Preview(137,100,InitialName);
+                Preview(295,100,InitialUnit);
+                Preview(470,205,InitialScale,true);
+            }
             Draw(caption,0,115);
             Draw("Unit:",251,41);
             Draw("Scale:",405,45);
@@ -289,6 +333,8 @@ internal sealed partial class StartWindow
                             int top=box.Top+field.Top;
                             bool show=top<scroll.ClientSize.Height+52 && top+field.Height>=-52;
                             if(!show&&field.ContainsFocus)continue;
+                            // Keep tab entry at both ends of the viewport available.
+                            if(show&&field is ScriptValueRow rt&&(top<53||top+52>=scroll.ClientSize.Height))rt.Edit();
                             if(show&&buildRows.TryGetValue(field,out var create)){
                                 field.SuspendLayout();
                                 try{create();buildRows.Remove(field);}
@@ -1365,17 +1411,19 @@ internal sealed partial class StartWindow
                     var row=new ScriptValueRow(slot,()=>OpenDocumentation(ScriptHelp[3])){Left=10,Width=680,Height=25,Visible=false};
                     groups[^1].box.Controls.Add(row);
                     groups[^1].fields.Add((row,()=>true));
-                    buildRows.Add(row,()=>{
+                    row.Name="scriptValueRow"+slot;
+                    row.InitialName=model.Labels.GetValueOrDefault("usName"+slot,"");
+                    row.InitialUnit=model.Labels.GetValueOrDefault("usUnit"+slot,"");
+                    row.InitialScale=scales[(int)Read("usScale"+slot,1,0,scales.Length-1)];
+                    row.CreateFields=()=>{
                         row.SuspendLayout();
                         try{
-                        ScriptField(row,"usName"+slot,137,100);
-                        
-                        ScriptField(row,"usUnit"+slot,295,100);
-                        
-                        var scale=Pick(row,"usScale"+slot,1,scales);
-                        scale.SetBounds(470,scale.Top,205,scale.Height);
+                            ScriptField(row,"usName"+slot,137,100);
+                            ScriptField(row,"usUnit"+slot,295,100);
+                            var scale=Pick(row,"usScale"+slot,1,scales);
+                            scale.SetBounds(470,scale.Top,205,scale.Height);
                         }finally{row.ResumeLayout(true);}
-                    });
+                    };
                 }
             }
         }else if(mathIndex>0){

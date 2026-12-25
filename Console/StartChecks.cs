@@ -2351,12 +2351,17 @@ internal static class StartChecks
                     return area;
                 }
                 if(form.Controls.Find("usName96",true).Length!=0)throw new InvalidOperationException("Script rows created outside viewport");
+                var middleRow=Find("scriptValueRow5");
+                if(!middleRow.Visible||!middleRow.Focus()&&!middleRow.ContainsFocus||!Find("usName5").Visible)
+                    throw new InvalidOperationException("Script row keyboard activation");
+                Find("usUnit5").Text="kPa";
+                tree.Focus();
                 var scriptScroll=ScrollScriptEnd();
                 var lastScriptRow=Find("usName96");
                 if(FilterPick("usScale96").SelectedIndex!=1||FilterPick("usScale1").Items.Count!=4)throw new InvalidOperationException("RT defaults");
                 if(!lastScriptRow.Visible||!lastScriptRow.IsHandleCreated)throw new InvalidOperationException("Script row 96 not displayed");
                 scriptScroll.AutoScrollPosition=Point.Empty;Application.DoEvents();
-                if(!Find("usName1").Visible)throw new InvalidOperationException("Script row 1 not restored");
+                if(!Find("usName1").Visible||Find("usUnit5").Text!="kPa")throw new InvalidOperationException("Script row 1 not restored");
                 Find("usName96").Text="Speed";Find("usUnit96").Text="rpm";FilterPick("usScale96").SelectedIndex=0;
                 Capture(form,Path.Combine(directory,"script-values.png"));
                 VisitScript(0);
