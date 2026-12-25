@@ -145,6 +145,15 @@ internal sealed partial class StartWindow
         }
         source.SelectedIndexChanged+=(_,_)=>Arrange();
         scroll.Resize+=(_,_)=>Arrange();Arrange();
+        // Keep the native controls but preserve the old per-visit display state.
+        page.VisibleChanged+=(_,_)=>{
+            if(page.Visible||page.Disposing||page.IsDisposed||Disposing)return;
+            plot.ClearFrames();
+            if(plot.Combined)plot.ToggleCombined();
+            plot.Channels[0]=plot.Channels[1]=true;
+            Channels();
+            scroll.AutoScrollPosition=Point.Empty;
+        };
         return page;
     }
 }

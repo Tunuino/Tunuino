@@ -541,8 +541,7 @@ internal sealed partial class StartWindow : Form
         var triggerLogNode=diagnostics.Nodes.Add("Trigger logger (F9)");
         var triggerLogPage=TriggerLoggerPage();
         var scopeNode=diagnostics.Nodes.Add("Trigger oscilloscope (F10)");
-        var scopeHost=new Panel{Dock=DockStyle.Fill,Visible=false};
-        int[] scopeSelection=[3,0,0,0];
+        var scopeHost=TriggerScopePage([3,0,0,0]);
         KeyDown+=(_,key)=>{
             if((key.KeyData!=Keys.F9&&key.KeyData!=Keys.F10)||!tree.Enabled||!tree.Visible)return;
             var targetDiagnostic=key.KeyData==Keys.F10?scopeNode:triggerLogNode;
@@ -1049,6 +1048,7 @@ internal sealed partial class StartWindow : Form
             [injectionNode]=injectionPage,
             [celNode]=celPage,
             [triggerLogNode]=triggerLogPage,
+            [scopeNode]=scopeHost,
             [problemsNode]=problemsPage,
             [accNode]=accPage,
             [baroNode]=baroPage,
@@ -1109,7 +1109,7 @@ internal sealed partial class StartWindow : Form
         };
         Control? currentPage=page;
         foreach(var mounted in routes.Values)if(mounted!=page)mounted.Visible=false;
-        var preparation=new PagePreparation(workspace,routes,injectionNode,adaptNode,rev,warmupNode,boost,oilCut,lambdaNode,engine);
+        var preparation=new PagePreparation(workspace,routes,injectionNode,adaptNode,rev,warmupNode,boost,oilCut,lambdaNode,scopeNode,engine);
         preparePages=preparation.Run;
         ContinuePreparation=preparation.Continue;
         tree.AfterExpand+=(_,e)=>preparation.Prioritize(e.Node);
@@ -1134,13 +1134,6 @@ internal sealed partial class StartWindow : Form
                 return;
             }
             // Keep the mounted editor behind the incoming dynamic host until it is populated.
-            bool viewingScope=tree.SelectedNode==scopeNode;
-            if(viewingScope&&scopeHost.Controls.Count==0){
-                var scopePage=TriggerScopePage(scopeSelection);
-                scopeHost.Controls.Add(scopePage);scopePage.Visible=true;
-            }
-            ShowPage(scopeHost,viewingScope);
-            if(!viewingScope&&scopeHost.Controls.Count>0)scopeHost.Controls[0].Dispose();
             int extraIgnitionIndex=tree.SelectedNode?.Parent==extraIgnitionGroup?tree.SelectedNode.Index+1:0;
             int extraFuelIndex=tree.SelectedNode?.Parent==extraFuelGroup?tree.SelectedNode.Index+1:0;
             bool viewingLambda=tree.SelectedNode==lambdaTableNode;
