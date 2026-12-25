@@ -452,10 +452,12 @@ internal static class StartChecks
                             ((Button)Find(efKey+"View"+view)).PerformClick();Application.DoEvents();
                             if(Find(efKey+"Grid").Visible!=(view!=1)||Find(efKey+"Graph").Visible!=(view!=0))throw new InvalidOperationException("Extra fuel view");
                         }
-                        var efBlend=Find(efKey+(ef==1?"BlendValue5":"BlendValue"));
+                        var efBlend=efKey+(ef==1?"BlendValue5":"BlendValue");
                         for(int modeIndex=0;modeIndex<efMode.Items.Count;modeIndex++){
                             efMode.SelectedIndex=modeIndex;Application.DoEvents();
-                            if(StartWindow.MatrixCanvas.Displayed(efBlend)!=(modeIndex is 3 or 7 or 9))throw new InvalidOperationException("Extra blending "+ef);
+                            if(modeIndex<3){
+                                if(form.Controls.Find(efBlend,true).Length!=0)throw new InvalidOperationException("Premature blend table");
+                            }else if(StartWindow.MatrixCanvas.Displayed(Find(efBlend))!=(modeIndex is 3 or 7 or 9))throw new InvalidOperationException("Extra blending "+ef);
                         }
                         efMode.SelectedIndex=3;
                         if(ef==1){
@@ -488,10 +490,12 @@ internal static class StartChecks
                             ((Button)Find(eiKey+"View"+view)).PerformClick();Application.DoEvents();
                             if(Find(eiKey+"Grid").Visible!=(view!=1)||Find(eiKey+"Graph").Visible!=(view!=0))throw new InvalidOperationException("Extra ignition view");
                         }
-                        var eiBlend=Find(eiKey+(ei<=2?"BlendValue5":"BlendValue"));
+                        var eiBlend=eiKey+(ei<=2?"BlendValue5":"BlendValue");
                         for(int modeIndex=0;modeIndex<eiMode.Items.Count;modeIndex++){
                             eiMode.SelectedIndex=modeIndex;Application.DoEvents();
-                            if(StartWindow.MatrixCanvas.Displayed(eiBlend)!=(modeIndex is 3 or 4))throw new InvalidOperationException("Extra blending "+ei);
+                            if(modeIndex<3){
+                                if(form.Controls.Find(eiBlend,true).Length!=0)throw new InvalidOperationException("Premature blend table");
+                            }else if(StartWindow.MatrixCanvas.Displayed(Find(eiBlend))!=(modeIndex is 3 or 4))throw new InvalidOperationException("Extra blending "+ei);
                         }
                         eiMode.SelectedIndex=3;
                         if(ei==1){
@@ -1575,7 +1579,7 @@ internal static class StartChecks
                 boostRoot.Expand();tree.SelectedNode=boostRoot.Nodes[0];Application.DoEvents();
                 var pidHelp=HelpIcons(Find("pidBoostPage")).ToArray();
                 if(pidHelp.Length==0||pidHelp.Any(c=>c.Name!="topicHelpBoostPid"))throw new InvalidOperationException("PID help");
-                if(!Find("bpDutyGrid").Visible||Find("bpMap").Visible||Find("bpP").Visible||!Find("bpSpool").Visible||
+                if(form.Controls.Find("bpLimX0",true).Length!=0||form.Controls.Find("bpPTableValue",true).Length!=0||!Find("bpDutyGrid").Visible||Find("bpMap").Visible||Find("bpP").Visible||!Find("bpSpool").Visible||
                     ((NumericUpDown)Find("bpDutyValue63")).Value!=0||((NumericUpDown)Find("bpDutyValue40")).Value!=53.3m)
                     throw new InvalidOperationException("Base duty");
                 Capture(form,Path.Combine(directory,"pid-base.png"));
@@ -1980,7 +1984,7 @@ internal static class StartChecks
                 if(Find("ssRatio1").Visible||Find("ssRatio8").Visible)throw new InvalidOperationException("Physical sensor");
                 tree.SelectedNode=sgGroup.Nodes[3];Application.DoEvents();
                 var slScroll=Find("speedLimitPage").Controls.OfType<Panel>().First(p=>p.AutoScroll);
-                if(TargetValue("slFixed")!=250||TargetValue("slMin")!=1100||StartWindow.MatrixCanvas.Displayed(Find("slCurveValue0"))||Find("slMapGrid").Visible)throw new InvalidOperationException("Speed limiter defaults");
+                if(TargetValue("slFixed")!=250||TargetValue("slMin")!=1100||form.Controls.Find("slCurveValue0",true).Length!=0||form.Controls.Find("slMapGrid",true).Length!=0)throw new InvalidOperationException("Speed limiter defaults");
                 Capture(form,Path.Combine(directory,"speed-limit.png"));
                 SelectSetting("slEnable",1);SelectSetting("slThrottle",1);
                 if(Find("slRate").Visible||!StartWindow.MatrixCanvas.Displayed(Find("slCurveValue5"))||TargetValue("slCurveValue5")!=40||TargetValue("slCurveX5")!=250||Find("slCurveValue0").ContextMenuStrip==null)throw new InvalidOperationException("Open loop throttle");
