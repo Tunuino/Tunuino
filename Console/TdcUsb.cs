@@ -75,8 +75,10 @@ internal sealed partial class StartWindow
             throw new InvalidOperationException("CBR1000RR · 0.1.15");
     }
 
-    static bool PassiveWheel(int system)=>system is 35 or 45 or 62 or 65 or 42 or 71 or 73 or 82 or 11 or 12 or 55 or 69 or 20 or 39 or 95 or 96 or 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
+    static bool PassiveWheel(int system)=>system is 52 or 53 or 54 or 64 or 35 or 45 or 62 or 65 or 42 or 71 or 73 or 82 or 11 or 12 or 55 or 69 or 20 or 39 or 95 or 96 or 2 or 33 or 44 or 51 or 28 or 29 or 32 or 43 or 50 or 70 or 93;
     static void CheckWheelFirmware(int system,Version version){
+        if(system is 52 or 53 or 54 or 64 && version<new Version(0,1,24))
+            throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.24");
         if(system is 35 or 45 or 62 or 65 && version<new Version(0,1,23))
             throw new InvalidOperationException(Trigger_decs[system]+" · Proteus ≥ 0.1.23");
         if(system is 42 or 71 or 73 or 82 && version<new Version(0,1,22))
@@ -148,6 +150,10 @@ internal sealed partial class StartWindow
                 if(h!=0)throw new InvalidOperationException(Trigger_decs[system]+" · TRIGGER only");
                 if(system==35 && p is not (7 or 8))throw new InvalidOperationException("Jeep YJ · VR1/VR2");
                 return Request(p,0,system switch {35=>154,45=>155,62=>156,_=>157},255);
+            }
+            if(system is 52 or 53 or 54 or 64){
+                if(h!=0)throw new InvalidOperationException(Trigger_decs[system]+" · TRIGGER only");
+                return Request(p,0,system switch {52=>158,53=>159,54=>160,_=>161},255);
             }
             if(system==73){
                 if(h!=0)throw new InvalidOperationException("Rover V8 · TRIGGER only");
@@ -285,6 +291,13 @@ internal sealed partial class StartWindow
             CheckWheelFirmware(s,new Version(0,1,19));
         }
         var crankOnly=new string[8];
+        foreach(var (s,id) in new[]{(52,158),(53,159),(54,160),(64,161)}){
+            Reject(()=>CheckWheelFirmware(s,new Version(0,1,23)));
+            CheckWheelFirmware(s,new Version(0,1,24));
+            Reject(()=>TdcKey(s,0,0,0,0,4,pins));
+            if(!TdcKey(s,0,0,0,0,4,crankOnly).SequenceEqual(new byte[]{84,78,84,82,1,0,(byte)id,255}))
+                throw new InvalidDataException("Trigger 0.1.24");
+        }
         foreach(var (s,id) in new[]{(35,154),(45,155),(62,156),(65,157)}){
             Reject(()=>CheckWheelFirmware(s,new Version(0,1,22)));
             CheckWheelFirmware(s,new Version(0,1,23));
@@ -406,8 +419,8 @@ internal sealed partial class StartWindow
                     if(system==2)pattern+=" · "+Number("trCount")+"-"+Number("trMissing")+" · "+Trigger_homes[Pick("trHome")];
                     if(system is 11 or 12)pattern+=" · "+T("Cam on TRIGGER","Cames em TRIGGER","Nockenwelle an TRIGGER");
                     if(system==62)pattern+=" · QR25 (16 × 2)";
-                    if(system is 35 or 62 or 65)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
-                    if(system is 45 or 73 or 55 or 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
+                    if(system is 52 or 53 or 54 or 35 or 62 or 65)pattern+=" · "+T("RPM only","Só RPM","Nur Drehzahl");
+                    if(system is 64 or 45 or 73 or 55 or 20 or 39 or 95 or 96 or 28 or 44 or 51)pattern+=" · "+T("Crank only","Só cambota","Nur Kurbelwelle");
                     if(system is 71 or 82 or 50 or 69 or 70 or 93)pattern+=" · "+T("Symmetric + 1 cam pulse","Simétrico + 1 impulso de cames","Symmetrisch + 1 Nockenwellenimpuls");
                 }
                 if(system==19)pattern+=" · TFI Signature PIP · "+(key[6]==39?"6":"8")+" cyl";
