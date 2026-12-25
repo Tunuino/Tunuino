@@ -8,11 +8,14 @@ internal sealed partial class ProteusUsb
     internal static Tdc ParseTdc(Identity board,byte[] packet)
     {
         if(packet.Length!=BodySize+6 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=BodySize)
-            throw new InvalidDataException();
+            throw new InvalidDataException("TDC · USB frame length");
         var body=packet.AsSpan(2,BodySize);
-        if(!body.StartsWith("TNNOTE01"u8) || FrameworkApi.ToHexString(body[8..20])!=board.Serial ||
-           Crc(body)!=BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(BodySize+2)) ||
-           body[36..].ContainsAnyExcept((byte)0)) throw new InvalidDataException("TDC response rejected");
+        if(Crc(body)!=BinaryPrimitives.ReadUInt32BigEndian(packet.AsSpan(BodySize+2)))
+            throw new InvalidDataException("TDC · USB CRC");
+        if(FrameworkApi.ToHexString(body[8..20])!=board.Serial)throw new InvalidDataException("TDC · ECU ID");
+        if(body.StartsWith("TNERROR1"u8))throw new InvalidDataException("ECU · TNERROR1 · FW "+board.Firmware);
+        if(!body.StartsWith("TNNOTE01"u8))throw new InvalidDataException("TDC · USB command");
+        if(body[36..].ContainsAnyExcept((byte)0))throw new InvalidDataException("TDC · Unexpected trailing data");
         uint revision=BinaryPrimitives.ReadUInt32LittleEndian(body[20..]);
         // Output Config may be the first record committed to the shared journal.
         if(revision!=0 && Version.TryParse(board.Firmware,out var fw) && fw>=new Version(0,1,42) &&
@@ -76,7 +79,11 @@ internal sealed partial class ProteusUsb
                     BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(20),write.Revision);
                     write.Payload.CopyTo(request,24);
                 }
-                return ParseTdc(board,Query(connection,request,BodySize+6,6000));
+                try{return ParseTdc(board,Query(connection,request,BodySize+6,6000));}
+                catch(Exception ex)when(ex is IOException or InvalidDataException or TimeoutException){
+                    string step=write!=null?"TNTDPUT1":edit==null?"TNTDGET1":"TNTDGET1 · Verify";
+                    throw new IOException(step+" · "+ex.Message,ex);
+                }
             }
             if(edit==null) return Exchange(null);
             if(!edit.Payload.AsSpan(0,8).SequenceEqual(key)) throw new InvalidDataException();
@@ -341,6 +348,9 @@ internal sealed partial class StartWindow
         Array.Clear(body,24,12);
         var shared=ProteusUsb.ParseTdc(new ProteusUsb.Identity("0.1.42",board.Serial),ProteusUsb.Frame(body));
         if(shared.Revision!=1 || shared.Payload.Any(b=>b!=0))throw new InvalidDataException("Output-only revision");
+        "TNERROR1"u8.CopyTo(body);
+        try{ProteusUsb.ParseTdc(board,ProteusUsb.Frame(body));throw new Exception("TDC error accepted");}
+        catch(InvalidDataException ex)when(ex.Message.Contains("TNERROR1")){}
         packet[32]^=1;
         try{ProteusUsb.ParseTdc(board,packet);}catch(InvalidDataException){return;}
         throw new InvalidDataException("TDC CRC");
