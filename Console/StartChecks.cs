@@ -2296,6 +2296,13 @@ internal static class StartChecks
                 Capture(form,Path.Combine(directory,"mini-script.png"));
                 VisitMath(10);
                 if(Find("mcName").Text!=""||form.Controls.Find("mcScript",true).Length!=0)throw new InvalidOperationException("Math isolation");
+                FilterPick("mcFunction").SelectedIndex=1;
+                if(Find("mcScript").Text.Contains("RTDATA.RPM > 10"))throw new InvalidOperationException("Script draft isolation");
+                Find("mcScript").Text="return 42";
+                VisitMath(1);
+                if(!Find("mcScript").Text.Contains("RTDATA.RPM > 10"))throw new InvalidOperationException("Channel 1 draft restoration");
+                VisitMath(10);
+                if(Find("mcScript").Text!="return 42")throw new InvalidOperationException("Channel 10 draft restoration");
                 VisitMath(11);
                 if(Find("bb0State").Visible)throw new InvalidOperationException("Disabled bits");
                 FilterPick("bbEnable").SelectedIndex=1;

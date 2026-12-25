@@ -841,10 +841,19 @@ internal sealed partial class StartWindow : Form
         void SelectMath(){
             int next=tree.SelectedNode?.Parent==mathGroup?tree.SelectedNode.Index+1:0;
             if(next==selectedMath)return;
-            recentEditors.Park(mathHost,selectedMath);
+            if(selectedMath is >=1 and <=10 && next is >=1 and <=10 && mathHost.Controls[0].Tag is Action<int> bind){
+                bind(next);
+                selectedMath=next;
+                return;
+            }
+            recentEditors.Park(mathHost,selectedMath<=10?1:selectedMath);
             selectedMath=next;
             ShowPage(mathHost,next!=0);
-            if(next==0 || recentEditors.Restore(mathHost,next))return;
+            if(next==0)return;
+            if(recentEditors.Restore(mathHost,next<=10?1:next)){
+                if(next<=10&&mathHost.Controls[0].Tag is Action<int> restore)restore(next);
+                return;
+            }
             var content=OpenBoostPage(mathIndex:next);
             mathHost.Controls.Add(content);
             content.Visible=true;

@@ -228,7 +228,7 @@ internal sealed partial class StartWindow
             return data[key]=n;
         }
         bool bindingChannel=false;
-        var reloadFields=canInput>0||canOutput>0||analogInput>0||canTool>0||internalIndex is >=1 and <=24?new List<Action>():null;
+        var reloadFields=mathIndex is >=1 and <=10||canInput>0||canOutput>0||analogInput>0||canTool>0||internalIndex is >=1 and <=24?new List<Action>():null;
         ChannelSelector ChannelPick(Panel row,string key,string[] options){
             var box=new ChannelSelector{Name=key,DropDownStyle=ComboBoxStyle.DropDownList,
                 Left=scriptPage==2?244:200,Width=415};
@@ -1429,7 +1429,8 @@ internal sealed partial class StartWindow
         }else if(mathIndex>0){
             void MathText(string label,string id){
                 var field=new TextBox{Name=id,Left=200,Width=130,Text=model.Labels.GetValueOrDefault(id,"")};
-                field.TextChanged+=(_,_)=>{model.Labels[id]=field.Text;Save();};
+                reloadFields?.Add(()=>field.Text=model.Labels.GetValueOrDefault(id,""));
+                field.TextChanged+=(_,_)=>{if(bindingChannel)return;model.Labels[id]=field.Text;Save();};
                 Row(label).Controls.Add(field);
             }
             TextBox MathSource(Panel row,string id,string initial,int x=200,int width=210){
@@ -1440,12 +1441,14 @@ internal sealed partial class StartWindow
                         field.Text=channel;model.Labels[id]=channel;Save();
                     }
                 };
+                reloadFields?.Add(()=>field.Text=model.Labels.GetValueOrDefault(id,initial));
                 row.Controls.AddRange([field,choose]);
                 return field;
             }
-            void RefreshOnChange(ComboBox selector)=>selector.SelectedIndexChanged+=(_,_)=>Arrange();
+            void RefreshOnChange(ComboBox selector)=>selector.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel)Arrange();};
             if(mathIndex<=10){
                 Section(heading);
+                var mathTitle=groups[^1].box.Controls.OfType<Label>().First();
                 MathText("Name","mcName");MathText("Unit","mcUnit");
                 Pick(Row("Output Resolution"),"mcResolution",1,"1 (-32768 to 32767)","0.1 (-3276.8 to 3276.7)","0.01 (-327.68 to 327.67)","0.001 (-32.768 to 32.767)").Width=205;
                 Cell(Row("Smoothing Alpha","%"),"mcAlpha",0,1,0,100);
@@ -1457,12 +1460,23 @@ internal sealed partial class StartWindow
                 parentBox.Controls.Add(editor);
                 parentBox.Resize+=(_,_)=>editor.Width=Math.Max(650,parentBox.Width-24);
                 groups[^1].fields.Add((editor,()=>true));
+                // Retain undo, selection and uncompiled drafts per channel.
+                var scripts=new Dictionary<int,Panel>();
+                editor.Disposed+=(_,_)=>{
+                    foreach(var panel in scripts.Values)if(!panel.IsDisposed)panel.Dispose();
+                };
                 void EnsureScript(){
-                    if(formula.SelectedIndex==1&&!editor.HasChildren)
-                        BuildMathEditor(editor,model.Labels,Save,()=>status.Text==offline);
+                    if(formula.SelectedIndex!=1||editor.HasChildren)return;
+                    if(!scripts.TryGetValue(mathIndex,out var panel)){
+                        int owner=mathIndex;
+                        panel=new Panel{Size=editor.ClientSize,Dock=DockStyle.Fill,BackColor=editor.BackColor};
+                        scripts.Add(owner,panel);
+                        BuildMathEditor(panel,model.Labels,()=>{if(owner==mathIndex&&!bindingChannel)Save();},()=>owner==mathIndex&&status.Text==offline);
+                    }
+                    editor.Controls.Add(panel);
                 }
                 EnsureScript();
-                formula.SelectedIndexChanged+=(_,_)=>{EnsureScript();Arrange();};
+                formula.SelectedIndexChanged+=(_,_)=>{if(!bindingChannel){EnsureScript();Arrange();}};
                 void Term(char letter){
                     var key="mc"+letter;
                     Section("Term "+letter,()=>letter<='B'||formula.SelectedIndex==1||formulas[formula.SelectedIndex].Contains(letter));
@@ -1472,6 +1486,14 @@ internal sealed partial class StartWindow
                     MathSource(Row("Variable "+letter,"",()=>type.SelectedIndex==1),key+"Source","User table 1");
                 }
                 foreach(char letter in "ABCDE")Term(letter);
+                BindChannels(mathIndex,"math-channel",next=>{
+                    editor.Controls.Clear();
+                    mathIndex=next;
+                    page.Text=title.Text=mathTitle.Text=$"Math channel {next}";
+                    foreach(var reload in reloadFields!)reload();
+                    EnsureScript();
+                    Arrange();
+                });
             }else if(mathIndex<=13){
                 Section(heading);
                 var enableBits=Pick(Row("Enable"),"bbEnable",0,"Disabled","Enabled");
