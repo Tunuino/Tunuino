@@ -7,15 +7,15 @@ internal static class StartChecks
     internal static void Run(XElement start, string directory)
     {
         Directory.CreateDirectory(directory);
-        using(var probe=new StartWindow.SettingRow("Test","",false)){
+        using(var helpProbe=new StartWindow.SettingRow("Test","",false)){
             int clicks=0;
-            probe.SetHelp(176,StartWindow.HelpTopic.CanModules,()=>clicks++);
+            helpProbe.SetHelp(176,StartWindow.HelpTopic.CanModules,()=>clicks++);
             var click=typeof(StartWindow.SettingRow).GetMethod("OnMouseClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
-            void Hit(int x,MouseButtons button=MouseButtons.Left)=>click.Invoke(probe,new object[]{new MouseEventArgs(button,1,x,10,0)});
+            void Hit(int x,MouseButtons button=MouseButtons.Left)=>click.Invoke(helpProbe,new object[]{new MouseEventArgs(button,1,x,10,0)});
             Hit(175);Hit(185,MouseButtons.Right);Hit(185);
-            probe.MoveHelp(220);Hit(185);Hit(225);
-            probe.HideHelp();Hit(225);
-            if(clicks!=2||probe.HasInlineHelp)throw new InvalidOperationException("Inline help hit testing");
+            helpProbe.MoveHelp(220);Hit(185);Hit(225);
+            helpProbe.HideHelp();Hit(225);
+            if(clicks!=2||helpProbe.HasInlineHelp)throw new InvalidOperationException("Inline help hit testing");
         }
         var docs=FrameworkApi.Temp("Tunuino-Help-");
         try{

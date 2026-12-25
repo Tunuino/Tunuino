@@ -17,6 +17,9 @@ internal sealed partial class StartWindow
         return width;
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]
+    static extern bool ReadSystemFlag(uint action,uint parameter,out int enabled,uint flags);
+
     internal sealed class SettingRow : Panel
     {
         readonly string caption,unit;
@@ -245,10 +248,12 @@ internal sealed partial class StartWindow
             scroll.Controls.Add(box);
                 return box;
         }
+        const uint SpiGetScreenReader=0x0046;
+        bool inlineHelp=ReadSystemFlag(SpiGetScreenReader,0,out int reader,0)&&reader==0;
         void Help(Panel owner,int x,int y){
             var topic=extraIgnition>0?HelpTopic.ExtraIgnition:extraFuel>0?HelpTopic.ExtraFuel:lambdaTable?HelpTopic.Lambda:ignitionTable?HelpTopic.IgnitionSettings:fuelTable?HelpTopic.Injection:shutoffCylinders>0?HelpTopic.CylinderShutoff:testCylinders>0?HelpTopic.InjectionTest:waterMeth?HelpTopic.WaterMeth:tdcPulse?HelpTopic.TdcPulse:syncPulse?HelpTopic.SyncPulse:speedometer?HelpTopic.Speedometer:starterMotor?HelpTopic.StarterMotor:pumpPwm?HelpTopic.PumpPwm:pumpRelay?HelpTopic.PumpRelay:powerHold?HelpTopic.PowerHold:bsd||waterpump?HelpTopic.Bsd:alternator?HelpTopic.Alternator:airCon?HelpTopic.AirCon:egtSensors?HelpTopic.EgtSensors:accelerometer?HelpTopic.Accelerometer:analogInput>0?HelpTopic.AnalogInputs:pulseInput>0?HelpTopic.PulseInputs:lambdaSensors?HelpTopic.LambdaSensors:triggerHome?HelpTopic.TriggerHome:userTable>0?HelpTopic.UserTables:scriptPage>0?ScriptHelp[scriptPage-1]:mathIndex>13?HelpTopic.RateChange:mathIndex>10?HelpTopic.BitBuilder:mathIndex>0?HelpTopic.MathChannels:internalIndex>0?HelpTopic.InternalOutputs:filterCodes?HelpTopic.FilterCodes:sensorCalibration?HelpTopic.SensorCalibration:canOutput>0?HelpTopic.CanOutput:canInput>0?HelpTopic.CanInput:canTool==0?HelpTopic.CanAnalyzer:canTool>0?HelpTopic.CanTest:obdInput?HelpTopic.ObdInput:protocols?HelpTopic.CanProtocols:modules?HelpTopic.CanModules:canSettings?HelpTopic.CanSettings:targetSlip?HelpTopic.TargetSlip:tractionSetup?HelpTopic.TractionSetup:distanceCounters?HelpTopic.DistanceCounters:speedLimit?HelpTopic.SpeedLimit:sensorSetup?HelpTopic.SensorSetup:wheelSetup?HelpTopic.WheelSetup:speedGear?HelpTopic.SpeedGear:power?HelpTopic.PowerManagement:blip?HelpTopic.ThrottleBlip:shiftcut?HelpTopic.Shiftcut:rolling?HelpTopic.RollingLaunch:launch?HelpTopic.Launch:(power||antiLag)?HelpTopic.AntiLag:targetMode?HelpTopic.BoostTargets:solenoids?HelpTopic.BoostSolenoids:pid?HelpTopic.BoostPid:HelpTopic.OpenBoost;
             // Keep native links for assistive technology and secondary help targets.
-            if(owner is SettingRow row && y==0 && !row.HasInlineHelp && !SystemInformation.ScreenReader){
+            if(owner is SettingRow row && y==0 && !row.HasInlineHelp && inlineHelp){
                 row.SetHelp(x,topic,()=>OpenDocumentation(topic));
                 return;
             }
