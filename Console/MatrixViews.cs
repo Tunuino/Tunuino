@@ -17,6 +17,7 @@ internal sealed partial class StartWindow
         bool Inside(int v,int a,int b)=>v>=Math.Min(a,b)&&v<=Math.Max(a,b);
         bool Selected(int i)=>Inside(i%nx,first%nx,last%nx)&&Inside(i/nx,first/nx,last/nx);
         IEnumerable<int> Range()=>Enumerable.Range(0,matrix.Length).Where(Selected);
+        var tuned=new HashSet<int>();
         void RefreshValue(){
             int x=last%nx,y=ny-1-last/nx;
             value.Text=$"{revBreaks[x].Value:0.###} {horizontal()},  {throttleAxis[y].Value:0.###} {vertical()},  {matrix[last].Value:0.###} {title()}";
@@ -25,7 +26,7 @@ internal sealed partial class StartWindow
         void RefreshSelection(){
             RefreshValue();
             for(int i=0;i<matrix.Length;i++)
-                matrix[i].ForeColor=matrix[i].ReadOnly?Color.DarkRed:Selected(i)?Color.Blue:Color.FromArgb(30,34,41);
+                matrix[i].ForeColor=matrix[i].ReadOnly?Color.DarkRed:Selected(i)?Color.Blue:tuned.Contains(i)?Color.DarkMagenta:Color.FromArgb(30,34,41);
         }
         void SelectPoint(int i,bool extend){
             if(i<0)return;
@@ -121,14 +122,14 @@ internal sealed partial class StartWindow
         var v=Item("Interpolate vertical (V)",()=>Interpolate(false));
         var pin=Item("Lock cells",()=>Lock(true));
         var unpin=Item("Unlock cells",()=>Lock(false));
-        Item("Clear tuned markers");
+        var clearTuned=Item("Clear tuned markers");
         Item("Extended RT items");
         Toggle("Wire surface (less colors)",false,b=>surface.Wire=b);
         Item("Force Follow (CTRL)");
         Toggle("Enable full rotation",full,b=>{full=b;if(!b)surface.Angle=FrameworkApi.Clamp(surface.Angle,-1.45f,1.45f);});
         Toggle("Inverted load axis",false,b=>surface.Invert=b);
-        Item("Live autotune settings");
-        if(prefix=="fuelVE")Item("Enable live auto tune with T");
+        if(prefix=="fuelVE")BindAutoTune(graph,menu,clearTuned,matrix,revBreaks,throttleAxis,(i,extend)=>SelectPoint(i,extend),RefreshSelection,tuned);
+        else Item("Live autotune settings");
         Toggle("Show debug",false,b=>surface.DebugView=b);
         Item("Value traceline");
         menu.Opening+=(_,_)=>{
