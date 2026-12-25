@@ -514,7 +514,11 @@ internal static class StartChecks
                 SelectSetting("extraIgnition1Mode",0);SelectSetting("extraIgnition1Ramp",0);
                 eiGroup.Collapse();tree.Nodes[14].Collapse();
                 tree.SelectedNode=beforeOutputTest;Application.DoEvents();
-                if(!scope.IsDisposed)throw new InvalidOperationException("Scope release");Application.DoEvents();
+                tree.SelectedNode=tree.Nodes[13].Nodes[5];Application.DoEvents();
+                if(Find("scopePlot")!=scope||!scope.Visible||scope.Frames!=0||hist.Maximum!=0||
+                    scope.Combined||scope.Channels.Any(on=>!on))
+                    throw new InvalidOperationException("Scope reentry");
+                tree.SelectedNode=beforeOutputTest;Application.DoEvents();
                 tree.Nodes[13].Collapse();
             }
             ((ComboBox)Find("count")).SelectedIndex=5;
