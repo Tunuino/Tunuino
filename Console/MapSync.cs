@@ -12,21 +12,35 @@ internal sealed partial class ProteusUsb
            !b[25..].SequenceEqual(data))throw new IOException("Map sync · USB / ECU");
         return !ram;
     }
+    internal TuneRecord SyncRead(Identity board,int id){
+        if(id<3)return TuneTransfer(board,id);
+        lock(gate){
+            var state=Poll();
+            if(state.Board!=board||port==null||RequiresUnlock(state.Access)||!Version.TryParse(board.Firmware,out var v)||v<new Version(0,1,55)||id>4)
+                throw new IOException("USB · Proteus 0.1.55+");
+            byte[] request=new byte[BodySize];
+            "TNESGET1"u8.CopyTo(request);
+            FrameworkApi.FromHexString(board.Serial).CopyTo(request,8);request[24]=(byte)id;
+            return DecodeTune(board,id,Query(port,request,BodySize+6,6000));
+        }
+    }
     internal bool SyncMap(Identity board,int id,byte[] baseline,byte[] data,bool commit){
         lock(gate){
-            var record=TuneTransfer(board,id);
+            var record=SyncRead(board,id);
             // Revision is common to all maps. Check this map before adopting
             // a new revision caused by another table or companion setting.
             if(port==null||paused||!record.Data.SequenceEqual(baseline)||data.Length!=BodySize-25)
                 throw new IOException("Map conflict · Ctrl+R / Ctrl+S");
             byte[] request=new byte[BodySize];
-            if(commit)"TNSMSAV1"u8.CopyTo(request);else "TNSMSET1"u8.CopyTo(request);
+            if(id>=3){
+                if(commit)"TNESSAV1"u8.CopyTo(request);else "TNESSET1"u8.CopyTo(request);
+            }else if(commit)"TNSMSAV1"u8.CopyTo(request);else "TNSMSET1"u8.CopyTo(request);
             FrameworkApi.FromHexString(board.Serial).CopyTo(request,8);
             BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(20),record.Revision);
             request[24]=(byte)id;data.CopyTo(request,25);
             var reply=Query(port,request,BodySize+6,8000);
             if(!SyncReply(board,id,reply,data))return false;
-            var verify=TuneTransfer(board,id);
+            var verify=SyncRead(board,id);
             if(verify.Revision!=BinaryPrimitives.ReadUInt32LittleEndian(reply.AsSpan(22))||!verify.Data.SequenceEqual(data))
                 throw new IOException("Flash readback");
             return true;
@@ -42,7 +56,7 @@ internal sealed partial class StartWindow
         internal long Changed,Retry;
         internal Action? Notify;
     }
-    private MapSession[] syncMaps=[new(),new(),new()];
+    private MapSession[] syncMaps=[new(),new(),new(),new(),new()];
     private ProteusUsb.Identity? syncBoard;
     private readonly System.Diagnostics.Stopwatch syncClock=System.Diagnostics.Stopwatch.StartNew();
     private System.Windows.Forms.Timer? syncTimer;
@@ -52,7 +66,7 @@ internal sealed partial class StartWindow
         syncBoard=board;
         foreach(var m in syncMaps){
             m.Baseline=m.Pending=m.Staged=null;
-            m.Conflict=m.Checking=m.Busy=false;
+            m.Conflict=m.Checking=m.Busy=false;m.Retry=0;
             m.Notify?.Invoke();
         }
         int epoch=++syncEpoch;
@@ -72,12 +86,13 @@ internal sealed partial class StartWindow
     }
     private int syncEpoch;
     private async Task CompareMaps(ProteusUsb.Identity board,int epoch){
-        for(int i=0;i<3;i++){
+        int size=Version.Parse(board.Firmware)>=new Version(0,1,55)?5:3;
+        for(int i=0;i<size;i++){
             if(epoch!=syncEpoch||IsDisposed||Flashing)return;
             var m=syncMaps[i];
             m.Checking=true;
             try{
-                var record=await Task.Run(()=>Usb.TuneTransfer(board,i));
+                var record=await Task.Run(()=>Usb.SyncRead(board,i));
                 if(epoch!=syncEpoch||IsDisposed)return;
                 m.Baseline=record.Data;
             }catch(Exception){if(epoch==syncEpoch)m.Conflict=true;}
@@ -88,7 +103,7 @@ internal sealed partial class StartWindow
         var board=syncBoard;
         if(board==null||Flashing||target!=board||IsDisposed||syncMaps.Any(m=>m.Busy))return;
         int epoch=syncEpoch;
-        for(int id=0;id<3;id++){
+        for(int id=0;id<syncMaps.Length;id++){
             var m=syncMaps[id];
             var data=m.Pending;var baseline=m.Baseline;
             long now=syncClock.ElapsedMilliseconds;

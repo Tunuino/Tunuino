@@ -121,7 +121,11 @@ internal sealed partial class StartWindow
             for(int k=0;k<2;k++)for(int i=0;i<30;i++)
                 grids[k][i%2,i/2].Value=i<values[k].Length?values[k][i].ToString("0.###"):null;
         }
-        if(sensorDraft!=null)LoadData(sensorDraft);
+        var sync=syncMaps[4];
+        bool automatic=syncBoard!=null&&Version.Parse(syncBoard.Firmware)>=new Version(0,1,55);
+        var initial=automatic?(sync.Pending??sync.Baseline):null;
+        if(initial!=null&&initial[0]!=0)LoadData(initial.Take(256).ToArray());
+        else if(sensorDraft!=null)LoadData(sensorDraft);
         decimal[] Points(DataGridView grid){
             grid.EndEdit();
             var points=new List<decimal>();
@@ -156,6 +160,10 @@ internal sealed partial class StartWindow
                 if(target!=board||Flashing)throw new IOException("USB");
                 bool empty=result.Data.All(b=>b==0);
                 if(!empty){LoadData(result.Data);sensorDraft=result.Data;}
+                if(automatic&&!empty){
+                    sync.Baseline=new byte[2031];result.Data.CopyTo(sync.Baseline,0);
+                    sync.Conflict=false;
+                }
                 source=board;last=result;
                 string m=(result.Flags&5)==0?$"{result.Pa/1000m:0.000} kPa":"—";
                 string l=(result.Flags&6)==0?$"{result.Milli/1000m:0.000}":"—";
@@ -166,6 +174,36 @@ internal sealed partial class StartWindow
         }
         read.Click+=async(_,_)=>await Transfer(false);
         write.Click+=async(_,_)=>await Transfer(true);
+        if(automatic){
+            var originalBoard=syncBoard;
+            bool follow=initial!=null&&initial[0]!=0;
+            void Notify(){
+                if(form.IsDisposed)return;
+                if(syncBoard!=originalBoard||sync.Conflict){follow=false;status.Text="USB · Sync paused";return;}
+                read.Enabled=write.Enabled=!sync.Busy&&sync.Pending==null;
+                if(!follow)return;
+                status.Text=sync.Pending==null?"ECU · Flash verified · Auto sync":sync.Staged==sync.Pending?"ECU · RAM · Flash pending":"USB · Pending…";
+            }
+            void Queue(){
+                if(!follow||busy||syncBoard!=originalBoard||sync.Conflict||sync.Baseline==null)return;
+                try{
+                    byte[] data=Collect();
+                    var engine=syncMaps[3].Pending??syncMaps[3].Baseline;
+                    if(engine!=null&&engine[196]!=0&&(engine[196]==data[4]+1||engine[196]==data[5]+1))
+                        throw new InvalidDataException("TPS ≠ MAP / λ");
+                    sensorDraft=data;
+                    sync.Pending=new byte[2031];data.CopyTo(sync.Pending,0);
+                    sync.Changed=syncClock.ElapsedMilliseconds;sync.Retry=0;
+                    Notify();
+                }catch(Exception ex){sync.Pending=null;status.Text=ex.Message;}
+            }
+            foreach(var box in new[]{map,lambda,rail})box.SelectionChangeCommitted+=(_,_)=>Queue();
+            foreach(var table in grids)table.CellEndEdit+=(_,_)=>Queue();
+            sync.Notify+=Notify;
+            form.Disposed+=(_,_)=>sync.Notify-=Notify;
+            Notify();
+            if(follow){local.Text=T("Close","Fechar");write.Enabled=false;}
+        }
         form.ShowDialog(this);
     }
     internal static void VerifySensorProfile(){

@@ -109,7 +109,7 @@ internal sealed partial class StartWindow
         var groups=ChannelGroups.GroupBy(x=>x.Value).ToDictionary(g=>g.Key,g=>g.Select(v=>v.Key).ToArray());
         groups["Proteus F4"]=Enumerable.Range(1,11).Select(i=>$"AV{i} (V)").Concat(Enumerable.Range(1,4).Select(i=>$"AT{i} (Ω)")).Concat(new[]{"KN1 (V)","KN2 (V)"}).ToArray();
         string[] rawChannels=groups["Proteus F4"];
-        groups["Proteus F4"]=rawChannels.Concat(new[]{"MAP (kPa)","Lambda"}).ToArray();
+        groups["Proteus F4"]=rawChannels.Concat(new[]{"MAP (kPa)","Lambda","Coolant temp (°C)","Intake air temp (°C)","Throttle position (%)"}).ToArray();
         string[] all=groups.Values.SelectMany(x=>x).Distinct().ToArray();
         var defaults=new Dictionary<string,string[]>{
             ["General Tuning"]=["RPM","MAP (kPa)","Throttle position (%)","Lambda","Coolant temp (°C)","Total fuel trim (%)","Fuel pulse primary (ms)","Fuel duty primary (%)","Ignition angle (BTDC)","Battery voltage (V)","Lost sync count"],
@@ -492,9 +492,10 @@ internal sealed partial class StartWindow
         void Toggle(){pausedLog=!pausedLog;if(!pausedLog)ClearRange();top.Invalidate();}
         void Zoom(int n){zoom=Math.Max(1,Math.Min(32,n));body.Invalidate();top.Invalidate();}
         string[] legacy=all.Where(k=>k is "RPM" or "Battery voltage (V)" or "Baro pressure (kPa)" or "Lost sync count").Concat(rawChannels).Distinct().ToArray();
-        string[] columns=legacy.Concat(new[]{"MAP (kPa)","Lambda"}).ToArray();
+        string[] previousColumns=legacy.Concat(new[]{"MAP (kPa)","Lambda"}).ToArray();
+        string[] columns=previousColumns.Concat(new[]{"Coolant temp (°C)","Intake air temp (°C)","Throttle position (%)"}).ToArray();
         string Csv(LivePoint point)=>point.Seconds.ToString("F3",CultureInfo.InvariantCulture)+","+string.Join(",",columns.Select(k=>point.Data.TryGetValue(k,out double n)?n.ToString(CultureInfo.InvariantCulture):""));
-        string Header(bool old=false)=>"Time (s),"+string.Join(",",(old?legacy:columns).Select(k=>"\""+k.Replace("\"","\"\"")+"\""));
+        string Header(bool old=false,bool previous=false)=>"Time (s),"+string.Join(",",(old?legacy:previous?previousColumns:columns).Select(k=>"\""+k.Replace("\"","\"\"")+"\""));
         StreamWriter? NewLog(){
             using var box=new SaveFileDialog{Filter="CSV (*.csv)|*.csv",DefaultExt="csv",FileName="Tunuino-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".csv"};
             if(box.ShowDialog(this)!=DialogResult.OK)return null;
@@ -516,7 +517,7 @@ internal sealed partial class StartWindow
         LivePoint[] ParseLog(IEnumerable<string> lines){
             using var reader=lines.GetEnumerator();
             if(!reader.MoveNext())throw new InvalidDataException("Empty log");
-            var fields=reader.Current==Header(true)?legacy:columns;
+            var fields=reader.Current==Header(true)?legacy:reader.Current==Header(false,true)?previousColumns:columns;
             if(fields==columns&&reader.Current!=Header())throw new InvalidDataException("Expected a Tunuino CSV log.");
             var list=new List<LivePoint>();
             while(reader.MoveNext()){

@@ -3,10 +3,14 @@ namespace Tunuino;
 internal sealed partial class ProteusUsb
 {
     internal record TuneSample(uint Time,int Status,int Rpm,int Pa,int Lambda,int Target,int Trim,int Row,int Column,int BaseVe,uint Fingerprint){
+        internal int Valid,Clt,Iat,Tps;
         internal int Invalid {get;init;}=7;
         internal int LivePa {get;init;}
         internal int LiveLambda {get;init;}
         internal void Display(Dictionary<string,double> data){
+            if((Valid&1)!=0)data["Coolant temp (°C)"]=Clt/10d;
+            if((Valid&2)!=0)data["Intake air temp (°C)"]=Iat/10d;
+            if((Valid&4)!=0)data["Throttle position (%)"]=Tps/10d;
             if((Invalid&5)==0)data["MAP (kPa)"]=LivePa/1000d;
             if((Invalid&6)==0)data["Lambda"]=LiveLambda/1000d;
         }
@@ -25,6 +29,12 @@ internal sealed partial class ProteusUsb
            ((flags&5)==0 && (pa<1||pa>2000000))||((flags&6)==0 && (lambda<100||lambda>5000))||
            (p.Status==0&&(flags!=0||pa!=p.Pa||lambda!=p.Lambda)))
             throw new InvalidDataException("AutoTune · WB01 sample mismatch");
+        if(Version.Parse(board.Firmware)>=new Version(0,1,55)){
+            if(!b.Slice(100,4).SequenceEqual("ES01"u8)||I(104) is <0 or >7||
+               I(108) is < -1000 or >3000||I(112) is < -1000 or >3000||I(116) is <0 or >1000)
+                throw new InvalidDataException("ES01 live");
+            p.Valid=I(104);p.Clt=I(108);p.Iat=I(112);p.Tps=I(116);
+        }
         return p with{Invalid=flags,LivePa=pa,LiveLambda=lambda};
     }
     internal TuneSample? AutoSample(Identity board){

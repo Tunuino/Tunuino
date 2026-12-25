@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 namespace Tunuino;
 
 internal sealed partial class StartWindow
@@ -74,7 +75,8 @@ internal sealed partial class StartWindow
         Row(basic,0,L("typeEngine"),type);
         Row(basic,1,L("count"),count);
         Row(basic,2,L("displacement"),cc,"cc");
-        Row(basic,3,L("crank"),Number("rpm",300,65535),"rpm");
+        var crank=Number("rpm",300,65535);
+        Row(basic,3,L("crank"),crank,"rpm");
         var convert = new Button { Text=L("convert"), Bounds=new Rectangle(385,79,158,25),
             FlatStyle=FlatStyle.Flat, BackColor=Color.FromArgb(54,54,58) };
         basic.Controls.Add(convert);
@@ -117,6 +119,8 @@ internal sealed partial class StartWindow
         int N()=>count.SelectedIndex+1;
         int Cycle()=>type.SelectedIndex==1 ? 360 : 720;
         bool angleError=false;
+        var transfer=Section("engine");
+        transfer.Controls.OfType<Label>().First().Text="Proteus v0.7 · USB";
         void LayoutSections()
         {
             int scale(int size)=>page.LogicalToDeviceUnits(size);
@@ -127,7 +131,7 @@ internal sealed partial class StartWindow
                 box.SetBounds(scale(12)+page.AutoScrollPosition.X,top,width,scale(height));
                 top+=scale(height+5);
             }
-            Place(basic,144);
+            Place(basic,144);Place(transfer,82);
             Place(firing,32+28*N());
             Place(timing,60+(mode.SelectedIndex==1?28*N():0)+(angleError?34:0));
         }
@@ -191,6 +195,99 @@ internal sealed partial class StartWindow
         mode.SelectedIndexChanged += (_,_)=>RefreshRows();
         // Apply final bounds before the page is shown; only model changes affect row visibility.
         page.ClientSizeChanged += (_,_)=> LayoutSections();
+        var session=syncMaps[3];
+        byte[] curves=new byte[2031];
+        bool loading=false,linked=false;
+        var info=Caption("USB · 0.1.55+",12,50,525,25);
+        transfer.Controls.Add(info);
+        Button SyncButton(string text,int x,int width){
+            var b=new Button{Text=text,Left=x,Top=22,Height=26,Width=width,FlatStyle=FlatStyle.Flat};
+            transfer.Controls.Add(b);return b;
+        }
+        var sensors=SyncButton("CLT / IAT / TPS",12,135);
+        var wbButton=SyncButton("MAP / Lambda",154,128);
+        var read=SyncButton("ECU → PC",289,109);
+        var write=SyncButton("PC → ECU",405,109);
+        byte[] CaptureEngine(){
+            var b=(byte[])curves.Clone();
+            "ES01"u8.CopyTo(b);
+            var plan=ProteusUsb.CylinderPlan(type.SelectedIndex,cylinders.Take(N()).Select(c=>c.SelectedIndex+1).ToArray(),
+                mode.SelectedIndex==0?null:angles.Take(N()).Select(a=>a.Value).ToArray());
+            if(plan.Length!=63)throw new InvalidDataException("2/4 stroke · Firing order / TDC");
+            plan.CopyTo(b,4);
+            ProfilePut(b,68,(int)displacement);ProfilePut(b,72,(int)crank.Value);
+            CheckEngineProfile(b);
+            return b;
+        }
+        void UpdateEngine(){
+            linked=false;read.Enabled=write.Enabled=false;
+            var baseline=session.Baseline;
+            if(syncBoard==null||baseline==null){
+                info.Text=session.Conflict?"USB · Read failed":"USB · Proteus 0.1.55+";return;
+            }
+            read.Enabled=!session.Busy&&!session.Checking&&baseline[0]!=0&&session.Staged==null&&session.Pending==null;
+            write.Enabled=!session.Busy&&!session.Checking;
+            if(session.Conflict){info.Text="ECU · Sync paused · Check inputs / engine stopped · Reconnect";return;}
+            try{
+                if(!CaptureEngine().SequenceEqual(session.Pending??baseline)){
+                    info.Text=baseline[0]==0?"ECU · Empty · PC → ECU":"PC ≠ ECU · Select direction";return;
+                }
+                linked=true;
+                info.Text=session.Pending==null?"ECU · Flash verified · Auto sync":session.Staged==session.Pending?"ECU · RAM · Flash pending":"USB · Pending…";
+            }catch(Exception ex){info.Text=ex.Message;}
+        }
+        void QueueEngine(){
+            if(!linked||loading||changing||resetting||syncBoard==null||session.Conflict)return;
+            try{
+                session.Pending=CaptureEngine();
+                session.Changed=syncClock.ElapsedMilliseconds;session.Retry=0;
+                info.Text="USB · Pending…";
+            }catch(Exception ex){session.Pending=null;info.Text=ex.Message;}
+        }
+        void Changed(object? sender,EventArgs args){if(page.Visible)QueueEngine();}
+        foreach(var c in cylinders.Concat(new[]{type,count,mode}))c.SelectedIndexChanged+=Changed;
+        foreach(var c in angles.Concat(new[]{cc,crank}))c.ValueChanged+=Changed;
+        sensors.Click+=(_,_)=>{
+            try{EditEngineSensors(CaptureEngine(),next=>{curves=next;QueueEngine();UpdateEngine();});}
+            catch(Exception ex){info.Text=ex.Message;}
+        };
+        wbButton.Click+=(_,_)=>SensorDialog(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="pt");
+        read.Click+=(_,_)=>{
+            var b=session.Baseline;
+            if(b==null||syncBoard==null||session.Busy||session.Pending!=null)return;
+            try{
+                CheckEngineProfile(b);
+                if(MessageBox.Show(this,syncBoard.Serial+" · ECU → PC · Engine + CLT/IAT/TPS?","Proteus",MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||session.Baseline!=b)return;
+                loading=true;
+                type.SelectedIndex=b[4];count.SelectedIndex=b[5]-1;mode.SelectedIndex=b[6];
+                ResetOrder();resetting=true;
+                for(int i=0;i<N();i++){
+                    cylinders[i].SelectedIndex=b[7+i]-1;
+                    if(b[6]==1)angles[i].Value=ProfileInt(b,19+4*i)/100m;
+                }
+                displacement=ProfileInt(b,68);Volume();crank.Value=ProfileInt(b,72);
+                curves=(byte[])b.Clone();RefreshRows();
+                UpdateEngine();
+            }catch(Exception ex){info.Text=ex.Message;}
+            finally{resetting=false;loading=false;}
+        };
+        write.Click+=(_,_)=>{
+            var b=session.Baseline;
+            if(syncBoard==null||b==null||session.Busy)return;
+            try{
+                var next=CaptureEngine();
+                if(MessageBox.Show(this,syncBoard.Serial+" · PC → ECU · Engine + CLT/IAT/TPS?\n"+
+                    (b.Skip(76).Take(180).SequenceEqual(next.Skip(76).Take(180))?"":"Replace sensor curves?"),
+                    "Proteus",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||
+                    b!=session.Baseline||session.Busy)return;
+                session.Conflict=false;linked=true;QueueEngine();UpdateEngine();
+            }catch(Exception ex){info.Text=ex.Message;}
+        };
+        session.Notify+=UpdateEngine;
+        page.VisibleChanged+=(_,_)=>{if(page.Visible)UpdateEngine();};
+        page.Disposed+=(_,_)=>session.Notify-=UpdateEngine;
+        UpdateEngine();
         return page;
     }
 }
