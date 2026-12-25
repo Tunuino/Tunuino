@@ -38,6 +38,23 @@ jobs:
           Get-Content screens/navigation.txt
           foreach ($shot in 'calibration') { Write-Host ($shot + ' ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes("screens/$shot.png"))) }
           Write-Host ('START_PREVIEW ' + [Convert]::ToBase64String([IO.File]::ReadAllBytes('screens/en-start.png')))
+      - name: Check out navigation reference
+        if: contains(github.event.head_commit.message, '[compare-366]')
+        uses: actions/checkout@v4
+        with:
+          ref: ec03cb22533efa4c877fe96f73dc4ca86c40abf3
+          path: reference366
+          persist-credentials: false
+      - name: Measure 0.1.366 on the same Windows runner
+        if: contains(github.event.head_commit.message, '[compare-366]')
+        working-directory: reference366
+        run: |
+          Copy-Item ../Console/Assets/tunuino.ico Console/Assets/tunuino.ico
+          dotnet build Console/Tunuino.Console.csproj -c Release -p:Version=0.1.366 -o dist
+          if ($LASTEXITCODE) {throw 'Reference build failed'}
+          $app = Start-Process ./dist/Tunuino.exe -ArgumentList '--verify', 'screens' -Wait -PassThru
+          if ($app.ExitCode) {throw 'Reference verification failed'}
+          Get-Content screens/navigation.txt | ForEach-Object { 'BASE366 ' + ($_ -replace 'Paint completed','ReferencePaint') }
       - name: Build and verify Windows installer
         run: |
           $v = "0.1.$env:GITHUB_RUN_NUMBER"
