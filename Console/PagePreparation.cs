@@ -12,6 +12,7 @@ internal sealed partial class StartWindow
     sealed class PagePreparation : IDisposable
     {
         readonly Panel viewport;
+        readonly HashSet<Control> inactive;
         readonly Dictionary<TreeNode,Control> routes;
         readonly Stack<TreeNode> pending=new();
         readonly Stack<TreeNode> priority=new();
@@ -20,7 +21,8 @@ internal sealed partial class StartWindow
         readonly System.Windows.Forms.Timer timer=new(){Interval=16};
         TreeNode? current;
 
-        internal PagePreparation(Panel viewport,Dictionary<TreeNode,Control> routes,params TreeNode[] initial){
+        internal PagePreparation(Panel viewport,Dictionary<TreeNode,Control> routes,HashSet<Control> inactive,params TreeNode[] initial){
+            this.inactive=inactive;
             this.viewport=viewport;this.routes=routes;
             // Prepare already-mounted pages only. Explicit favourites come first.
             foreach(var pair in routes.Reverse())
@@ -76,7 +78,7 @@ internal sealed partial class StartWindow
                     continue;
                 }
                 var item=work.Pop();
-                if(item is EditorPanel {RequestedVisible:false}||item.IsDisposed||item.Disposing||item.Visible||current==null||!routes[current].Contains(item)&&item!=routes[current]||item is MatrixNumber {Column:not null})continue;
+                if(inactive.Contains(item)||item is EditorPanel {RequestedVisible:false}||item.IsDisposed||item.Disposing||item.Visible||current==null||!routes[current].Contains(item)&&item!=routes[current]||item is MatrixNumber {Column:not null})continue;
                 if(!item.IsHandleCreated){
                     _=item.Handle;
                     if(viewport.FindForm() is StartWindow start)start.PreparedHandles++;

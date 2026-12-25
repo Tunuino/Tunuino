@@ -4,6 +4,14 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
+    // Both injector pages live for the lifetime of the window. Keep idle
+    // preparation out of inactive sections and hidden numeric backing fields.
+    readonly HashSet<Control> inactiveInjectionControls=new();
+    void SetInjectionVisibility(Control control,bool visible){
+        if(visible)inactiveInjectionControls.Remove(control);
+        else inactiveInjectionControls.Add(control);
+        control.Visible=visible;
+    }
     internal int StagedLayouts {get;private set;}
     private Panel InjectionPage(bool secondary,Action<bool>? onStaging=null)
     {
@@ -91,14 +99,14 @@ internal sealed partial class StartWindow
                 foreach(var (fields,show) in rows) {
                     bool visible=show();
                     foreach(var c in fields){
-                        c.Visible=visible;
+                        SetInjectionVisibility(c,visible);
                         if(!visible)continue;
                         c.Top=top;
                         if(c is NumericUpDown)minimumWidth=Math.Max(minimumWidth,c.Right+10);
                     }
                     if(visible) top+=Math.Max(27,fields.Max(c=>c.Height)+3);
                 }
-                box.Visible=top>23;
+                SetInjectionVisibility(box,top>23);
                 if(top==23)continue;
                 box.SetBounds(10+scroll.AutoScrollPosition.X,y,Math.Max(LayoutWidth(),minimumWidth),top+6);
                 y+=box.Height+4;
@@ -164,15 +172,15 @@ internal sealed partial class StartWindow
                 int span=0;
                 foreach(var (fields,show) in source){
                     bool active=show();
-                    if(bands.TryGetValue(fields[0],out var band))band.Visible=active;
-                    foreach(var c in fields)c.Visible=active && c is not MatrixNumber {Band:not null};
+                    if(bands.TryGetValue(fields[0],out var band))SetInjectionVisibility(band,active);
+                    foreach(var c in fields)SetInjectionVisibility(c,active && c is not MatrixNumber {Band:not null});
                     if(!active)continue;
                     var label=fields[0];
                     var cells=fields.OfType<NumericUpDown>().ToArray();
                     bool pressure=cells.Any(c=>c.Name.Contains("deadP"));
                     bool axis=cells.Length==0 || cells[0].Name.Contains("deadV") || cells[0].Name.Contains("stageVolts")
                         || cells[0].Name.Contains("angleR") || cells[0].Name.Contains("flowP") || cells[0].Name.Contains("minV");
-                    label.Visible=pressure||axis||afr;
+                    SetInjectionVisibility(label,pressure||axis||afr);
                     label.SetBounds(axis?left:14,y,axis?Math.Max(200,span):left-18,22);
                     if(label is Label caption)caption.TextAlign=axis?ContentAlignment.MiddleCenter:ContentAlignment.MiddleRight;
                     if(axis && cells.Length>0)label.Top=y+24;

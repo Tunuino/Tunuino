@@ -3323,6 +3323,9 @@ internal static class StartChecks
             $"Reaction {name} n={times.Count} median={times[times.Count/2]:F2} p95={times[(int)Math.Ceiling(times.Count*.95)-1]:F2} max={times.Last():F2} over30={times.Count(t=>t>=30)} ms\n"));
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern uint MsgWaitForMultipleObjectsEx(uint count,IntPtr handles,uint timeout,uint mask,uint flags);
+
     // Offline verification only. A producer posts simulated samples and logs a
     // separate copy, while the actual VE editor saves to the disposable test tune.
     static void CheckLiveReaction(string directory,Form form,Control grid,NumericUpDown editor,NumericUpDown cell){
@@ -3384,7 +3387,9 @@ internal static class StartChecks
         while((!producer.IsCompleted||received<count)&&clock.ElapsedMilliseconds<15000){
             Application.DoEvents();
             if(producer.IsFaulted)break;
-            System.Threading.Thread.Sleep(1);
+            // Wait for posted WinForms messages instead of sleeping through them.
+            if(received<count)MsgWaitForMultipleObjectsEx(0,IntPtr.Zero,20,0x04FF,4);
+            else if(!producer.IsCompleted)producer.Wait(5);
         }
         producer.GetAwaiter().GetResult();
         if(received!=count||!painted.SetEquals(Enumerable.Range(0,count))||point.Value!=saved||corrections.Count!=20||cell.Value!=initial||!File.ReadLines(path).SequenceEqual(
