@@ -27,7 +27,7 @@ internal sealed partial class StartWindow : Form
     internal Action<string,long>? RecordPreparation;
     internal Action<long,long,int>? RecordStagedSwitch;
     internal static int StartupPage(int tick)=>tick switch{
-        2=>0,6=>1,10=>2,14=>3,18=>4,22=>5,23=>6,24=>7,_=>-1
+        2=>0,4=>8,6=>1,8=>9,10=>2,12=>10,14=>3,16=>11,18=>4,20=>12,22=>5,23=>6,24=>7,_=>-1
     };
     internal void WarmTable(int index)=>warmTable?.Invoke(index);
     int tableHits;
@@ -1006,10 +1006,10 @@ internal sealed partial class StartWindow : Form
             if(IsDisposed || !page.Visible || tree.SelectedNode!=home || RecentEditors.Objects(1)>7300 || RecentEditors.Objects(0)>7300)return;
             // The persistent editors are sized and mounted while the launch
             // panel covers the window. Do not select nodes or change availability.
-            if(index<0||index>7)return;
+            if(index<0||index>12)return;
             var timing=System.Diagnostics.Stopwatch.StartNew();
             if(index<3)EnsureTable(index);
-            Control host=index switch{3=>openBoost,4=>powerHost,5=>stagedPage,6=>editor,7=>igPage,_=>mainTables[index]};
+            Control host=index switch{3=>openBoost,4=>powerHost,5=>stagedPage,6=>editor,7=>igPage,8=>scopeHost,9=>protocolsPage,10=>modulesPage,11=>radios,12=>modesPage,_=>mainTables[index]};
             host.Bounds=workspace.ClientRectangle;
             preparingHost=true;
             try{
@@ -1020,7 +1020,7 @@ internal sealed partial class StartWindow : Form
                 try{host.Visible=false;}
                 finally{preparingHost=false;}
             }
-            RecordPreparation?.Invoke(index switch{3=>"Open loop Boost",4=>"Power management",5=>"Staged injection",6=>"Engine settings",7=>"Ignition settings",_=>"Main "+index},timing.ElapsedMilliseconds);
+            RecordPreparation?.Invoke(index switch{3=>"Open loop Boost",4=>"Power management",5=>"Staged injection",6=>"Engine settings",7=>"Ignition settings",8=>"F10",9=>"CAN Protocols",10=>"CAN Modules",11=>"Wireless settings",12=>"Output Modes",_=>"Main "+index},timing.ElapsedMilliseconds);
         };
         int tableKey=0, pumpKey=0;
         void ShowPage(Control panel,bool show){
