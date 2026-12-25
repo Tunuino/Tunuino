@@ -71,7 +71,7 @@ internal sealed partial class StartWindow
         var dock=new LiveSurface{Name="liveDock",Dock=DockStyle.Bottom};
         var top=new LiveSurface{Dock=DockStyle.Top,Height=27};
         var bottom=new LiveSurface{Dock=DockStyle.Bottom,Height=69};
-        var body=new LiveSurface{Dock=DockStyle.Fill,Name="liveBody"};
+        var body=new LiveSurface{Dock=DockStyle.Fill,Name="liveBody",BackColor=Color.FromArgb(36,36,39)};
         var bar=new HScrollBar{Dock=DockStyle.Bottom,Height=14,SmallChange=60};
         var grip=new LiveSurface{Dock=DockStyle.Top,Height=4,Cursor=Cursors.HSplit,BackColor=Color.FromArgb(60,60,65)};
         dock.Controls.AddRange([body,bar,top,bottom,grip]);
@@ -97,7 +97,7 @@ internal sealed partial class StartWindow
         groups["Proteus F4"]=Enumerable.Range(1,11).Select(i=>$"AV{i} (V)").Concat(Enumerable.Range(1,4).Select(i=>$"AT{i} (Ω)")).Concat(new[]{"KN1 (V)","KN2 (V)"}).ToArray();
         string[] all=groups.Values.SelectMany(x=>x).Distinct().ToArray();
         var defaults=new Dictionary<string,string[]>{
-            ["General Tuning"]=["RPM","MAP (kPa)","Throttle position (%)","Lambda","Coolant temp (°C)","Total fuel trim (%)","Fuel pulse primary (ms)","Ignition angle (BTDC)","Battery voltage (V)","Lost sync count"],
+            ["General Tuning"]=["RPM","MAP (kPa)","Throttle position (%)","Lambda","Coolant temp (°C)","Total fuel trim (%)","Fuel pulse primary (ms)","Fuel duty primary (%)","Ignition angle (BTDC)","Battery voltage (V)","Lost sync count"],
             ["Idle"]=["RPM","Idle Target RPM","Idle ctrl duty Air (%)","Idle ctrl duty Ign (%)","Coolant temp (°C)","Ignition angle (BTDC)","Battery voltage (V)"],
             ["Boost"]=["RPM","MAP (kPa)","Boost Target MAP (kPa)","Boost solenoid duty (%)","Boost Pressure Error (kPa)","Throttle position (%)","Lambda"],
             ["VVT"]=["RPM","Intake cam 1 position (°)","Exhaust cam 1 position (°)","Intake cam 1 ctrl duty (%)","Exhaust cam 1 ctrl duty (%)"],
@@ -111,14 +111,14 @@ internal sealed partial class StartWindow
         string[] Strip()=>prefs.Tabs.TryGetValue(active,out var custom)?custom:defaults[active];
         int mode=1,zoom=1,plots=1;
         bool pausedLog=false,light=false;
-        var open=new HashSet<string>{"Engine Control"};
+        var open=new HashSet<string>();
         var live=new Dictionary<string,double>();
         var history=new Queue<LivePoint>();
         var clock=Stopwatch.StartNew();
-        var search=new TextBox{Name="liveSearch",Left=230,Top=3,Width=190,BackColor=Color.FromArgb(58,58,62),ForeColor=Color.White,BorderStyle=BorderStyle.FixedSingle};
-        var prompt=new Label{Text="Search value",Left=233,Top=5,Width=159,Height=16,ForeColor=Color.Silver,BackColor=search.BackColor};
+        var search=new TextBox{Name="liveSearch",Left=5,Top=3,Width=148,BackColor=Color.Gainsboro,ForeColor=Color.Black,BorderStyle=BorderStyle.FixedSingle};
+        var prompt=new Label{Text="search value",Left=8,Top=5,Width=136,Height=16,ForeColor=Color.Gray,BackColor=search.BackColor};
         prompt.Click+=(_,_)=>search.Focus();
-        top.Controls.AddRange([prompt,search]);
+        body.Controls.AddRange([prompt,search]);
         search.GotFocus+=(_,_)=>prompt.Visible=false;
         search.LostFocus+=(_,_)=>prompt.Visible=search.TextLength==0&&mode==1;
         var bold=new Font(Font,FontStyle.Bold);
@@ -145,21 +145,25 @@ internal sealed partial class StartWindow
         void Border(Graphics g,Rectangle bounds){
             if(bounds.Width>1&&bounds.Height>1)g.DrawRectangle(Pens.Firebrick,bounds.X,bounds.Y,bounds.Width-1,bounds.Height-1);
         }
-        const int col=250;
+        int col=160;
+        int Reserved()=>mode==1?2:0;
         int Lines()=>Math.Max(1,(body.Height-5)/17);
         void Reflow(){
-            int width=mode==0?0:((items.Count+Lines()-1)/Lines())*col+6;
+            col=mode==1&&open.Count==0&&search.TextLength==0?174:250;
+            int width=mode==0?0:((items.Count+Reserved()+Lines()-1)/Lines())*col+6;
             bar.LargeChange=Math.Max(1,body.Width);
             bar.Maximum=Math.Max(0,width-1);
             bar.Value=Math.Min(bar.Value,Math.Max(0,width-body.Width));
             bar.Enabled=width>body.Width;
             body.Invalidate();
         }
+        string[] startupGroups=["Accelerometer","Analog Inputs (raw voltage)","Auto Transmission Control","Boost control","Cruise Control","Digital Input States","ECU Diagnostics","Engine Control","Engine Monitoring","E-Throttle","E-Throttle Voltages","Fuel","Fuel consumption","Idle control","Ignition","Ignition correction","Internal output states","Knock sensing","Logging","Math channels","Misc","Nitrous","O2 Diagnostics","Output states","Power Management","Speed/Gear","Switch Decoder","System States","Timers/Counters","Traction Control","Trigger","Trigger Debug","Trigger/Pulse inputs","User PID","User PWM Channels","User Scripts","User Tables","VVT","VVT PID","Proteus F4"];
+        var regular= startupGroups.Where(groups.ContainsKey).Select(k=>new KeyValuePair<string,string[]>(k,groups[k])).ToArray();
         void Populate(){
             items.Clear();
             if(mode==1){
                 string filter=search.Text.Trim();
-                foreach(var group in groups){
+                foreach(var group in filter.Length==0?regular:groups.AsEnumerable()){
                     var data=filter.Length==0?group.Value:group.Value.Where(k=>(group.Key+" "+k).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
                     if(data.Length==0)continue;
                     items.Add((group.Key,true));
@@ -173,10 +177,10 @@ internal sealed partial class StartWindow
             bar.Value=0;top.Invalidate();Populate();
         }
         search.TextChanged+=(_,_)=>{bar.Value=0;Populate();};
-        bar.ValueChanged+=(_,_)=>body.Invalidate();
+        bar.ValueChanged+=(_,_)=>{search.Left=5-bar.Value;prompt.Left=8-bar.Value;body.Invalidate();};
         body.Resize+=(_,_)=>Reflow();
         void ResizeDock(){
-            int h=prefs.Height>0?prefs.Height:ClientSize.Height/5+76;
+            int h=prefs.Height>0?prefs.Height:Math.Max(142,Math.Min(255,ClientSize.Height/4))+114;
             dock.Height=Math.Max(136,Math.Min(h,ClientSize.Height-220));
         }
         Resize+=(_,_)=>ResizeDock();
@@ -232,7 +236,7 @@ internal sealed partial class StartWindow
         top.Paint+=(_,e)=>{
             for(int i=0;i<3;i++){
                 var r=new Rectangle(lefts[i]+1,1,lefts[i+1]-lefts[i]-2,24);
-                e.Graphics.FillRectangle(mode==i?Brushes.Black:Brushes.DarkSlateGray,r);
+                e.Graphics.FillRectangle(mode==i?Brushes.Black:Brushes.DimGray,r);
                 if(mode==i)Border(e.Graphics,r);
                 Draw(e.Graphics,mainTabs[i],r,Color.WhiteSmoke,bold,true);
             }
@@ -247,13 +251,14 @@ internal sealed partial class StartWindow
             if(mode==0)Graph(g,body.ClientRectangle,prefs.Channels,false);
             else{
                 int rows=Lines();
-                for(int i=bar.Value/col*rows;i<items.Count;i++){
-                    int x=5+i/rows*col-bar.Value,y=2+i%rows*17;
+                for(int i=Math.Max(0,bar.Value/col*rows-Reserved());i<items.Count;i++){
+                    int slot=i+Reserved();
+                    int x=5+slot/rows*col-bar.Value,y=2+slot%rows*17;
                     if(x>=body.Width)break;
                     var (key,category)=items[i];
                     var rect=new Rectangle(x,y,col-3,17);
                     hits.Add((rect,key,category));
-                    if(category)Draw(g,(open.Contains(key)||search.TextLength>0?"− ":"+ ")+key,rect,Color.Gold,bold);
+                    if(category)Draw(g,(open.Contains(key)||search.TextLength>0?"− ":"+ ")+key,rect,Color.Yellow,bold);
                     else if(mode==2)Draw(g,key,rect,Color.WhiteSmoke,Font);
                     else{
                         Draw(g,Title(key),new Rectangle(x+10,y,150,17),Color.Gainsboro,Font);
@@ -263,6 +268,7 @@ internal sealed partial class StartWindow
             }
             Border(g,body.ClientRectangle);
         };
+        ProteusUsb.Identity? connected=null;
         bottom.Paint+=(_,e)=>{
             var g=e.Graphics;tabHits.Clear();meterHits.Clear();
             int x=1;
@@ -283,6 +289,8 @@ internal sealed partial class StartWindow
                 if(i>0)g.DrawLine(Pens.DimGray,start,26,start,63);
                 Draw(g,Title(key),new Rectangle(start+3,23,cell.Width-5,17),Color.Gainsboro,Font,true);
                 string value=Value(key,live);
+                if(connected==null&&active=="General Tuning"&&key!="Lambda"&&value=="—")
+                    value=key=="RPM"?"0 rpm":key=="Lost sync count"?"0":(Unit(key) switch {"V"=>"0.00","ms"=>"0.000",_=>"0.0"})+" "+Unit(key);
                 Draw(g,value,new Rectangle(start+1,39,cell.Width-2,25),Color.WhiteSmoke,
                     TextRenderer.MeasureText(value,meter).Width>cell.Width?bold:meter,true);
             }
@@ -444,7 +452,7 @@ internal sealed partial class StartWindow
         var timer=new System.Windows.Forms.Timer{Interval=80};
         bool busy=false;
         long lastUpdate=0;
-        ProteusUsb.Identity? connected=null;
+
         void ResetLive(){
             live=new();history.Clear();lastUpdate=0;
             body.Invalidate();bottom.Invalidate();
@@ -490,6 +498,8 @@ internal sealed partial class StartWindow
         };
         ResizeDock();SelectMode(1);
         CheckLiveUi=()=>{
+            if(mode!=1||active!="General Tuning"||!dock.Visible||!search.Visible||items.Any(i=>!i.Group)||defaults[active].Length!=11)
+                throw new InvalidOperationException("Live panel startup");
             SelectMode(1);search.Text="Battery voltage";
             if(!items.Any(i=>i.Key=="Battery voltage (V)"))throw new InvalidDataException("Channel search");
             search.Clear();
