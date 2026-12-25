@@ -1267,7 +1267,7 @@ internal static class StartChecks
                Find("outValueVirtual12").Text!="Disabled"||Find("outTestGP1").Enabled)throw new InvalidOperationException("Output banks");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"outputs.png"));
-                StartWindow.VerifyOutputStorage();
+                StartWindow.VerifyOutputStorage();ProteusUsb.VerifyModes();
                 var outputCount=(ComboBox)Find("count");
                 int originalOutputCount=outputCount.SelectedIndex;
                 foreach(int n in new[]{4,6,12}){
@@ -1577,7 +1577,7 @@ internal static class StartChecks
             tree.SelectedNode=tree.Nodes[12].Nodes[1];Application.DoEvents();
             foreach(string id in Enumerable.Range(1,12).Select(i=>"modeIGN"+i).Concat(new[]{"modeVoltage","modeBridge1","modeBridge2"})){
                 var mode=(ComboBox)Find(id);
-                if(!mode.Visible||mode.Enabled||mode.Items.Count!=(id.StartsWith("modeBridge")?5:2)||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
+                if(!mode.Visible||mode.Enabled||mode.Items.Count!=1||mode.Text!=(id.StartsWith("modeBridge")?"TLE9201SG":id=="modeVoltage"?"5 V":"5 V push-pull")||mode.SelectedIndex!=0)throw new InvalidOperationException(id);
             }
             if(Find("modeINJ1").Visible)throw new InvalidOperationException("Injection flyback");
             if(code=="en"){
