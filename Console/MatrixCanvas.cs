@@ -42,6 +42,10 @@ internal sealed partial class StartWindow
                 }));
             };
             VisibleChanged+=(_,_)=>{if(!Visible && current!=null)CloseEditor();};
+            Controls.Add(edit);
+            edit.BringToFront();
+            edit.MouseWheel+=(_,e)=>{if(edit.ReadOnly && e is HandledMouseEventArgs h)h.Handled=true;};
+
         }
         
         MatrixNumber? current;
@@ -116,7 +120,6 @@ internal sealed partial class StartWindow
         }
         internal void Prepare(NumericUpDown[] cells,NumericUpDown[] x){
             if(cells.Length==0)return;
-            InitEditor();
             SuspendLayout();
             try{
                 int width=x.Length,height=cells.Length/width;
@@ -176,9 +179,6 @@ internal sealed partial class StartWindow
                     x[0].SizeChanged+=(_,_)=>{if(!table.IsDisposed)Place();};
                 }
                 grid.MouseDown+=(_,e)=>ActivatePoint(new Point(grid.Left+e.X,grid.Top+e.Y),e.Button);
-                Controls.Add(edit);
-                edit.BringToFront();
-                edit.MouseWheel+=(_,e)=>{if(edit.ReadOnly && e is HandledMouseEventArgs h)h.Handled=true;};
             }finally{ResumeLayout(true);}
         }
         void CloseEditor(){
@@ -196,6 +196,8 @@ internal sealed partial class StartWindow
             if(position.Row<0||position.Column<0||position.Row>=points.Count/columns||position.Column>=columns)return;
             var cell=points[position.Row*columns+position.Column];
             if(cell==null||!cell.Enabled)return;
+            // A matrix needs one native editor only after its first interaction.
+            if(edit==null)InitEditor();
             if(current!=cell){
                 CloseEditor();
                 loading=true;

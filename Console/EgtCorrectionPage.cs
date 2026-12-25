@@ -88,9 +88,8 @@ internal sealed partial class StartWindow
         var groups=new List<(Panel box,List<(Panel field,Func<bool> show)> fields)>();
         void Section(string text)=>groups.Add((Group(text),new()));
         Panel Row(string text,string unit="",Func<bool>? show=null){
-            var row=new EditorPanel{Left=10,Width=680,Height=25};
-            row.Controls.Add(Caption(text,0,0,150,23));Help(row,152,0);
-            if(unit!="")row.Controls.Add(Caption(unit,282,0,315,23));
+            var row=new SettingRow(text,unit,false,282){Left=10,Width=680,Height=25,CaptionWidth=150};
+            Help(row,152,0);
             groups[^1].box.Controls.Add(row);groups[^1].fields.Add((row,show??(()=>true)));return row;
         }
         TableFrame Table(string text,int height,Func<bool>? show=null){

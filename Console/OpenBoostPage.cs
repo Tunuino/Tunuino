@@ -32,10 +32,10 @@ internal sealed partial class StartWindow
         readonly string caption,unit;
         readonly int unitX;
         internal int CaptionWidth;
-        internal SettingRow(string caption,string unit,bool wide){
+        internal SettingRow(string caption,string unit,bool wide,int? unitLeft=null){
             this.caption=caption;this.unit=unit;
             CaptionWidth=wide?218:174;
-            unitX=wide?350:306;
+            unitX=unitLeft??(wide?350:306);
             AccessibleName=caption;
             AccessibleDescription=unit;
             DoubleBuffered=true;

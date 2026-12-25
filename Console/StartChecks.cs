@@ -3341,6 +3341,36 @@ internal static class StartChecks
                 throw new InvalidOperationException("EGT X axis selection");
             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"EGT probe {enginePass} prepare {prime} selection {ecSelect} paint {ecTotal-ecSelect} total {ecTotal} ms GC2={GC.CollectionCount(2)-gen2}\n");
         }
+        // Keep the cold probes above. Also exercise the actual startup sequence
+        // before selecting EGT directly, without opening another fuel editor.
+        for(int pass=1;pass<=3;pass++){
+            using var launched=new StartWindow(start,"en",new Preferences(),Path.Combine(directory,$"egt-start-{pass}.xml")){
+                WindowState=FormWindowState.Normal,ClientSize=new Size(920,480)
+            };
+            launched.Show();
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            for(int tick=1;tick<=24;tick++){
+                int index=StartWindow.StartupPage(tick);
+                if(index>=0)launched.WarmTable(index);
+                int remaining=tick*30-(int)timer.ElapsedMilliseconds;
+                if(tick>=18&&remaining>3)launched.PreparePages(Math.Min(remaining,16));
+            }
+            launched.ContinuePreparation();
+            launched.Ecu.SelectedIndex=0;
+            var target=launched.Controls.Find("navigation",true).OfType<TreeView>().Single();
+            var view=launched.Controls.Find("pageViewport",false).Single();
+            var egtNode=target.Nodes[3].Nodes.Cast<TreeNode>().Single(n=>n.Text=="EGT Correction");
+            target.Nodes[3].Expand();
+            Application.DoEvents();
+            int gen2=GC.CollectionCount(2);
+            timer.Restart();
+            target.SelectedNode=egtNode;
+            long selection=timer.ElapsedMilliseconds;
+            if(!RedrawWindow(view.Handle,IntPtr.Zero,IntPtr.Zero,0x180))throw new InvalidOperationException("EGT startup paint");
+            long total=timer.ElapsedMilliseconds;
+            if(!launched.Controls.Find("egtCorrectionPage",true).Single().Visible)throw new InvalidOperationException("EGT startup");
+            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"EGT startup {pass} selection {selection} paint {total-selection} total {total} ms GC2={GC.CollectionCount(2)-gen2}\n");
+        }
     }
 
     static void ReportReaction(string directory,string name,List<double> times){
