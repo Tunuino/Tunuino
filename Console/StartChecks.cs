@@ -3128,7 +3128,7 @@ internal static class StartChecks
                 int cols=key=="wu10"?6:8,rows=key=="wu10"?6:1;
                 var values=(SourceGrid.Grid)Find((rows==1?key+"Frame":"aseGrid")+"SourceGrid");
                 var axisX=(SourceGrid.Grid)Find(key+"x0BandSourceGrid");
-                var axisY=rows==1?null:(SourceGrid.Grid)Find(key+"y5BandSourceGrid");
+                var axisY=rows==1?null:(SourceGrid.Grid)Find(key+"y0BandSourceGrid");
                 var startPoint=values.PointToScreen(Point.Empty);
                 if(axisX.PointToScreen(Point.Empty)!=new Point(startPoint.X,startPoint.Y+values.Height) ||
                    (axisY!=null && axisY.PointToScreen(new Point(axisY.Width,0))!=startPoint))
