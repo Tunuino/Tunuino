@@ -153,7 +153,7 @@ internal static class StartChecks
                 }
                 form.RecordPreparation=null;
                 form.ContinuePreparation();
-                if(prepared.Count!=13)throw new InvalidOperationException("Missing startup editor");
+                if(prepared.Count!=8)throw new InvalidOperationException("Missing startup editor");
                 foreach(var entry in prepared)File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Prepared editor {entry.Key} {entry.Value} ms\n");
                 foreach(var name in new[]{"openBoostPage","powerPage","stagedPage"}){
                     var target=viewport.Controls.Find(name,true).Single();
@@ -217,6 +217,8 @@ internal static class StartChecks
                         if(!RedrawWindow(viewport.Handle,IntPtr.Zero,IntPtr.Zero,updateNow|allChildren))
                             throw new InvalidOperationException("Viewport update "+pathName);
                         displayed.Add((pathName,switching.ElapsedTicks,GC.CollectionCount(0)-start0,GC.CollectionCount(2)-start2));
+                        if(e.Node.Text=="Trigger oscilloscope (F10)")
+                            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Scope selection {elapsed} total {switching.ElapsedMilliseconds} ms\n");
                         if(e.Node==tree.Nodes[1].Nodes[0])
                             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Engine normal selection {elapsed} total {switching.ElapsedMilliseconds} ms\n");
                         // Outside the timing interval. Inspect only visible native windows.
@@ -3287,6 +3289,17 @@ internal static class StartChecks
             long total=timer.ElapsedMilliseconds;
             if(!sample.Controls.Find("count",true).Single().Visible)throw new InvalidOperationException("Engine probe");
             File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Engine probe {enginePass} prime {prime} setup {setup} selection {selection} paint {total-selection} total {total} ms\n");
+            var scopeNode=target.Nodes[13].Nodes.Cast<TreeNode>().Single(n=>n.Text=="Trigger oscilloscope (F10)");
+            target.Nodes[13].Expand();
+            Application.DoEvents();
+            if(prime)sample.PreparePages(45);
+            timer.Restart();
+            target.SelectedNode=scopeNode;
+            long scopeSelect=timer.ElapsedMilliseconds;
+            if(!RedrawWindow(view.Handle,IntPtr.Zero,IntPtr.Zero,0x180))throw new InvalidOperationException("Scope paint");
+            long scopeTotal=timer.ElapsedMilliseconds;
+            if(!sample.Controls.Find("scopePage",true).Single().Visible)throw new InvalidOperationException("Scope probe");
+            File.AppendAllText(Path.Combine(directory,"navigation.txt"),$"Scope probe {enginePass} prepare {prime} selection {scopeSelect} paint {scopeTotal-scopeSelect} total {scopeTotal} ms\n");
         }
     }
 
