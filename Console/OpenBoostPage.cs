@@ -538,7 +538,7 @@ internal sealed partial class StartWindow
                     }
                     MatrixViews(key,frame,grid,graph,cells,x,y,()=>unit,()=>xLabel,()=>yLabel,Arrange);
                     if(key is "fuelVE" or "lambdaMain" or "igMain"){
-                        BindMainTable(page,scroll,lang,name,key=="fuelVE"?0:key=="lambdaMain"?1:2,x,y,cells,next=>{
+                        BindMainTable(page,scroll,status,lang,name,key=="fuelVE"?0:key=="lambdaMain"?1:2,x,y,cells,next=>{
                             var fields=x.Concat(y).Concat(cells).ToArray();
                             for(int i=0;i<fields.Length;i++)
                                 if(next[i]<fields[i].Minimum||next[i]>fields[i].Maximum)throw new InvalidDataException(name);
