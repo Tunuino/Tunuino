@@ -1261,10 +1261,23 @@ internal static class StartChecks
             tree.Nodes[12].Expand();tree.SelectedNode=tree.Nodes[12].Nodes[0];Application.DoEvents();
             if(StartWindow.OutputChoices("GP").Count()!=221||StartWindow.OutputChoices("GP","Always on").First().Value!="Always on"||StartWindow.OutputChoices("Virtual").Count()!=220||
                StartWindow.OutputChoices("INJ").Count()!=221||StartWindow.OutputChoices("IGN").Count()!=221||
-               Find("outValueINJ16").Text!="Injector output"||Find("outValueIGN12").Text!="Ignition output"||
+               Find("outValueINJ16").Text!="Disabled"||Find("outPinINJ1").Text!="LS1  PD7  J102/3"||
+               Find("outPinIGN12").Text!="IGN12  PG2  J102/25"||
+               Find("outValueIGN12").Text!=StartWindow.ProteusDefault("IGN",12,((ComboBox)Find("count")).SelectedIndex+1)||
                Find("outValueVirtual12").Text!="Disabled"||Find("outTestGP1").Enabled)throw new InvalidOperationException("Output banks");
             if(code=="en"){
                 Capture(form,Path.Combine(directory,"outputs.png"));
+                var outputCount=(ComboBox)Find("count");
+                int originalOutputCount=outputCount.SelectedIndex;
+                foreach(int n in new[]{4,6,12}){
+                    outputCount.SelectedIndex=n-1;
+                    for(int i=1;i<=12;i++){
+                        if(Find("outValueINJ"+i).Text!=(i<=n?"Injector output":"Disabled")||
+                           Find("outValueIGN"+i).Text!=(i<=n?"Ignition output":"Disabled"))
+                            throw new InvalidOperationException("Proteus cylinder routing "+n+"/"+i);
+                    }
+                }
+                outputCount.SelectedIndex=originalOutputCount;
                 var outputScroll=(Panel)Find("outValueGP1").Parent!.Parent!.Parent!;
                 outputScroll.AutoScrollPosition=new Point(0,outputScroll.DisplayRectangle.Height);
                 if(!Find("outValueVirtual12").Visible)throw new InvalidOperationException("Output scroll to last row");

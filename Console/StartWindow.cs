@@ -717,7 +717,7 @@ internal sealed partial class StartWindow : Form
             RefreshOutputMenus();
             ValidateTune();
         }
-        var outputPage=BuildOutputConfig(RefreshAssignments);
+        var outputPage=BuildOutputConfig(RefreshAssignments,tuneCount);
         var outputNode=outputs.Nodes.Add(outputPage.Text);
         var modesPage=BuildOutputModes();
         var modesNode=outputs.Nodes.Add(modesPage.Text);

@@ -4,7 +4,20 @@ namespace Tunuino;
 
 internal sealed partial class StartWindow
 {
-    // Logical functions only. No Proteus pin or driver capability is implied.
+    // Proteus F427 v0.7, config/proteus_pins.inc. Indexed by cylinder, never firing order.
+    private static readonly string[] InjectorPads = ["PD7","PG9","PG10","PG11","PG12","PG13","PG14","PB4","PB5","PB6","PB7","PB8"];
+    private static readonly int[] InjectorJ102 = [3,15,4,16,5,6,7,19,8,20,9,21];
+    private static readonly string[] IgnitionPads = ["PD4","PD3","PC9","PC8","PC7","PG8","PG7","PG6","PG5","PG4","PG3","PG2"];
+    private static readonly int[] IgnitionJ102 = [35,34,22,33,32,31,30,29,28,27,26,25];
+    internal static string ProteusDefault(string bank,int number,int cylinders){
+        if(number<1 || number>12 || number>cylinders || cylinders>12)return "Disabled";
+        return bank switch{"INJ"=>"Injector output","IGN"=>"Ignition output",_=>"Disabled"};
+    }
+    internal static string ProteusLabel(string bank,int number){
+        int i=number-1;
+        if(i<0 || i>=12)return $"{bank} out {number}";
+        return bank=="INJ"?$"LS{number}  {InjectorPads[i]}  J102/{InjectorJ102[i]}":$"IGN{number}  {IgnitionPads[i]}  J102/{IgnitionJ102[i]}";
+    }
     private static readonly (string Group,string[] Entries)[] OutputCatalog = [
         ("Disabled", []),
         ("Tach output", []),
@@ -135,14 +148,14 @@ internal sealed partial class StartWindow
             ?HelpTopic.AntiLagSolenoid:HelpTopic.OutputConfig;
 
     internal void AssignOutput(string id,string value)=>assignOutput!(id,value);
-    private Panel BuildOutputConfig(Action changed){
+    private Panel BuildOutputConfig(Action changed,ComboBox cylinderCount){
         string lang=language.Attribute("id")!.Value;
         string heading=lang switch{"pt"=>"Configuração de saídas","de"=>"Ausgangskonfiguration","fr"=>"Configuration des sorties",_=>"Output Config"};
         var page=new Panel{Name="outputConfigPage",Text=heading,Dock=DockStyle.Fill,Visible=false};
         var scroll=new Panel{AutoScroll=true,Dock=DockStyle.Fill};
         var title=Caption(heading,0,0,400,26);
         title.Dock=DockStyle.Top;title.Font=new Font(Font.FontFamily,11,FontStyle.Bold);title.Padding=new Padding(12,0,0,0);
-        string offline=lang switch{"pt"=>"Atribuições locais. Sem ligação aos pinos da Proteus.","de"=>"Lokale Zuordnung ohne Proteus-Pinbelegung.","fr"=>"Affectations locales sans connexion aux broches Proteus.",_=>"Local assignments only. No Proteus pin mapping."};
+        string offline=lang switch{"pt"=>"Proteus v0.7 · Configuração local. Saídas físicas bloqueadas.","de"=>"Proteus v0.7 · Lokale Konfiguration. Physische Ausgänge gesperrt.","fr"=>"Proteus v0.7 · Configuration locale. Sorties physiques verrouillées.",_=>"Proteus v0.7 · Local configuration. Physical outputs locked."};
         var status=Caption(offline,0,0,600,26);status.Dock=DockStyle.Bottom;status.Padding=new Padding(12,0,0,0);
         page.Controls.AddRange([scroll,title,status]);
         var file=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"outputs.json");
@@ -182,8 +195,8 @@ internal sealed partial class StartWindow
                 }
                 string id=bank+i;
                 int y=((i-1)%4)*26;
-                string label=bank switch{"Virtual"=>$"Virtual Output {i} function","GP"=>$"GP Out {i}",_=>$"{bank} out {i}"};
-                block.Controls.Add(Caption(label,10,y,148,23));
+                string label=bank switch{"Virtual"=>$"Virtual Output {i} function","GP"=>$"GP Out {i}",_=>ProteusLabel(bank,i)};
+                var pinLabel=Caption(label,10,y,148,23);pinLabel.Name="outPin"+id;block.Controls.Add(pinLabel);
                 if(bank!="Virtual"){
                     var hint=Caption("?",160,y,18,23);hint.ForeColor=Color.DeepSkyBlue;BindHelp(hint,HelpTopic.OutputConfig);block.Controls.Add(hint);
                 }
@@ -194,7 +207,7 @@ internal sealed partial class StartWindow
                 var test=Command("Test",572,y,48);test.Name="outTest"+id;test.Enabled=false;
                 var help=Command("Help",624,y,49);
                 block.Controls.AddRange([value,clear,select,Caption("---",537,y,32,23),test,help]);
-                rows.Add(id,(bank,value,clear,test));outputAssignments.Add(id,initial);
+                rows.Add(id,(bank,value,clear,test));outputAssignments.Add(id,ProteusDefault(bank,i,cylinderCount.SelectedIndex+1));
                 void Pick(object? sender,EventArgs args){
                     using var dialog=new OutputPicker(bank,outputAssignments[id]);
                     if(dialog.ShowDialog(this)==DialogResult.OK)AssignOutput(id,dialog.Choice);
@@ -215,28 +228,38 @@ internal sealed partial class StartWindow
             row.Clear.Visible=value!="Disabled";row.Value.Width=value=="Disabled"?276:254;
             row.Test.Visible=value=="Disabled";
         }
+        var overrides=new Dictionary<string,string>();
         if(file!=null&&File.Exists(file)){
             try{
                 var saved=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(file));
                 if(saved==null||saved.Any(p=>!Allowed(p.Key,p.Value)))throw new InvalidDataException();
-                foreach(var pair in saved)outputAssignments[pair.Key]=pair.Value;
+                foreach(var pair in saved)overrides[pair.Key]=outputAssignments[pair.Key]=pair.Value;
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException){
                 scroll.Enabled=false;status.Text=L("revError");
             }
         }
         foreach(var id in rows.Keys)Render(id);
+        cylinderCount.SelectedIndexChanged+=(_,_)=>{
+            foreach(var bank in new[]{"INJ","IGN"})for(int n=1;n<=12;n++){
+                string id=bank+n;
+                if(overrides.ContainsKey(id))continue;
+                outputAssignments[id]=ProteusDefault(bank,n,cylinderCount.SelectedIndex+1);
+                Render(id);
+            }
+            changed();
+        };
         assignOutput=(id,value)=>{
             if(!scroll.Enabled||!Allowed(id,value)||outputAssignments[id]==value)return;
             if(file!=null){
                 var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
                 try{
                     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-                    File.WriteAllText(tmp,JsonSerializer.Serialize(new Dictionary<string,string>(outputAssignments){[id]=value}));
+                    File.WriteAllText(tmp,JsonSerializer.Serialize(new Dictionary<string,string>(overrides){[id]=value}));
                     FrameworkApi.Move(tmp,file,true);
                 }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");return;}
                 finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
             }
-            outputAssignments[id]=value;Render(id);status.Text=offline;changed();
+            overrides[id]=outputAssignments[id]=value;Render(id);status.Text=offline;changed();
         };
         return page;
     }
