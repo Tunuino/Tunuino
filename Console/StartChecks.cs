@@ -1549,6 +1549,7 @@ internal static class StartChecks
                 StartWindow.VerifyAlternatorStorage();StartWindow.VerifyMainStorage();StartWindow.VerifyAutoTune();
         StartWindow.VerifySensorProfile();
         StartWindow.VerifyEngineProfile();
+        StartWindow.VerifyActuators();
         StartWindow.VerifyPhysicalOutputs();
         ProteusUsb.VerifyPadRead();
                 Capture(form,Path.Combine(directory,"alternator.png"));

@@ -16,7 +16,7 @@ internal sealed partial class ProteusUsb
         if(id<3)return TuneTransfer(board,id);
         lock(gate){
             var state=Poll();
-            if(state.Board!=board||port==null||RequiresUnlock(state.Access)||!Version.TryParse(board.Firmware,out var v)||v<new Version(0,1,55)||id>4)
+            if(state.Board!=board||port==null||RequiresUnlock(state.Access)||!Version.TryParse(board.Firmware,out var v)||v<new Version(0,1,55)||id>5||(id==5&&v<new Version(0,1,61)))
                 throw new IOException("USB · Proteus 0.1.55+");
             byte[] request=new byte[BodySize];
             "TNESGET1"u8.CopyTo(request);

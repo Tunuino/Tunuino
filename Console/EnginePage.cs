@@ -131,7 +131,7 @@ internal sealed partial class StartWindow
                 box.SetBounds(scale(12)+page.AutoScrollPosition.X,top,width,scale(height));
                 top+=scale(height+5);
             }
-            Place(basic,144);Place(transfer,82);
+            Place(basic,144);Place(transfer,112);
             Place(firing,32+28*N());
             Place(timing,60+(mode.SelectedIndex==1?28*N():0)+(angleError?34:0));
         }
@@ -204,6 +204,9 @@ internal sealed partial class StartWindow
             var b=new Button{Text=text,Left=x,Top=22,Height=26,Width=width,FlatStyle=FlatStyle.Flat};
             transfer.Controls.Add(b);return b;
         }
+        var actuators=SyncButton("Injectors / coils",12,178);
+        actuators.Name="icProfile";actuators.Top=77;
+        actuators.Click+=(_,_)=>EditActuators();
         var sensors=SyncButton("CLT / IAT / TPS",12,135);
         var wbButton=SyncButton("MAP / Lambda",154,128);
         var read=SyncButton("ECU → PC",289,109);
