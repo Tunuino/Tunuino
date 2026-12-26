@@ -47,7 +47,7 @@ internal sealed partial class ProteusUsb
             return DecodePads(board,map,Query(port,request,BodySize+6,800));
         }
     }
-    static bool FixtureAllowed(PadSnapshot x,int k)=>k>=0&&k<24&&x.Millivolts>=11000&&x.Millivolts<=14500&&
+    internal static bool FixtureAllowed(PadSnapshot x,int k)=>k>=0&&k<24&&x.Millivolts>=11000&&x.Millivolts<=14500&&
         (x.Flags&11)==0&&x.Rows[k][3]=="LOW"&&x.Rows[k][4]=="No"&&x.Rows[k][5]=="Input";
     internal void FixtureOnce(Identity board,int k,string[] selected){
         lock(gate){
