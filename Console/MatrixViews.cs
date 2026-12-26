@@ -3,7 +3,7 @@ internal sealed partial class StartWindow
 {
     private void MatrixViews(string prefix,Panel frame,Panel grid,Panel graph,
         NumericUpDown[] matrix,NumericUpDown[] revBreaks,NumericUpDown[] throttleAxis,
-        Func<string> title,Func<string> horizontal,Func<string> vertical,Action LayoutRows)
+        Func<string> title,Func<string> horizontal,Func<string> vertical,Action LayoutRows,Action? axesSaved=null)
     {
         var canvas=(MatrixCanvas)grid;
         canvas.Prepare(matrix,revBreaks);
@@ -261,6 +261,6 @@ internal sealed partial class StartWindow
         RefreshSelection();
         if(frame is TableFrame original)
             AttachAxes(original,prefix,()=>Snapshot(matrix,revBreaks,horizontal(),title(),throttleAxis,vertical()),
-                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE"||prefix=="igMain"||prefix=="lambdaMain"||(prefix.StartsWith("extraFuel")||prefix.StartsWith("extraIgnition")))?revBreaks:null,accY:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE"||prefix=="igMain"||prefix=="lambdaMain"||(prefix.StartsWith("extraFuel")||prefix.StartsWith("extraIgnition")))?throttleAxis:null);
+                Rectangle.Empty,LayoutRows,matrix.Concat(revBreaks).Concat(throttleAxis).Select(n=>n.ContextMenuStrip),matrix:true,accX:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE"||prefix=="igMain"||prefix=="lambdaMain"||(prefix.StartsWith("extraFuel")||prefix.StartsWith("extraIgnition")))?revBreaks:null,accY:(prefix=="cyKnock"||prefix=="igAcc"||prefix=="igDwell"||prefix.StartsWith("cyTrim")||prefix.StartsWith("cyFuel")||prefix=="acc"||prefix.StartsWith("lc")||prefix=="faRate"||prefix=="slMap"||prefix=="tsSlip"||prefix=="fuelVE"||prefix=="igMain"||prefix=="lambdaMain"||(prefix.StartsWith("extraFuel")||prefix.StartsWith("extraIgnition")))?throttleAxis:null,axesSaved:axesSaved);
     }
 }

@@ -29,6 +29,7 @@ internal sealed partial class StartWindow
         if(prime && source!=file)data=new(){{"wuTime2",data.GetValueOrDefault("wuTime2",3m)}};
         var axes=new List<NumericUpDown[]>();
         var maps=new List<NumericUpDown[]>();
+        Action? menuChanged=null;
         void UpdateCells(bool save)
         {
             foreach(var map in maps){
@@ -38,6 +39,7 @@ internal sealed partial class StartWindow
             }
             if(!scroll.Enabled)return;
             if(axes.Any(a=>a.Zip(a.Skip(1)).Any(pair=>pair.First.Value>=pair.Second.Value))){
+                if(save)menuChanged?.Invoke();
                 status.Text=L("fi45");return;
             }
             status.Text=L("fi44");
@@ -47,7 +49,11 @@ internal sealed partial class StartWindow
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 File.WriteAllText(tmp,JsonSerializer.Serialize(data));
                 FrameworkApi.Move(tmp,file,true);
-            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");}
+                menuChanged?.Invoke();
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+                if(menuChanged!=null)syncMaps[8].InvalidLocal=true;
+                status.Text=L("revError");
+            }
             finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
         int y=4;
@@ -144,7 +150,7 @@ internal sealed partial class StartWindow
                 MatrixCanvas.AddAxisBands(frame,temperatures,Array.Empty<NumericUpDown>());
                 AlignCorner();
                 AttachAxes(frame,key,()=>Snapshot(map,temperatures,axis.Text,"%"),new Rectangle(15,origin,73,24),
-                    ()=>{},map.Concat(temperatures).Select(n=>n.ContextMenuStrip));
+                    ()=>{},map.Concat(temperatures).Select(n=>n.ContextMenuStrip),axesSaved:()=>UpdateCells(true));
                 return;
             }
             var graph=new SurfacePanel{Name="aseGraph",Visible=false,Tilt=1.15f,Angle=.19f};
@@ -152,7 +158,7 @@ internal sealed partial class StartWindow
             // Storage starts at the lowest CLT. The editor expects the top row first.
             var display=map.Chunk(x.Length).Reverse().SelectMany(row=>row).ToArray();
             MatrixViews("ase",frame,p,graph,display,axes[^1],axes[^2],
-                ()=>"%",()=>axis.Text,()=>W(25),()=>owner.Height=frame.Bottom+9);
+                ()=>"%",()=>axis.Text,()=>W(25),()=>owner.Height=frame.Bottom+9,axesSaved:()=>UpdateCells(true));
             AlignCorner();
             foreach(var button in frame.Controls.OfType<Button>())
                 button.Click+=(_,_)=>scroll.ScrollControlIntoView(owner);
@@ -227,6 +233,9 @@ internal sealed partial class StartWindow
             }
         }
         scroll.Resize+=(_,_)=>{foreach(Control box in scroll.Controls)box.Width=Math.Max(710,scroll.ClientSize.Width-28);};
-        UpdateCells(false);return page;
+        UpdateCells(false);
+        if(!prime&&scroll.Enabled&&file!=null)
+            menuChanged=BindSettingsSync(8,page,scroll,status,file,data);
+        return page;
     }
 }

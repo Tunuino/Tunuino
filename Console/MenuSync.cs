@@ -20,6 +20,7 @@ internal sealed partial class ProteusUsb
         return data;
     }
     internal static Dictionary<string,decimal> UnpackSettings(int id,byte[] data){
+        if(id==8)return StartWindow.UnpackWarmup(data);
         if(id is not (6 or 7)||data.Length!=BodySize-25||!data.AsSpan(0,4).SequenceEqual(id==6?"FG01"u8:"IG01"u8))
             throw new InvalidDataException("Invalid settings page");
         int size=BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(4));
@@ -41,6 +42,7 @@ internal sealed partial class StartWindow
 {
     private string menuCalibrationStatus="";
     static void VerifyMenuSync(){
+        VerifyWarmupSync();
         foreach(int id in new[]{6,7}){
             var v=new Dictionary<string,decimal>{{id==6?"inj3":"igType",3},{"test",-1.2345m}};
             var p=ProteusUsb.PackSettings(id,v);
@@ -69,7 +71,8 @@ internal sealed partial class StartWindow
         bool reload=false;
         byte[]? local=null;
         string error="";
-        bool Supported()=>syncBoard!=null&&Version.TryParse(syncBoard.Firmware,out var v)&&v>=new Version(0,1,68);
+        var minimum=new Version(0,1,id==8?69:68);
+        bool Supported()=>syncBoard!=null&&Version.TryParse(syncBoard.Firmware,out var v)&&v>=minimum;
         var bar=new Panel{Dock=DockStyle.Bottom,Height=29,Visible=false};
         var read=new Button{Text="ECU → PC",Width=108,Dock=DockStyle.Left,FlatStyle=FlatStyle.Flat};
         var write=new Button{Text="PC → ECU",Width=108,Dock=DockStyle.Left,FlatStyle=FlatStyle.Flat};
@@ -77,12 +80,16 @@ internal sealed partial class StartWindow
         hint.Dock=DockStyle.Fill;
         bar.Controls.AddRange([hint,write,read]);page.Controls.Add(bar);bar.BringToFront();
         void Capture(){
-            try{local=ProteusUsb.PackSettings(id,values);error="";}
-            catch(Exception ex){local=null;error=ex.Message;}
+            try{
+                local=id==8?PackWarmup(values,preferenceFile):ProteusUsb.PackSettings(id,values);
+                m.InvalidLocal=false;error="";
+            }
+            catch(Exception ex){local=null;m.InvalidLocal=true;error=ex.Message;}
         }
         bool Matches(byte[]? packed){
             if(packed==null||m.Baseline==null||m.Baseline[0]==0)return false;
             if(m.Baseline.SequenceEqual(packed))return true;
+            if(id==8)return false;
             var a=ProteusUsb.UnpackSettings(id,m.Baseline);
             var b=ProteusUsb.UnpackSettings(id,packed);
             return a.Count==b.Count&&a.All(x=>b.TryGetValue(x.Key,out var value)&&value==x.Value);
@@ -92,21 +99,23 @@ internal sealed partial class StartWindow
             bar.Visible=Supported();
             bool can=Supported()&&!reload&&!m.Checking&&!m.Busy&&m.Baseline!=null&&!Flashing;
             read.Enabled=can&&m.Baseline![0]!=0&&m.Staged==null&&m.Pending==null;
-            write.Enabled=can&&local!=null;
+            write.Enabled=can&&local!=null&&!m.InvalidLocal;
             status.Text=reload?"ECU → PC saved · restart Tunuino to reload":
                 error!=""?"PC only · "+error:
-                !Supported()?"PC only · requires Proteus 0.1.68+":
+                m.InvalidLocal?"PC save failed · sync paused":
+                !Supported()?"PC only · requires Proteus "+minimum+"+":
                 m.Conflict?"Sync paused · check link, ECU lock and engine stopped · reconnect or retry":
                 m.Baseline==null||m.Checking?"USB · Reading ECU…":
                 m.Pending!=null?(m.Staged==m.Pending?"ECU RAM · flash pending":"PC → ECU pending"):
-                m.Baseline[0]==0?"ECU empty · edit to sync or use PC → ECU":
+                m.Baseline[0]==0?(syncMaps[5].Baseline?[0]==0?"ECU empty · edit to sync or use PC → ECU":"ECU empty · use PC → ECU to confirm first save"):
                 !Matches(local)?"PC ≠ ECU · select transfer direction":
+                id==8?"Flash verified · Start/warmup/ase · Auto sync":
                 syncMaps[5].Conflict?"Menu verified · calibration not confirmed":
                 syncMaps[5].Pending!=null?"Menu verified · calibration pending":
                 "Flash verified · "+(menuCalibrationStatus==""?"Auto sync":menuCalibrationStatus);
         }
         void Queue(){
-            if(local==null||m.Baseline==null||reload)return;
+            if(local==null||m.InvalidLocal||m.Baseline==null||reload)return;
             m.Pending=local;m.Changed=syncClock.ElapsedMilliseconds;m.Retry=0;
             m.Conflict=false;ShowStatus();
         }
@@ -128,6 +137,11 @@ internal sealed partial class StartWindow
                 var result=await Task.Run(()=>Usb.SyncRead(board,id));
                 if(epoch!=syncEpoch||page.IsDisposed)return;
                 if(!result.Data.SequenceEqual(baseline))throw new IOException("ECU changed · reconnect");
+                if(id==8){
+                    ImportWarmup(preferenceFile!,file,values,result.Data);
+                    reload=true;
+                    return;
+                }
                 var menu=ProteusUsb.UnpackSettings(id,result.Data);
                 string tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
                 try{
@@ -142,9 +156,11 @@ internal sealed partial class StartWindow
         page.Disposed+=(_,_)=>m.Notify-=ShowStatus;
         page.VisibleChanged+=(_,_)=>{if(page.Visible){Capture();ShowStatus();}};
         if(page.Visible){Capture();ShowStatus();}
+        byte[]? beforeInvalid=null;
         return ()=>{
-            var previous=local;Capture();
-            if(!reload&&page.Visible&&Supported()&&!Flashing&&!m.Conflict&&!m.Checking&&m.Baseline!=null&&
+            var previous=local??beforeInvalid;Capture();
+            beforeInvalid=local==null?previous:null;
+            if(local!=null&&!reload&&page.Visible&&Supported()&&!Flashing&&!m.Conflict&&!m.Checking&&m.Baseline!=null&&
                 (m.Pending!=null||Matches(previous)||(m.Baseline[0]==0&&syncMaps[5].Baseline?[0]==0)))Queue();
             else ShowStatus();
         };

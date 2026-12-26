@@ -171,7 +171,7 @@ internal sealed partial class StartWindow
     };
     private (string X,string Y,decimal[] Columns,decimal[] Rows)? copiedAxes;
     private void AttachAxes(TableFrame host,string id,Func<AxisMap> snapshot,Rectangle slot,
-        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null,ComboBox? userResolution=null,HelpTopic? mapHelp=null,AltMapBinding? altBinding=null){
+        Action layout,IEnumerable<ContextMenuStrip?> menus,bool scalar=false,bool matrix=false,Func<bool>? active=null,NumericUpDown[]? accX=null,NumericUpDown[]? accY=null,ComboBox? userResolution=null,HelpTopic? mapHelp=null,AltMapBinding? altBinding=null,Action? axesSaved=null){
         bool custom=userResolution!=null||mapHelp!=null;
         string prefix=id+"Extra";
         string? path=preferenceFile==null?null:Path.ChangeExtension(preferenceFile,"axes-"+id+".json");
@@ -190,7 +190,7 @@ internal sealed partial class StartWindow
             var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-                File.WriteAllText(temp,JsonSerializer.Serialize(m));FrameworkApi.Move(temp,path,true);return true;
+                File.WriteAllText(temp,JsonSerializer.Serialize(m));FrameworkApi.Move(temp,path,true);axesSaved?.Invoke();return true;
             }catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return false;}
             finally{try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
@@ -478,7 +478,7 @@ internal sealed partial class StartWindow
                     "Remove axis",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                 try{if(path!=null)File.Delete(path);}
                 catch(Exception e)when(e is IOException or UnauthorizedAccessException){MessageBox.Show(this,L("revError"));return;}
-                saved=null;layer=0;Render();
+                saved=null;layer=0;Render();axesSaved?.Invoke();
             };
             panel.Controls.Add(restore);restore.Visible=!custom&&!(id=="cyKnock"||id=="igAcc"||id=="igDwell"||id=="igCrank"||id=="igIat"||id=="igClt"||id=="igIdle"||id.StartsWith("cy"))&&id!="ecTable"&&id!="acc"&&!(id.StartsWith("lc")||id=="faRate");
             if(m.Layers.Length>1){

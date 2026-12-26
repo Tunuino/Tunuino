@@ -16,7 +16,7 @@ internal sealed partial class ProteusUsb
         if(id<3)return TuneTransfer(board,id);
         lock(gate){
             var state=Poll();
-            if(state.Board!=board||port==null||RequiresUnlock(state.Access)||!Version.TryParse(board.Firmware,out var v)||v<new Version(0,1,55)||id>7||(id>=5&&v<new Version(0,1,61))||(id>=6&&v<new Version(0,1,68)))
+            if(state.Board!=board||port==null||RequiresUnlock(state.Access)||!Version.TryParse(board.Firmware,out var v)||v<new Version(0,1,55)||id>8||(id==8&&v<new Version(0,1,69))||(id>=5&&v<new Version(0,1,61))||(id>=6&&v<new Version(0,1,68)))
                 throw new IOException("USB · Proteus 0.1.55+");
             byte[] request=new byte[BodySize];
             "TNESGET1"u8.CopyTo(request);
@@ -58,11 +58,11 @@ internal sealed partial class StartWindow
 {
     private sealed class MapSession {
         internal byte[]? Baseline,Pending,Staged;
-        internal bool Busy,Checking,Conflict;
+        internal bool Busy,Checking,Conflict,InvalidLocal;
         internal long Changed,Retry;
         internal Action? Notify;
     }
-    private MapSession[] syncMaps=[new(),new(),new(),new(),new(),new(),new(),new()];
+    private MapSession[] syncMaps=[new(),new(),new(),new(),new(),new(),new(),new(),new()];
     private ProteusUsb.Identity? syncBoard;
     private readonly System.Diagnostics.Stopwatch syncClock=System.Diagnostics.Stopwatch.StartNew();
     private System.Windows.Forms.Timer? syncTimer;
@@ -93,7 +93,8 @@ internal sealed partial class StartWindow
     }
     private int syncEpoch;
     private async Task CompareMaps(ProteusUsb.Identity board,int epoch){
-        int size=Version.Parse(board.Firmware)>=new Version(0,1,68)?8:Version.Parse(board.Firmware)>=new Version(0,1,55)?5:3;
+        var v=Version.Parse(board.Firmware);
+        int size=v>=new Version(0,1,69)?9:v>=new Version(0,1,68)?8:v>=new Version(0,1,55)?5:3;
         for(int i=0;i<size;i++){
             if(epoch!=syncEpoch||IsDisposed||Flashing)return;
             var m=syncMaps[i];
@@ -114,7 +115,7 @@ internal sealed partial class StartWindow
             var m=syncMaps[id];
             var data=m.Pending;var baseline=m.Baseline;
             long now=syncClock.ElapsedMilliseconds;
-            if(data==null||baseline==null||m.Checking||m.Conflict||now-m.Changed<180||now<m.Retry)continue;
+            if(data==null||baseline==null||m.Checking||m.Conflict||m.InvalidLocal||now-m.Changed<180||now<m.Retry)continue;
             bool commit=m.Staged==data;
             if(commit&&now-m.Changed<1500)continue;
             m.Busy=true;
@@ -124,7 +125,7 @@ internal sealed partial class StartWindow
                 if(saved){
                     m.Baseline=data;m.Staged=null;
                     if(m.Pending==data)m.Pending=null;
-                    if(id>=6 && m.Pending==null)QueueDerivedCalibration();
+                    if((id==6||id==7) && m.Pending==null)QueueDerivedCalibration();
                     if(id==5)menuCalibrationStatus="IC02 verified · Engine Settings to pair";
                 }else{
                     m.Staged=data;
@@ -133,7 +134,7 @@ internal sealed partial class StartWindow
             }catch(Exception){if(epoch==syncEpoch)m.Conflict=true;}
             finally{if(epoch==syncEpoch&&!IsDisposed){
                 m.Busy=false;m.Notify?.Invoke();
-                if(id>=5)syncMaps[id==6?7:6].Notify?.Invoke();
+                if(id>=5&&id<=7)syncMaps[id==6?7:6].Notify?.Invoke();
                 if(id==5)syncMaps[7].Notify?.Invoke();
             }}
             return;
