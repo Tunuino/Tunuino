@@ -262,10 +262,26 @@ internal sealed partial class StartWindow
         }
         bool busy=false;
         string Tx(string en,string pt,string de,string fr)=>lang switch{"pt"=>pt,"de"=>de,"fr"=>fr,_=>en};
-        offline=Tx("Ctrl+S save to ECU · Ctrl+R load from ECU · Physical outputs locked",
-            "Ctrl+S gravar na ECU · Ctrl+R ler da ECU · Saídas físicas bloqueadas",
-            "Strg+S in ECU speichern · Strg+R aus ECU laden · Ausgänge gesperrt",
-            "Ctrl+S enregistrer dans le calculateur · Ctrl+R lire · Sorties verrouillées");
+        offline=Tx("Ctrl+S save to ECU · Ctrl+R load from ECU",
+            "Ctrl+S gravar na ECU · Ctrl+R ler da ECU",
+            "Strg+S in ECU speichern · Strg+R aus ECU laden",
+            "Ctrl+S enregistrer dans le calculateur · Ctrl+R lire");
+        var defaultsButton=new Button{Text="GP / INJ / IGN · Auto",Width=175,Dock=DockStyle.Right,
+            FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(48,48,52),ForeColor=Color.White,Font=Font};
+        title.Controls.Add(defaultsButton);
+        defaultsButton.Click+=(_,_)=>{
+            if(busy||!scroll.Enabled||MessageBox.Show(this,
+                "Restore automatic GP / INJ / IGN assignments on this PC? Virtual outputs are preserved. Ctrl+S writes the ECU.",
+                heading,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            var keep=overrides.Where(pair=>pair.Key.StartsWith("Virtual",StringComparison.Ordinal)).ToDictionary(pair=>pair.Key,pair=>pair.Value);
+            if(!Persist(keep))return;
+            overrides=keep;
+            foreach(var (bank,n) in new[]{("GP",16),("INJ",16),("IGN",12)})
+                for(int i=1;i<=n;i++){
+                    string id=bank+i;outputAssignments[id]=ProteusDefault(bank,i,cylinderCount.SelectedIndex+1);Render(id);
+                }
+            status.Text="Automatic · PC only · Ctrl+S to write ECU";changed();
+        };
         if(scroll.Enabled)status.Text=offline;
         KeyDown+=async (_,e)=>{
             if(!page.Visible||!page.Enabled||!scroll.Enabled||!e.Control||e.Alt||e.Shift||e.KeyCode is not (Keys.S or Keys.R))return;

@@ -131,7 +131,7 @@ internal sealed partial class StartWindow
                 box.SetBounds(scale(12)+page.AutoScrollPosition.X,top,width,scale(height));
                 top+=scale(height+5);
             }
-            Place(basic,144);Place(transfer,112);
+            Place(basic,144);Place(transfer,141);
             Place(firing,32+28*N());
             Place(timing,60+(mode.SelectedIndex==1?28*N():0)+(angleError?34:0));
         }
@@ -273,6 +273,25 @@ internal sealed partial class StartWindow
             }catch(Exception ex){info.Text=ex.Message;}
             finally{resetting=false;loading=false;}
         };
+        var checkTune=SyncButton("Check ECU",12,135);
+        checkTune.Top=105;
+        checkTune.Click+=async (_,_)=>{
+            var board=syncBoard;
+            if(board==null){info.Text="USB offline";return;}
+            if(session.Busy||session.Checking){info.Text="USB busy · retry";return;}
+            checkTune.Enabled=false;
+            try{
+                var next=CaptureEngine();
+                var issues=new List<string>();
+                if(!Version.TryParse(board.Firmware,out var v)||v<new Version(0,1,65))issues.Add("Firmware · 0.1.65+ required for combined save");
+                try{MenuCalibration();}catch(Exception ex){issues.Add(ex.Message);}
+                issues.AddRange(await Task.Run(()=>Usb.CheckEngineTransfer(board,next,true)));
+                if(!IsDisposed&&board==syncBoard)MessageBox.Show(this,issues.Count==0?
+                    "Configuration checks passed. Physical operation not verified.":string.Join("\n",issues),
+                    "Proteus · "+board.Firmware+" · Read only");
+            }catch(Exception ex){if(!IsDisposed)MessageBox.Show(this,ex.Message,"Check ECU");}
+            finally{if(!IsDisposed)checkTune.Enabled=true;}
+        };
         write.Click+=async (_,_)=>{
             var b=session.Baseline;
             if(syncBoard==null||b==null||session.Busy)return;
@@ -308,7 +327,7 @@ internal sealed partial class StartWindow
                     "Proteus",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||
                     b!=session.Baseline||session.Busy)return;
                 session.Conflict=false;linked=true;QueueEngine();UpdateEngine();
-            }catch(Exception ex){info.Text=ex.Message;}
+            }catch(Exception ex){if(!IsDisposed){info.Text="Save not confirmed";MessageBox.Show(this,ex.Message,"PC → ECU");}}
         };
         session.Notify+=UpdateEngine;
         page.VisibleChanged+=(_,_)=>{if(page.Visible)UpdateEngine();};

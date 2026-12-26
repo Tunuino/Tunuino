@@ -84,8 +84,54 @@ internal sealed partial class StartWindow
 }
 internal sealed partial class ProteusUsb
 {
+    internal string[] CheckEngineTransfer(Identity board,byte[] next,bool includeStored){
+        lock(gate){
+            var errors=new List<string>();
+            var engine=SyncRead(board,3);
+            byte[] Read(string tag,string reply){
+                var p=new byte[BodySize];
+                System.Text.Encoding.ASCII.GetBytes(tag).CopyTo(p,0);
+                FrameworkApi.FromHexString(board.Serial).CopyTo(p,8);
+                if(port==null||paused)throw new IOException("USB offline");
+                var b=CheckFrame(board,Query(port,p,BodySize+6,5000),reply);
+                if(BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(20))!=engine.Revision)
+                    throw new IOException("ECU changed · retry");
+                return b;
+            }
+            if(next[4]!=0)errors.Add("Engine settings · requires four-stroke piston engine");
+            if(next[136]==0)errors.Add("Engine settings · select and calibrate IAT");
+            if(includeStored&&!engine.Data.SequenceEqual(next))errors.Add("Engine settings · PC and ECU differ");
+            if(includeStored&&!SyncRead(board,5).Data.AsSpan(0,4).SequenceEqual("IC02"u8))
+                errors.Add("Fuel / Ignition · no paired settings stored");
+            var wb=SyncRead(board,4).Data;
+            if(!wb.AsSpan(0,4).SequenceEqual("WB01"u8)||wb[6]==0)
+                errors.Add("MAP / Lambda · missing calibration or supply selection");
+            else if(next[196]!=0&&(next[196]==wb[4]+1||next[196]==wb[5]+1))
+                errors.Add("TPS input conflicts with MAP / Lambda");
+            var t=Read("TNTDGET1","TNNOTE01");
+            if(!t.AsSpan(24,4).SequenceEqual("TNTR"u8)||t[35]!=1||(t[28]&64)!=0||
+               !(t[30]==60&&t[31]==2||t[30]==36&&t[31]==1))
+                errors.Add("F11 · requires saved 60-2 or 36-1 and TDC");
+            if((t[29]&127)==0||(t[28]&63)==0||(t[29]&127)==(t[28]&63))
+                errors.Add("F11 · select distinct Trigger and Home inputs");
+            var oc=Read("TNOCGET1","TNOCLIN1");
+            if(!oc.AsSpan(24,4).SequenceEqual("OC01"u8)||oc.Skip(60).Take(44).Any(x=>x!=0))
+                errors.Add("Output Config · requires automatic GP / INJ / IGN assignments");
+            var modes=Read("TNOMGET1","TNOMLIN1");
+            if(!modes.AsSpan(24,12).SequenceEqual(new byte[]{79,77,48,49,7,5,12,1,2,2,16,3}))
+                errors.Add("Output Modes · incompatible with Proteus v0.7");
+            for(int j=0;j<3;j++){
+                var map=SyncRead(board,j);
+                if(map.Revision!=engine.Revision)throw new IOException("ECU changed · retry");
+                if(map.Data.All(x=>x==0))errors.Add("Missing map · "+new[]{"VE","Lambda","Ignition"}[j]);
+            }
+            return errors.ToArray();
+        }
+    }
     internal void SaveEngineTune(Identity board,byte[] baseline,byte[] next,byte[] ic){
         lock(gate){
+            var problems=CheckEngineTransfer(board,next,false);
+            if(problems.Length!=0)throw new InvalidDataException(string.Join("\n",problems));
             var before=SyncRead(board,3);
             if(!before.Data.SequenceEqual(baseline)||port==null||paused)throw new IOException("USB · Engine changed · read again");
             var p=new byte[BodySize];
