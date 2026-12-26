@@ -427,8 +427,6 @@ internal sealed partial class StartWindow
                 if(i>0)g.DrawLine(Pens.DimGray,start,26,start,bottom.Height-6);
                 Draw(g,Title(key),new Rectangle(start+3,23,cell.Width-5,17),Color.Gainsboro,Font,false);
                 string value=Value(key,live);
-                if(connected==null&&active=="General Tuning"&&key!="Lambda"&&key!="MAP (kPa)"&&value=="—")
-                    value=key=="RPM"?"0 rpm":key=="Lost sync count"?"0":(Unit(key) switch {"V"=>"0.00","ms"=>"0.000",_=>"0.0"})+" "+Unit(key);
                 Draw(g,value,new Rectangle(start+1,39,cell.Width-2,bottom.Height-44),Color.WhiteSmoke,
                     TextRenderer.MeasureText(value,meter).Width>cell.Width?bold:meter,true);
             }
@@ -819,6 +817,11 @@ internal sealed partial class StartWindow
     }
     internal Action CheckLiveUi=()=>{};
     internal static void VerifyLive(){
+        var absent=ProteusUsb.ReadLive(command=>{
+            byte[] empty=new byte[32];Encoding.ASCII.GetBytes(command).CopyTo(empty,0);
+            return ProteusUsb.Frame(empty);
+        });
+        if(absent.Count!=0)throw new InvalidOperationException("Missing sensor data must remain unavailable");
         byte[] Sample(string command){
             byte[] data=new byte[32];Encoding.ASCII.GetBytes(command).CopyTo(data,0);
             void Put(int pos,uint v)=>BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(pos),v);
