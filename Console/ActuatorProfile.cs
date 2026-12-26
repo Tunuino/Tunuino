@@ -44,7 +44,7 @@ internal sealed partial class StartWindow
             var l=new Label{Text=text,Left=x,Top=y,Width=w,Height=h,TextAlign=ContentAlignment.MiddleLeft};
             form.Controls.Add(l);return l;
         }
-        LabelAt("IC01 · One saturated injector per cylinder · Active-high logic ignition only\r\nUse rated flow at the actual fixed differential pressure. Engine outputs remain inhibited.",14,6,636,44).ForeColor=Color.Gold;
+        LabelAt("IC01 · One saturated injector per cylinder · Active-high logic ignition only\r\nUse rated flow at the actual fixed differential pressure. Autonomous mode requires separate setup.",14,6,636,44).ForeColor=Color.Gold;
         string[] labels={"Flow (cc/min)","Differential (kPa)","Max pulse (ms)","Max dwell (ms)"};
         var boxes=new TextBox[4];
         for(int i=0;i<4;i++){
@@ -66,15 +66,17 @@ internal sealed partial class StartWindow
         table.Rows.Add(12);form.Controls.Add(table);
         var status=LabelAt("Read the ECU profile before editing · Firmware 0.1.61+",14,460,630,56);
         Button ActionButton(string title,int x){
-            var button=new Button{Text=title,Left=x,Top=530,Width=195,Height=34,FlatStyle=FlatStyle.Flat};
+            var button=new Button{Text=title,Left=x,Top=530,Width=150,Height=34,FlatStyle=FlatStyle.Flat};
             form.Controls.Add(button);return button;
         }
-        var read=ActionButton("ECU → PC",14);var save=ActionButton("Save to ECU",230);
-        var close=ActionButton("Close",450);close.Click+=(_,_)=>form.Close();
+        var read=ActionButton("ECU → PC",14);var save=ActionButton("Save to ECU",174);
+        var mode=ActionButton("Autonomous…",334);
+        mode.Click+=(_,_)=>EditMotor(form);
+        var close=ActionButton("Close",494);close.Click+=(_,_)=>form.Close();
         bool busy=false;
         ProteusUsb.Identity? source=null;byte[]? original=null;
         void Enable(bool value){
-            busy=!value;close.Enabled=read.Enabled=value;
+            busy=!value;mode.Enabled=close.Enabled=read.Enabled=value;
             save.Enabled=table.Enabled=value&&original!=null;
             foreach(var box in boxes)box.Enabled=save.Enabled;
         }
@@ -113,7 +115,7 @@ internal sealed partial class StartWindow
                     Enable(false);status.Text="Saving and checking ECU readback…";
                     bool ok=await Task.Run(()=>Usb.SyncMap(board,5,before,data,false)||Usb.SyncMap(board,5,before,data,true));
                     if(!ok||board!=target)throw new IOException("Save not confirmed. Read ECU again.");
-                    original=data;status.Text="IC01 saved and verified · Engine outputs inhibited";return;
+                    original=data;status.Text="IC01 saved and verified";return;
                 }
                 Enable(false);status.Text="Reading IC01…";
                 var b=(await Task.Run(()=>Usb.SyncRead(board,5))).Data;
@@ -131,5 +133,113 @@ internal sealed partial class StartWindow
         read.Click+=async (_,_)=>await Transfer(false);
         save.Click+=async (_,_)=>await Transfer(true);
         form.ShowDialog(this);
+    }
+}
+
+internal sealed partial class ProteusUsb
+{
+    internal byte[] MotorProfile(Identity board,byte[]? previous=null,byte[]? change=null){
+        lock(gate){
+            if(paused||port==null||!port.IsOpen)throw new IOException("USB offline");
+            byte[] Exchange(byte[]? edit){
+                var p=new byte[BodySize];
+                System.Text.Encoding.ASCII.GetBytes(edit==null?"TNRUNGET":"TNRUNPUT").CopyTo(p,0);
+                FrameworkApi.FromHexString(board.Serial).CopyTo(p,8);
+                if(edit!=null){
+                    Array.Copy(previous!,20,p,20,4);
+                    edit.CopyTo(p,24);
+                }
+                return CheckFrame(board,Query(port,p,BodySize+6,3000),"TNRUNACK");
+            }
+            var b=Exchange(null);
+            if(change==null)return b;
+            if(previous==null||!b.AsSpan(20,38).SequenceEqual(previous.AsSpan(20,38)))
+                throw new IOException("ECU changed. Read again.");
+            if(change.Length!=21&& !change.AsSpan().SequenceEqual("STOP"u8))throw new InvalidDataException();
+            var ack=Exchange(change);
+            b=Exchange(null);
+            var expected=change.Length==21?change:new byte[21];
+            if(!b.AsSpan(20,25).SequenceEqual(ack.AsSpan(20,25))||!b.AsSpan(24,21).SequenceEqual(expected))
+                throw new IOException("Save unconfirmed. Read ECU again.");
+            return b;
+        }
+    }
+}
+
+internal sealed partial class StartWindow
+{
+    void EditMotor(Form owner){
+        var board=target;
+        if(board==null||Flashing||!Version.TryParse(board.Firmware,out var version)||version<new Version(0,1,64)){
+            MessageBox.Show(owner,"Connect a stopped Proteus with firmware 0.1.64 or later.");return;
+        }
+        using var f=new Form{Text="Proteus v0.7 · Autonomous engine control",ClientSize=new Size(650,560),
+            StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,
+            MaximizeBox=false,MinimizeBox=false,BackColor=Color.FromArgb(31,31,34),ForeColor=Color.White};
+        Label Info(string t,int y,int h){
+            var l=new Label{Left=16,Top=y,Width=618,Height=h,Text=t};f.Controls.Add(l);return l;
+        }
+        Info("Experimental · Four-stroke sequential · 60-2 or 36-1 with Home\r\nLS n and IGN n follow cylinder n. D6 is reserved for an independent enable input.",12,46).ForeColor=Color.Gold;
+        var state=Info("Read ECU before editing",62,55);
+        string[] names={"Stoichiometric AFR","Fuel density (g/L)","RPM limit","Injection end (° BTDC)","Injector min off (µs)","Coil min off (µs)","MAP limit (kPa abs)","Cylinder count"};
+        var boxes=new TextBox[8];
+        for(int i=0;i<8;i++){
+            int x=16+i%2*315,y=124+i/2*38;
+            var l=Info(names[i],y+3,26);l.Left=x;l.Width=180;
+            boxes[i]=new TextBox{Left=x+183,Top=y,Width=115,Enabled=false};f.Controls.Add(boxes[i]);
+        }
+        Info("Save F11 and calibrated TDC, Engine Settings with IAT, MAP and wideband, IC01, three maps and automatic Output Config first. Disable autonomous mode before editing. A restart is required after enabling.",280,62);
+        var confirm=new CheckBox{Left=16,Top=345,Width=612,Height=60,Text="I verified the harness, cylinder order, TDC, driver polarity, injector and coil limits, D6 interlock and independent power cutoff. I understand this enables physical outputs."};
+        f.Controls.Add(confirm);
+        var status=Info("",418,66);status.ForeColor=Color.Gold;
+        Button Cmd(string title,int x){
+            var b=new Button{Text=title,Left=x,Top=500,Width=195,Height=38,FlatStyle=FlatStyle.Flat};
+            f.Controls.Add(b);return b;
+        }
+        var read=Cmd("Read ECU",16);var save=Cmd("Save and enable",225);var disable=Cmd("Disable",434);
+        byte[]? last=null;bool busy=false,armed=false;
+        void RefreshActions(){
+            read.Enabled=!busy;
+            confirm.Enabled=last!=null&&!armed&&!busy;
+            save.Enabled=confirm.Enabled&&confirm.Checked;
+            disable.Enabled=!busy&&armed&&last!=null;
+            foreach(var t in boxes)t.Enabled=confirm.Enabled;
+        }
+        confirm.CheckedChanged+=(_,_)=>RefreshActions();
+        f.FormClosing+=(_,e)=>{if(busy)e.Cancel=true;};
+        int[] scale={1000,1,1,10,1,1,1,1};
+        byte[] Build(){
+            var b=new byte[21];"RUN1"u8.CopyTo(b);b[18]=0x70;b[19]=0xac;
+            for(int i=0;i<8;i++){
+                if(!decimal.TryParse(boxes[i].Text.Trim().Replace(',','.'),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var v)
+                    ||v>65535||v*scale[i]>65535||decimal.Truncate(v*scale[i])!=v*scale[i]||
+                    (i!=3&&v==0)||(i==3&&v>=720)||(i==7&&v>12))throw new InvalidDataException(names[i]);
+                int n=(int)(v*scale[i]);
+                if(i==7)b[20]=(byte)n;
+                else {b[4+2*i]=(byte)(n>>8);b[5+2*i]=(byte)(n&255);}
+            }
+            return b;
+        }
+        async Task Transfer(int action){
+            if(busy||target!=board||Flashing)return;
+            try{
+                byte[]? edit=action==1?Build():action==2?"STOP"u8.ToArray():null;
+                if(action==1&&(!confirm.Checked||MessageBox.Show(f,"Enable physical injection and ignition after restart on "+board.Serial+"?","RUN1",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes))return;
+                busy=true;RefreshActions();status.Text="Checking ECU…";
+                var data=await Task.Run(()=>Usb.MotorProfile(board,last,edit));
+                if(target!=board)throw new IOException("ECU changed");
+                last=data;armed=data.AsSpan(24,4).SequenceEqual("RUN1"u8);
+                string[] stages={"Restart required or invalid profile","Waiting for D6 open","Waiting for D6 enable","Waiting for phase","Running","Cutout latched"};
+                state.Text=board.Serial+" · "+(armed?("Enabled · "+stages[data[58]]):"Disabled")+
+                    "\r\n"+(data[57]==1?"Automatic routing":"Check Output Config")+" · "+(data[56]==1?("Trigger "+data[51]+"-"+data[52]+" · TDC "+((256*data[53]+data[54])/10m)+"°"):"TDC missing");
+                for(int i=0;i<8;i++)boxes[i].Text=armed?((i==7?data[44]:data[28+2*i]*256+data[29+2*i])/(decimal)scale[i]).ToString("0.###"):"";
+                status.Text=action==0?"ECU read complete":action==1?"Saved. Keep D6 open on restart. Verify timing on an isolated bench before connecting loads.":"Disabled and verified.";
+            }catch(Exception e){last=null;state.Text="State unconfirmed";status.Text=e.Message+" Check saved profiles, engine stopped and ECU lock.";}
+            finally{busy=false;confirm.Checked=false;RefreshActions();}
+        }
+        read.Click+=async (_,_)=>await Transfer(0);
+        save.Click+=async (_,_)=>await Transfer(1);
+        disable.Click+=async (_,_)=>await Transfer(2);
+        RefreshActions();f.Shown+=async (_,_)=>await Transfer(0);f.ShowDialog(owner);
     }
 }
