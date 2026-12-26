@@ -797,7 +797,7 @@ internal sealed partial class StartWindow
                 groups[^1].fields.Add((line,show??(()=>true)));
                 return line;
             }
-            TestRow("").Controls.Add(Caption("Physical pins · One pulse per channel · Disconnect all loads and vehicle wiring",0,0,655,23));
+            TestRow("").Controls.Add(Caption("Physical pins · One pulse per channel per pass · Disconnect all loads and vehicle wiring",0,0,655,23));
             var padsButton=BenchButton(TestRow("Proteus v0.7"),"iotObserve",200,"Check outputs");
             padsButton.Width=180;
             Section("Start/Stop Test",()=>sequence.SelectedIndex!=1);
@@ -806,6 +806,8 @@ internal sealed partial class StartWindow
                 line.Controls.Add(button);
                 return button;
             }
+            var cyclic=new CheckBox{Name="iotContinuous",Text="Repeat until Stop · Proteus 0.1.59+",AutoSize=true,Top=3,Left=200};
+            TestRow("Unloaded bench").Controls.Add(cyclic);
             var runIo=BenchButton(TestRow(""),"iotStart",0,"Start physical test");
             var ioRows=new List<(CheckBox box,Button button,int bit)>();
             foreach(string bank in new[]{"INJ","IGN"}){
@@ -832,7 +834,7 @@ internal sealed partial class StartWindow
                 }
             }
             sequence.SelectedIndexChanged+=(_,_)=>Arrange();
-            BindPhysicalOutputs(page,status,sequence,rateIo,widthIo,dwellIo,testCylinders,runIo,ioRows,padsButton);
+            BindPhysicalOutputs(page,status,sequence,rateIo,widthIo,dwellIo,testCylinders,runIo,ioRows,padsButton,cyclic);
         }else if(waterMeth){
             Section("Water/Methanol Injection");
             Pick(Row("Enable system"),"wmEnable",0,"Disable","Enable","Enabled by digital input").Width=190;

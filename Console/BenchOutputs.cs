@@ -30,7 +30,7 @@ internal sealed partial class StartWindow
         catch(InvalidDataException){return;}
         throw new InvalidOperationException("Duplicate cylinder");
     }
-    void BindPhysicalOutputs(Panel page,Control info,ComboBox mode,NumericUpDown pause,NumericUpDown width,NumericUpDown dwell,int count,Button start,List<(CheckBox box,Button button,int bit)> rows,Button observe){
+    void BindPhysicalOutputs(Panel page,Control info,ComboBox mode,NumericUpDown pause,NumericUpDown width,NumericUpDown dwell,int count,Button start,List<(CheckBox box,Button button,int bit)> rows,Button observe,CheckBox cyclic){
         var timer=new System.Windows.Forms.Timer{Interval=200};
         CancellationTokenSource? active=null;
         ProteusUsb.Identity? session=null;
@@ -43,6 +43,9 @@ internal sealed partial class StartWindow
             bool running=active!=null;
             bool ready=Ready()&&count>=1&&count<=12;
             if(running&&(!ready||session!=target||!page.Visible))active?.Cancel();
+            bool supported=ready&&Version.TryParse(target?.Firmware,out var fw)&&fw>=new Version(0,1,59);
+            cyclic.Enabled=!running&&supported&&mode.SelectedIndex!=1;
+            if(!running&&!cyclic.Enabled)cyclic.Checked=false;
             observe.Enabled=!running;
             mode.Enabled=pause.Enabled=!running;
             foreach(var r in rows){
@@ -58,6 +61,8 @@ internal sealed partial class StartWindow
             var board=target;
             if(board==null||!Ready()||!page.Visible)return;
             int m=mode.SelectedIndex;
+            bool repeat=cyclic.Checked&&m!=1;
+            byte[]? ticket=null;
             int[] chosen=single>=0?new[]{single}:rows.Where(r=>r.box.Checked&&r.box.Enabled).Select(r=>r.bit).ToArray();
             int gap=(int)(pause.Value*1000);
             using var cancel=new CancellationTokenSource();
@@ -81,11 +86,14 @@ internal sealed partial class StartWindow
                 foreach(int k in order)if(!ProteusUsb.FixtureAllowed(x,k))
                     throw new InvalidDataException(x.Rows[k][0]+" unavailable · Check outputs, supply and trigger");
                 var pins=string.Join(", ",order.Select(k=>x.Rows[k][0]+" (J102/"+x.Rows[k][2]+")"));
-                var prompt="REAL OUTPUTS · One 100 µs pulse per physical pin, in this order:\r\n"+pins+
-                    "\r\n\r\nConfirm that ALL loads, injectors, coils, ignition modules, pump and vehicle wiring are disconnected. Isolated bench and measuring equipment only.\r\n\r\nStart this single pass?";
+                var prompt=(repeat?"REPEATING REAL OUTPUTS until Stop · ":"REAL OUTPUTS · ")+"100 µs per pin, in this order:\r\n"+pins+
+                    "\r\n\r\nConfirm that ALL loads, injectors, coils, ignition modules, pump and vehicle wiring are disconnected. Isolated bench and measuring equipment only.\r\n\r\n"+(repeat?"Repeat until Stop?":"Start this single pass?");
                 if(MessageBox.Show(this,prompt,"Physical output test",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
                     message="Cancelled before first pulse";return;
                 }
+                Check();
+                if(repeat)ticket=await Task.Run(()=>Usb.FixtureSequence(board,order,x,token));
+                do{
                 foreach(int k in order){
                     if(completed>0)await Task.Delay(gap,token);
                     Check();
@@ -94,15 +102,24 @@ internal sealed partial class StartWindow
                         Check();
                         if(!PhysicalOrder(m,count,chosen,current).SequenceEqual(order))throw new InvalidDataException("Firing order changed");
                     }
-                    message=$"Physical pulse · {x.Rows[k][0]} · {completed+1}/{order.Length}";RefreshIo();
+                    if(repeat&&Form.ActiveForm!=this)throw new OperationCanceledException();
+                    message=$"Physical pulse · {x.Rows[k][0]} · {completed+1}";RefreshIo();
                     requested=true;
-                    await Task.Run(()=>Usb.FixtureOnce(board,k,x.Rows[k],token));
+                    if(ticket is byte[] previous)ticket=await Task.Run(()=>Usb.FixtureNext(board,k,previous,token));
+                    else await Task.Run(()=>Usb.FixtureOnce(board,k,x.Rows[k],token));
                     requested=false;completed++;
-                    message=$"MCU confirmed {completed}/{order.Length} · {x.Rows[k][0]}";
+                    message=$"MCU confirmed {completed} · {x.Rows[k][0]}";
                 }
+                }while(repeat);
             }catch(OperationCanceledException){message=$"Stopped · {completed} confirmed";}
             catch(Exception e){message=(requested?"Pulse unconfirmed · No retry · ":"")+e.Message;}
-            finally{active=null;session=null;RefreshIo();}
+            finally{
+                if(ticket!=null){
+                    try{await Task.Run(()=>Usb.FixtureEnd(board));}
+                    catch(Exception){message+=" · USB stop not confirmed";}
+                }
+                cyclic.Checked=false;active=null;session=null;RefreshIo();
+            }
         }
         observe.Click+=(_,_)=>ShowOutputCheck();
         start.Click+=async (_,_)=>await RunPhysical();

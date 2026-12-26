@@ -71,6 +71,41 @@ internal sealed partial class ProteusUsb
             if(!done.AsSpan(20,26).SequenceEqual(req.AsSpan(20,26)))throw new InvalidDataException("Unconfirmed pulse");
         }
     }
+    internal byte[] FixtureSequence(Identity board,int[] order,PadSnapshot snapshot,CancellationToken cancel){
+        lock(gate){
+            if(paused||port==null||!port.IsOpen)throw new IOException("USB offline");
+            byte[] p=new byte[BodySize];
+            "TNFXSEQ1"u8.CopyTo(p);FrameworkApi.FromHexString(board.Serial).CopyTo(p,8);
+            "NOLOAD07"u8.CopyTo(p.AsSpan(20));p[28]=checked((byte)order.Length);
+            for(int i=0;i<order.Length;i++){
+                p[29+2*i]=(byte)order[i];p[30+2*i]=byte.Parse(snapshot.Rows[order[i]][2]);
+            }
+            cancel.ThrowIfCancellationRequested();
+            var ack=CheckFrame(board,Query(port,p,BodySize+6,800),"TNFXRDY1");
+            if(ack[77]!=order[0]||!ack.AsSpan(20,57).SequenceEqual(p.AsSpan(20,57)))throw new InvalidDataException("Sequence rejected");
+            return ack;
+        }
+    }
+    internal byte[] FixtureNext(Identity board,int k,byte[] ack,CancellationToken cancel){
+        lock(gate){
+            if(paused||port==null||!port.IsOpen||ack[77]!=k)throw new IOException("USB or output order changed");
+            var p=new byte[BodySize];
+            "TNFXNXT1"u8.CopyTo(p);ack.AsSpan(8,20).CopyTo(p.AsSpan(8));
+            p[28]=(byte)k;ack.AsSpan(80,16).CopyTo(p.AsSpan(80));
+            cancel.ThrowIfCancellationRequested();
+            var done=CheckFrame(board,Query(port,p,BodySize+6,800),"TNFXRUN1");
+            if(done[28]!=k)throw new InvalidDataException("Unconfirmed physical channel");
+            return done;
+        }
+    }
+    internal void FixtureEnd(Identity board){
+        lock(gate){
+            if(paused||port==null||!port.IsOpen)return;
+            var p=new byte[BodySize];
+            "TNFXOFF1"u8.CopyTo(p);FrameworkApi.FromHexString(board.Serial).CopyTo(p,8);
+            CheckFrame(board,Query(port,p,BodySize+6,800),"TNFXOFF1");
+        }
+    }
     internal static void VerifyPadRead(){
         var board=new Identity("0.1.57",new string('0',24));
         var m=new byte[BodySize];var b=new byte[BodySize];

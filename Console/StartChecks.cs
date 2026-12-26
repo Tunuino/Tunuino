@@ -266,7 +266,7 @@ internal static class StartChecks
                 var beforeOutputTest=tree.SelectedNode;
                 tree.SelectedNode=tree.Nodes[13].Nodes[1];Application.DoEvents();
                 var testMode=(ComboBox)Find("iotMode");
-                if(!Find("iotObserve").Visible||!Find("iotObserve").Enabled||testMode.Items.Count!=6||testMode.SelectedIndex!=0||((NumericUpDown)Find("iotPause")).Value!=2.2m||
+                if(Find("iotContinuous").Enabled||((CheckBox)Find("iotContinuous")).Checked||!Find("iotObserve").Visible||!Find("iotObserve").Enabled||testMode.Items.Count!=6||testMode.SelectedIndex!=0||((NumericUpDown)Find("iotPause")).Value!=2.2m||
                     ((NumericUpDown)Find("iotWidth")).Value!=.1m||((NumericUpDown)Find("iotDwell")).Value!=.1m||
                     HelpIcons(Find("injectionTestPage")).Count()!=4)throw new InvalidOperationException("Output test defaults");
                 for(int modeIndex=0;modeIndex<6;modeIndex++){
