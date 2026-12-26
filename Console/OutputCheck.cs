@@ -3,7 +3,7 @@ namespace Tunuino;
 
 internal sealed partial class ProteusUsb
 {
-    internal record PadSnapshot(uint Millivolts,byte Flags,string[][] Rows);
+    internal record PadSnapshot(uint Millivolts,byte Flags,string[][] Rows,uint Battery,int Pg,int Owner);
     static byte[] CheckFrame(Identity board,byte[] packet,string tag){
         if(packet.Length!=BodySize+6 || BinaryPrimitives.ReadUInt16BigEndian(packet)!=BodySize)
             throw new InvalidDataException("Invalid USB length");
@@ -32,7 +32,16 @@ internal sealed partial class ProteusUsb
             rows[i]=new[]{(kind==0?"LS":"IGN")+n,pin,j.ToString(),(state&1)!=0?"HIGH":"LOW",
                 (state&2)!=0?"Yes":"No",(state&4)!=0?"Non-input":"Input"};
         }
-        return new(BinaryPrimitives.ReadUInt32BigEndian(b.AsSpan(24)),b[21],rows);
+        uint gated=BinaryPrimitives.ReadUInt32BigEndian(b.AsSpan(24));
+        if(!b.AsSpan(52,4).SequenceEqual("PG01"u8)){
+            if(Version.TryParse(board.Firmware,out var v)&&v>=new Version(0,1,62))
+                throw new InvalidDataException("Missing sensor supply status");
+            return new(gated,b[21],rows,gated,gated==0?-1:0,0);
+        }
+        uint battery=BinaryPrimitives.ReadUInt32BigEndian(b.AsSpan(56));
+        if(b[60]>4||b[61]>3||gated!=(b[60]==0?battery:0))
+            throw new InvalidDataException("Invalid sensor supply status");
+        return new(gated,b[21],rows,battery,b[60],b[61]);
     }
     internal PadSnapshot ReadPads(Identity board){
         lock(gate){
@@ -44,10 +53,31 @@ internal sealed partial class ProteusUsb
             var map=Query(port,request,BodySize+6,800);
             "TNIOCHK1"u8.CopyTo(request);
             request[20]=0;
-            return DecodePads(board,map,Query(port,request,BodySize+6,800));
+            var pads=DecodePads(board,map,Query(port,request,BodySize+6,800));
+            if(pads.Pg>=0)return pads;
+            // Legacy firmware reports zero interlocked voltage on PG failure.
+            // Read the calibration snapshot for display only.
+            byte[] Page(string tag){
+                var cmd=System.Text.Encoding.ASCII.GetBytes(tag);
+                var packet=Query(port,cmd,38,800);
+                if(packet.Length!=38||!packet.SequenceEqual(Frame(packet.AsSpan(2,32).ToArray()))||
+                   !packet.AsSpan(2,8).SequenceEqual(cmd))
+                    throw new InvalidDataException("Invalid sensor snapshot");
+                return packet;
+            }
+            var first=Page("TNCAL000");
+            var volts=Page("TNCAL003");
+            var rails=Page("TNCAL004");
+            if(!first.AsSpan(10,8).SequenceEqual(volts.AsSpan(10,8))||
+               !first.AsSpan(10,8).SequenceEqual(rails.AsSpan(10,8)))
+                throw new InvalidDataException("Sensor snapshot expired, read again");
+            uint pg=BinaryPrimitives.ReadUInt32BigEndian(rails.AsSpan(30));
+            uint valid=BinaryPrimitives.ReadUInt32BigEndian(first.AsSpan(14));
+            return pads with {Battery=(valid&32768)!=0?BinaryPrimitives.ReadUInt32BigEndian(volts.AsSpan(30)):0,
+                              Pg=pg<=4?(int)pg:4};
         }
     }
-    internal static bool FixtureAllowed(PadSnapshot x,int k)=>k>=0&&k<24&&x.Millivolts>=11000&&x.Millivolts<=14500&&
+    internal static bool FixtureAllowed(PadSnapshot x,int k)=>x.Pg==0&&x.Owner==0&&k>=0&&k<24&&x.Millivolts>=11000&&x.Millivolts<=14500&&
         (x.Flags&11)==0&&x.Rows[k][3]=="LOW"&&x.Rows[k][4]=="No"&&x.Rows[k][5]=="Input";
     internal void FixtureOnce(Identity board,int k,string[] selected,System.Threading.CancellationToken stop=default){
         lock(gate){
@@ -125,6 +155,14 @@ internal sealed partial class ProteusUsb
         var clean=DecodePads(board,Frame(m),Frame(b));
         if(FixtureAllowed(clean,0)||!FixtureAllowed(clean,1)||FixtureAllowed(clean,24)||
            FixtureAllowed(clean with {Millivolts=0},1))throw new InvalidOperationException("Fixture gating");
+        var fault=(byte[])b.Clone();
+        "PG01"u8.CopyTo(fault.AsSpan(52));
+        BinaryPrimitives.WriteUInt32BigEndian(fault.AsSpan(56),13276);
+        BinaryPrimitives.WriteUInt32BigEndian(fault.AsSpan(24),0);
+        fault[60]=3;
+        var blocked=DecodePads(board,Frame(m),Frame(fault));
+        if(blocked.Battery!=13276||blocked.Pg!=3||FixtureAllowed(blocked,1)||
+           FixtureAllowed(clean with {Owner=1},1))throw new InvalidOperationException("PG gating");
         void Reject(byte[] packet){
             try{DecodePads(board,Frame(m),packet);}
             catch(InvalidDataException){return;}
@@ -146,7 +184,7 @@ internal sealed partial class StartWindow
             BackColor=Color.FromArgb(45,45,48),ForeColor=Color.White,BorderStyle=BorderStyle.None,HeaderStyle=ColumnHeaderStyle.Nonclickable};
         foreach(var title in new[]{"Output","MCU","J102","Level","High since reset*","GPIO mode"})
             grid.Columns.Add(title,Math.Max(85,TextRenderer.MeasureText(title,grid.Font).Width+30));
-        var summary=new Label{Dock=DockStyle.Top,Height=62,Padding=new Padding(8,6,4,0)};
+        var summary=new Label{Dock=DockStyle.Top,Height=78,Padding=new Padding(8,6,4,0)};
         var note=new Label{Dock=DockStyle.Bottom,Height=52,Padding=new Padding(8,4,4,0),ForeColor=Color.Gold,
             Text="Read now is passive. Physical pulse drives one pin. Disconnect ALL loads and vehicle wiring.\r\n* Sampled highs only. Brief pulses can be missed. Non-input may indicate debug or another function."};
         var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=39,Padding=new Padding(4)};
@@ -189,9 +227,13 @@ internal sealed partial class StartWindow
                 if(target!=board||Flashing){Clear("Connection changed");return;}
                 var flags=new[]{"Trigger activity","Timer busy","Engine profile missing","Pending changes"};
                 var alerts=flags.Where((_,i)=>(x.Flags&(1<<i))!=0);
-                string supply=x.Millivolts==0?"unavailable / fault":(x.Millivolts/1000.0).ToString("F2")+" V";
-                summary.Text=$"{DateTime.Now:HH:mm:ss}   ·   Supply {supply}   ·   Firmware {board.Firmware}\r\n"+
-                    (x.Flags==0?"No firmware flags reported":string.Join(" · ",alerts));
+                string supply=x.Battery==0?"unavailable":(x.Battery/1000.0).ToString("F3")+" V";
+                string Pg(int bit)=>x.Owner!=0||x.Pg<0||x.Pg==4?"unknown":(x.Pg&bit)!=0?"LOW (fault)":"HIGH";
+                string owner=((x.Owner&1)!=0?" · LSE active":"")+((x.Owner&2)!=0?" · PC14/15 conflict":"");
+                string ls8=x.Rows[14][5]=="Input"?"":" · LS8 "+x.Rows[14][1]+" non-input";
+                summary.Text=$"{DateTime.Now:HH:mm:ss}   ·   VBAT {supply}   ·   Firmware {board.Firmware}\r\n"+
+                    $"PG1 {Pg(1)}   ·   PG2 {Pg(2)}{owner}{ls8}\r\n"+
+                    (x.Millivolts==0||x.Owner!=0?"Test inhibited · ":"")+string.Join(" · ",alerts);
                 reading=x;
                 grid.BeginUpdate();
                 try{
