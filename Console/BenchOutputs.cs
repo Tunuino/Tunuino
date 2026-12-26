@@ -1,101 +1,119 @@
-using System.Buffers.Binary;
+using System.Threading;
 namespace Tunuino;
-
-internal sealed partial class ProteusUsb
-{
-    internal static byte[] IoPacket(Identity board,int op,int mode,int count,int hz,uint mask,int width,int dwell){
-        if(op==1 && (mode<0||mode>5||count<1||count>12||hz<1||hz>50||
-           width<1||width>15000||dwell<1||dwell>15000||mask>>(2*count)!=0||
-           (mode<2&&mask==0)||(mode==1&&(mask&(mask-1))!=0)))
-            throw new InvalidDataException("Select outputs · 1–12 cylinders · 1–50 Hz · 0.001–15 ms");
-        var p=new byte[BodySize];
-        "TNIOSIM1"u8.CopyTo(p);
-        FrameworkApi.FromHexString(board.Serial).CopyTo(p,8);
-        p[20]=(byte)op;p[21]=(byte)mode;p[22]=(byte)count;p[23]=(byte)hz;
-        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(24),mask);
-        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(28),(ushort)width);
-        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(30),(ushort)dwell);
-        return p;
-    }
-    internal byte[] IoSimulation(Identity board,byte[] request){
-        lock(gate){
-            if(paused||port==null||!port.IsOpen)throw new IOException("USB offline");
-            var reply=Query(port,request,BodySize+6,700);
-            var b=reply.AsSpan(2,BodySize);
-            if(BinaryPrimitives.ReadUInt16BigEndian(reply)!=BodySize||
-               FrameworkApi.ToHexString(b.Slice(8,12))!=board.Serial||
-               Crc(b)!=BinaryPrimitives.ReadUInt32BigEndian(reply.AsSpan(BodySize+2)))
-                throw new InvalidDataException("USB · UID / CRC");
-            if(!b.StartsWith("TNIORAM1"u8))throw new InvalidDataException("ECU rejected · check saved Engine Settings, lock and stopped engine");
-            return b.Slice(20,3).ToArray();
-        }
-    }
-}
 
 internal sealed partial class StartWindow
 {
-    internal static void VerifyIoSimulation(){
-        var board=new ProteusUsb.Identity("0.1.56",new string('0',24));
-        for(int i=0;i<6;i++){
-            var p=ProteusUsb.IoPacket(board,1,i,4,10,2,5000,3000);
-            if(p[21]!=i||p[27]!=2||BinaryPrimitives.ReadUInt32BigEndian(p.AsSpan(28))!=0x13880bb8)
-                throw new InvalidOperationException("Diagnostic payload");
+    static int[] PhysicalOrder(int mode,int count,int[] chosen,byte[]? engine){
+        if(count<1||count>12||mode<0||mode>5)throw new InvalidDataException("Invalid output configuration");
+        if(mode<2){
+            if(chosen.Length==0||(mode==1&&chosen.Length!=1)||chosen.Any(k=>k<0||k>=2*count)||chosen.Distinct().Count()!=chosen.Length)
+                throw new InvalidDataException("Select valid channels");
+            return chosen;
         }
-        try{ProteusUsb.IoPacket(board,1,1,4,10,3,5000,3000);}
-        catch(InvalidDataException){return;}
-        throw new InvalidOperationException("Single pulse mask");
+        var order=Enumerable.Range(1,count).ToArray();
+        if(mode==3||mode==5){
+            if(engine==null||engine.Length<7+count||!engine.AsSpan(0,4).SequenceEqual("ES01"u8)||engine[5]!=count)
+                throw new InvalidDataException("Check Engine Settings on ECU");
+            var actual=engine.Skip(7).Take(count).Select(x=>(int)x).ToArray();
+            if(!actual.OrderBy(x=>x).SequenceEqual(order))throw new InvalidDataException("Invalid firing order");
+            order=actual;
+        }
+        return order.Select(n=>2*(n-1)+(mode<4?1:0)).ToArray();
     }
-    void BindIoSimulation(Panel page,Control info,ComboBox mode,NumericUpDown hz,NumericUpDown width,NumericUpDown dwell,int count,Button start,List<(CheckBox box,Button button,int bit)> rows,Button observe){
+    internal static void VerifyPhysicalOutputs(){
+        byte[] e={69,83,48,49,0,4,0,1,3,4,2};
+        int[][] expected={new[]{0,3},new[]{2},new[]{1,3,5,7},new[]{1,5,7,3},new[]{0,2,4,6},new[]{0,4,6,2}};
+        for(int i=0;i<6;i++)if(!PhysicalOrder(i,4,expected[i],e).SequenceEqual(expected[i]))
+            throw new InvalidOperationException("Physical sequence");
+        e[8]=1;
+        try{PhysicalOrder(3,4,Array.Empty<int>(),e);}
+        catch(InvalidDataException){return;}
+        throw new InvalidOperationException("Duplicate cylinder");
+    }
+    void BindPhysicalOutputs(Panel page,Control info,ComboBox mode,NumericUpDown pause,NumericUpDown width,NumericUpDown dwell,int count,Button start,List<(CheckBox box,Button button,int bit)> rows,Button observe){
         var timer=new System.Windows.Forms.Timer{Interval=200};
-        bool running=false,busy=false;
-        string message="";
+        CancellationTokenSource? active=null;
         ProteusUsb.Identity? session=null;
-        bool Ready()=>!Flashing && target!=null && Version.TryParse(target.Firmware,out var v)&&v>=new Version(0,1,56);
+        string message="Unloaded bench only · Physical pins · 100 µs";
+        bool Ready()=>!Flashing&&target!=null&&Version.TryParse(target.Firmware,out var v)&&v>=new Version(0,1,58);
+        width.Enabled=dwell.Enabled=false;
+        var allowed=rows.Where(r=>r.box.Enabled&&r.bit<24).Select(r=>r.bit).ToArray();
         void RefreshIo(){
             if(page.IsDisposed)return;
+            bool running=active!=null;
             bool ready=Ready()&&count>=1&&count<=12;
-            observe.Enabled=!busy&&!running;
-            start.Enabled=ready&&!busy&&(running||mode.SelectedIndex>=2||rows.Any(r=>r.box.Enabled&&r.box.Checked));
-            start.Text=running?"Stop simulation":"Simulate burst";
-            foreach(var r in rows)r.button.Enabled=ready&&!busy&&!running&&r.box.Enabled;
-            mode.Enabled=hz.Enabled=width.Enabled=dwell.Enabled=!busy&&!running;
-            info.Text="Simulation only · No physical outputs · "+(target==null?"USB offline":!Ready()?"Requires Proteus 0.1.56+":count>12?"Maximum 12 cylinders":message);
+            if(running&&(!ready||session!=target||!page.Visible))active?.Cancel();
+            observe.Enabled=!running;
+            mode.Enabled=pause.Enabled=!running;
+            foreach(var r in rows){
+                r.box.Enabled=!running&&allowed.Contains(r.bit);
+                r.button.Enabled=!running&&ready&&allowed.Contains(r.bit);
+            }
+            start.Enabled=running||ready&&(mode.SelectedIndex>=2||rows.Any(r=>r.box.Enabled&&r.box.Checked));
+            start.Text=running?"Stop sequence":"Start physical test";
+            info.Text=target==null?"USB offline":!Ready()?"Physical tests require Proteus 0.1.58+":count>12?"Maximum 12 cylinders":message;
         }
-        async Task Send(int op,uint mask=0){
-            if(busy)return;
-            var board=op==1?target:session;
-            if(board==null||target!=board||!Ready()){running=false;RefreshIo();return;}
-            busy=true;
+        async Task RunPhysical(int single=-1){
+            if(active!=null){active.Cancel();return;}
+            var board=target;
+            if(board==null||!Ready()||!page.Visible)return;
+            int m=mode.SelectedIndex;
+            int[] chosen=single>=0?new[]{single}:rows.Where(r=>r.box.Checked&&r.box.Enabled).Select(r=>r.bit).ToArray();
+            int gap=(int)(pause.Value*1000);
+            using var cancel=new CancellationTokenSource();
+            var token=cancel.Token;
+            session=board;active=cancel;
+            int completed=0;
+            bool requested=false;
+            void Check(){
+                token.ThrowIfCancellationRequested();
+                if(page.IsDisposed||!page.Visible||target!=board||!Ready())throw new OperationCanceledException();
+            }
             try{
-                var request=ProteusUsb.IoPacket(board,op,mode.SelectedIndex,count,mode.SelectedIndex==1?1:(int)hz.Value,mask,(int)(width.Value*1000),(int)(dwell.Value*1000));
-                session=board;
-                RefreshIo();
-                var result=await Task.Run(()=>Usb.IoSimulation(board,request));
-                running=result[0]==1;
-                message=result[0] switch{0=>"Stopped",1=>"Running",2=>"Complete",3=>"Cancelled",4=>"Timing overrun",_=>"Fault"};
-                if(result[1]>0)message+=" · "+result[1]+" pulses · "+(result[2]%2==0?"INJ":"IGN")+(1+result[2]/2);
-            }catch(Exception e){running=false;message=e.Message;}
-            finally{busy=false;RefreshIo();}
-            if(running&&(page.IsDisposed||!page.Visible))await Send(2);
+                message="Checking physical outputs…";RefreshIo();
+                byte[]? engine=null;
+                if(m==3||m==5)engine=await Task.Run(()=>Usb.SyncRead(board,3).Data);
+                Check();
+                var order=PhysicalOrder(m,count,chosen,engine);
+                if(order.Any(k=>!allowed.Contains(k)))throw new InvalidDataException("Check INJ / IGN assignments in Output Config");
+                var x=await Task.Run(()=>Usb.ReadPads(board));
+                Check();
+                foreach(int k in order)if(!ProteusUsb.FixtureAllowed(x,k))
+                    throw new InvalidDataException(x.Rows[k][0]+" unavailable · Check outputs, supply and trigger");
+                var pins=string.Join(", ",order.Select(k=>x.Rows[k][0]+" (J102/"+x.Rows[k][2]+")"));
+                var prompt="REAL OUTPUTS · One 100 µs pulse per physical pin, in this order:\r\n"+pins+
+                    "\r\n\r\nConfirm that ALL loads, injectors, coils, ignition modules, pump and vehicle wiring are disconnected. Isolated bench and measuring equipment only.\r\n\r\nStart this single pass?";
+                if(MessageBox.Show(this,prompt,"Physical output test",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
+                    message="Cancelled before first pulse";return;
+                }
+                foreach(int k in order){
+                    if(completed>0)await Task.Delay(gap,token);
+                    Check();
+                    if(engine!=null){
+                        var current=await Task.Run(()=>Usb.SyncRead(board,3).Data);
+                        Check();
+                        if(!PhysicalOrder(m,count,chosen,current).SequenceEqual(order))throw new InvalidDataException("Firing order changed");
+                    }
+                    message=$"Physical pulse · {x.Rows[k][0]} · {completed+1}/{order.Length}";RefreshIo();
+                    requested=true;
+                    await Task.Run(()=>Usb.FixtureOnce(board,k,x.Rows[k],token));
+                    requested=false;completed++;
+                    message=$"MCU confirmed {completed}/{order.Length} · {x.Rows[k][0]}";
+                }
+            }catch(OperationCanceledException){message=$"Stopped · {completed} confirmed";}
+            catch(Exception e){message=(requested?"Pulse unconfirmed · No retry · ":"")+e.Message;}
+            finally{active=null;session=null;RefreshIo();}
         }
         observe.Click+=(_,_)=>ShowOutputCheck();
-        start.Click+=async (_,_)=>{
-            uint mask=0;
-            if(mode.SelectedIndex==0)foreach(var r in rows)if(r.box.Checked&&r.box.Enabled)mask|=1u<<r.bit;
-            await Send(running?2:1,mask);
-        };
+        start.Click+=async (_,_)=>await RunPhysical();
         foreach(var r in rows){
             r.box.CheckedChanged+=(_,_)=>RefreshIo();
-            r.button.Click+=async (_,_)=>await Send(1,1u<<r.bit);
+            r.button.Click+=async (_,_)=>await RunPhysical(r.bit);
         }
         mode.SelectedIndexChanged+=(_,_)=>RefreshIo();
-        timer.Tick+=async (_,_)=>{if(running)await Send(0);else RefreshIo();};
-        page.VisibleChanged+=async (_,_)=>{
-            timer.Enabled=page.Visible;
-            if(!page.Visible&&running)await Send(2);
-            RefreshIo();
-        };
-        page.Disposed+=(_,_)=>timer.Dispose();
+        timer.Tick+=(_,_)=>RefreshIo();
+        page.VisibleChanged+=(_,_)=>{timer.Enabled=page.Visible;if(!page.Visible)active?.Cancel();RefreshIo();};
+        page.Disposed+=(_,_)=>{active?.Cancel();timer.Dispose();};
         RefreshIo();
     }
 }

@@ -49,9 +49,10 @@ internal sealed partial class ProteusUsb
     }
     internal static bool FixtureAllowed(PadSnapshot x,int k)=>k>=0&&k<24&&x.Millivolts>=11000&&x.Millivolts<=14500&&
         (x.Flags&11)==0&&x.Rows[k][3]=="LOW"&&x.Rows[k][4]=="No"&&x.Rows[k][5]=="Input";
-    internal void FixtureOnce(Identity board,int k,string[] selected){
+    internal void FixtureOnce(Identity board,int k,string[] selected,System.Threading.CancellationToken stop=default){
         lock(gate){
             if(paused||port==null||!port.IsOpen)throw new IOException("USB offline");
+            stop.ThrowIfCancellationRequested();
             var x=ReadPads(board);
             if(!FixtureAllowed(x,k)||!x.Rows[k].SequenceEqual(selected))
                 throw new InvalidDataException("Channel or conditions changed");
@@ -60,10 +61,12 @@ internal sealed partial class ProteusUsb
             "TNFXARM1"u8.CopyTo(req);
             req[20]=(byte)k;req[21]=byte.Parse(selected[2]);
             "NOLOAD07"u8.CopyTo(req.AsSpan(22));
+            stop.ThrowIfCancellationRequested();
             var ack=CheckFrame(board,Query(port,req,BodySize+6,800),"TNFXACK1");
             if(!ack.AsSpan(20,10).SequenceEqual(req.AsSpan(20,10)))throw new InvalidDataException("Wrong fixture channel");
             ack.AsSpan(30,16).CopyTo(req.AsSpan(30));
             "TNFXONE1"u8.CopyTo(req);
+            stop.ThrowIfCancellationRequested();
             var done=CheckFrame(board,Query(port,req,BodySize+6,800),"TNFXEND1");
             if(!done.AsSpan(20,26).SequenceEqual(req.AsSpan(20,26)))throw new InvalidDataException("Unconfirmed pulse");
         }

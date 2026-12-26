@@ -266,12 +266,12 @@ internal static class StartChecks
                 var beforeOutputTest=tree.SelectedNode;
                 tree.SelectedNode=tree.Nodes[13].Nodes[1];Application.DoEvents();
                 var testMode=(ComboBox)Find("iotMode");
-                if(!Find("iotObserve").Visible||!Find("iotObserve").Enabled||testMode.Items.Count!=6||testMode.SelectedIndex!=0||((NumericUpDown)Find("iotHz")).Value!=10||
-                    ((NumericUpDown)Find("iotWidth")).Value!=5||((NumericUpDown)Find("iotDwell")).Value!=3||
+                if(!Find("iotObserve").Visible||!Find("iotObserve").Enabled||testMode.Items.Count!=6||testMode.SelectedIndex!=0||((NumericUpDown)Find("iotPause")).Value!=2.2m||
+                    ((NumericUpDown)Find("iotWidth")).Value!=.1m||((NumericUpDown)Find("iotDwell")).Value!=.1m||
                     HelpIcons(Find("injectionTestPage")).Count()!=4)throw new InvalidOperationException("Output test defaults");
                 for(int modeIndex=0;modeIndex<6;modeIndex++){
                     testMode.SelectedIndex=modeIndex;Application.DoEvents();
-                    if(Find("iotHz").Visible!=(modeIndex!=1)||Find("iotStart").Visible!=(modeIndex!=1)||Find("iotStart").Enabled||
+                    if(Find("iotPause").Visible!=(modeIndex!=1)||Find("iotStart").Visible!=(modeIndex!=1)||Find("iotStart").Enabled||
                         !Find("iotWidth").Visible||!Find("iotDwell").Visible)throw new InvalidOperationException("Test sequence fields");
                     foreach(string testBank in new[]{"INJ","IGN"}){
                         if(Find("iotSelect"+testBank+"1").Visible!=(modeIndex==0)||Find("iotPulse"+testBank+"1").Visible!=(modeIndex==1)||
@@ -1549,7 +1549,7 @@ internal static class StartChecks
                 StartWindow.VerifyAlternatorStorage();StartWindow.VerifyMainStorage();StartWindow.VerifyAutoTune();
         StartWindow.VerifySensorProfile();
         StartWindow.VerifyEngineProfile();
-        StartWindow.VerifyIoSimulation();
+        StartWindow.VerifyPhysicalOutputs();
         ProteusUsb.VerifyPadRead();
                 Capture(form,Path.Combine(directory,"alternator.png"));
                 ((ComboBox)Find("altEnabled")).SelectedIndex=1;
