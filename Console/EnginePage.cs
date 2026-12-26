@@ -204,9 +204,7 @@ internal sealed partial class StartWindow
             var b=new Button{Text=text,Left=x,Top=22,Height=26,Width=width,FlatStyle=FlatStyle.Flat};
             transfer.Controls.Add(b);return b;
         }
-        var actuators=SyncButton("Injectors / coils",12,178);
-        actuators.Name="icProfile";actuators.Top=77;
-        actuators.Click+=(_,_)=>EditActuators();
+        transfer.Controls.Add(Caption("PC → ECU · Save Fuel general, Ignition settings and Limits first (0.1.65+)",12,77,525,25));
         var sensors=SyncButton("CLT / IAT / TPS",12,135);
         var wbButton=SyncButton("MAP / Lambda",154,128);
         var read=SyncButton("ECU → PC",289,109);
@@ -275,13 +273,38 @@ internal sealed partial class StartWindow
             }catch(Exception ex){info.Text=ex.Message;}
             finally{resetting=false;loading=false;}
         };
-        write.Click+=(_,_)=>{
+        write.Click+=async (_,_)=>{
             var b=session.Baseline;
             if(syncBoard==null||b==null||session.Busy)return;
             try{
                 var next=CaptureEngine();
+                var board=syncBoard;
+                string extra="";
+                if(Version.TryParse(board.Firmware,out var version)&&version>=new Version(0,1,65)){
+                    byte[]? ic=null;
+                    try{ic=MenuCalibration();}
+                    catch(Exception ex){extra="\nFuel and ignition omitted · "+ex.Message+"\nEngine changes invalidate previous output authorization. Save engine only?";}
+                    if(ic!=null){
+                        bool BusyTune()=>syncMaps.Any(m=>m.Busy||m.Pending!=null||m.Staged!=null||m.Checking);
+                        if(BusyTune())throw new IOException("USB · Wait for pending saves");
+                        if(MessageBox.Show(this,board.Serial+" · PC → ECU · Engine, sensors, fuel and ignition\n"+
+                           "Uses stored ECU maps, Trigger/Home and automatic LS/IGN order. Fixed RPM and MAP limits stop both outputs.\n"+
+                           "Real outputs can fire on sync after restart. Confirm wiring, timing, polarity and independent cutoff verified. Save?",
+                           "Proteus",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||
+                           board!=syncBoard||session.Baseline!=b||BusyTune())return;
+                        session.Busy=true;
+                        try{
+                            UpdateEngine();write.Enabled=false;linked=false;
+                            await Task.Run(()=>Usb.SaveEngineTune(board,b,next,ic));
+                            if(board!=syncBoard||IsDisposed)return;
+                            session.Baseline=next;session.Conflict=false;
+                        }finally{session.Busy=false;if(!IsDisposed)UpdateEngine();}
+                        info.Text="Flash verified · Engine + fuel + ignition · Restart ECU after final save";
+                        return;
+                    }
+                }
                 if(MessageBox.Show(this,syncBoard.Serial+" · PC → ECU · Engine + CLT/IAT/TPS?\n"+
-                    (b.Skip(76).Take(180).SequenceEqual(next.Skip(76).Take(180))?"":"Replace sensor curves?"),
+                    (b.Skip(76).Take(180).SequenceEqual(next.Skip(76).Take(180))?"":"Replace sensor curves?")+extra,
                     "Proteus",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||
                     b!=session.Baseline||session.Busy)return;
                 session.Conflict=false;linked=true;QueueEngine();UpdateEngine();

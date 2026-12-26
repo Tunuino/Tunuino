@@ -1,245 +1,103 @@
-using System.Globalization;
+using System.Buffers.Binary;
+using System.Text.Json;
 namespace Tunuino;
 internal sealed partial class StartWindow
 {
-    static void CheckActuators(byte[] p){
-        if(p.Length!=2031||!p.AsSpan(0,4).SequenceEqual("IC01"u8)||p[4]!=1||p[5]!=1||
-           p[6] is <2 or >12||p[7]!=0||p.Skip(224).Any(v=>v!=0))
-            throw new InvalidDataException("IC01 · 2–12 voltage rows required");
-        int flow=ProfileInt(p,8),pressure=ProfileInt(p,12),pulse=ProfileInt(p,16),dwell=ProfileInt(p,20);
-        if(flow is <1 or >100000||pressure is <1 or >10000||pulse is <1 or >1000000||dwell is <1 or >1000000)
-            throw new InvalidDataException("Check rated flow, differential pressure and time limits");
-        for(int t=0;t<2;t++){
-            int q=24+t*100,prev=0;
-            if(ProfileInt(p,q)!=p[6])throw new InvalidDataException("IC01 curve length");
-            for(int i=0;i<12;i++){
-                int x=ProfileInt(p,q+4+8*i),y=ProfileInt(p,q+8+8*i);
-                if(i>=p[6]&&x==0&&y==0)continue;
-                if(i>=p[6]||x<=prev||x>32000||x!=ProfileInt(p,28+i*8)||
-                    (t==0?y<0||y>=pulse:y<=0||y>dwell))
-                    throw new InvalidDataException($"Row {i+1} · check ascending voltage, dead time and dwell limits");
-                prev=x;
-            }
+    byte[] MenuCalibration(){
+        if(preferenceFile==null)throw new InvalidDataException("Save settings first");
+        Dictionary<string,decimal> Menu(string name){
+            var file=Path.ChangeExtension(preferenceFile,name+".json");
+            if(!File.Exists(file))throw new InvalidDataException("Save "+name+" first");
+            return JsonSerializer.Deserialize<Dictionary<string,decimal>>(File.ReadAllText(file))??throw new InvalidDataException(name);
         }
+        int[] Limit(string name,string magic){
+            var file=Path.ChangeExtension(preferenceFile,name+"-table-v2.bin");
+            if(!File.Exists(file))throw new InvalidDataException("Save Limits / "+name+" first");
+            var b=File.ReadAllBytes(file);
+            if(b.Length<32||b.Length%4!=0||System.Text.Encoding.ASCII.GetString(b,0,8)!=magic)throw new InvalidDataException(name);
+            return Enumerable.Range(0,(b.Length-8)/4).Select(i=>BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(8+4*i))).ToArray();
+        }
+        var fuel=Menu("injection");var ignition=Menu("ignition-settings");
+        var rev=Limit("rev","TNREV002");var boost=Limit("boost","TNBC0002");
+        if(rev[0]!=0||rev[5]!=0||rev[1] is <1 or >30000||boost.Length!=38||boost[0] is <1 or >2||boost[1]!=0||boost[2] is <1 or >10000)
+            throw new InvalidDataException("Requires single fixed RPM and enabled fixed Boost cut");
+        return PackMenus(fuel,ignition,rev[1],boost[2]);
+    }
+    static byte[] PackMenus(Dictionary<string,decimal> fuel,Dictionary<string,decimal> ignition,int rpm,int map){
+        decimal Read(Dictionary<string,decimal> d,string key)=>d.TryGetValue(key,out var v)?v:throw new InvalidDataException("Missing "+key);
+        decimal F(string key)=>Read(fuel,key);
+        decimal I(string key)=>Read(ignition,key);
+        if(fuel.Keys.Any(k=>k.StartsWith("injector:",StringComparison.Ordinal))||
+           F("inj2")!=0||F("inj3")!=6||F("inj4")!=1||F("inj5")!=1||F("inj6")!=0||
+           F("inj12")!=0||F("inj18")!=1||F("inj19")!=1||F("inj21")!=0||F("inj26")!=0||
+           F("inj32")!=0||F("inj36")!=0||F("inj37")!=0||F("inj39") is not (0 or 1)||F("inj40") is not (0 or 1))
+            throw new InvalidDataException("Fuel general · requires manual, sequential 720°, VE, MAP, Lambda, fixed flow, voltage list, no staging or adders");
+        if(I("igType")!=3||I("igMode")!=0||I("igPolarity")!=0||I("igBank")!=0||I("igLock")!=0||I("igCrankMode")!=0)
+            throw new InvalidDataException("Ignition · requires sequential, normal polarity, time dwell, fixed cranking angle, no lock or dual bank");
+        if(F("fuelDensity")<=0||F("injMaxPulse")<=0||F("injOff")<=0||I("coilMax")<=0||I("coilOff")<=0)
+            throw new InvalidDataException("Set fuel density, pulse, dwell and minimum off times");
+        var p=new byte[256];
+        int Exact(decimal v)=>v==decimal.Truncate(v)?checked((int)v):throw new InvalidDataException("Unsupported precision in fuel or ignition settings");
+        void U(int a,decimal v)=>BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(a),checked((ushort)Exact(v)));
+        void W(int a,decimal v)=>BinaryPrimitives.WriteInt32BigEndian(p.AsSpan(a),Exact(v));
+        "IC02"u8.CopyTo(p);p[4]=p[5]=1;p[6]=6;p[7]=(byte)F("inj40");
+        W(8,F("inj25"));W(12,F("inj30"));W(16,F("injMaxPulse")*1000);W(20,I("coilMax")*1000);
+        W(24,6);W(124,6);W(176,6);
+        for(int j=0;j<6;j++){
+            W(28+8*j,F("deadV"+j)*1000);W(32+8*j,F("deadMs"+j)*1000);
+            W(128+8*j,I("igVoltageX"+j)*1000);
+            W(132+8*j,decimal.Round(I("igTime")*I("igVoltageValue"+j)*10));
+            W(180+8*j,I("igMapX"+j)*1000);W(184+8*j,I("igMapValue"+j)*10);
+        }
+        int previous=-1;
+        for(int j=0;j<8;j++){
+            U(76+j*4,F("angleR"+j));
+            int a=(Exact(F("angleY"+j)*(F("inj39")==0?10:-10))%7200+7200)%7200;
+            if(previous>=0&&Math.Abs(a-previous)>3600)throw new InvalidDataException("Injection curve crosses angle wrap");
+            U(78+j*4,a);previous=a;
+        }
+        U(108,F("inj8") switch{0=>14700,1=>9000,2=>9700,3=>10200,4=>6400,_=>throw new InvalidDataException("Select fixed AFR fuel")});
+        U(110,F("fuelDensity"));U(112,rpm);U(114,F("injOff")*1000);U(116,I("coilOff")*1000);U(118,map);
+        U(120,I("igMax")*10);U(122,I("igDelay"));W(228,I("igFixed")*100);"PC65"u8.CopyTo(p.AsSpan(232));
+        return p;
     }
     internal static void VerifyActuators(){
-        var b=new byte[2031];"IC01"u8.CopyTo(b);b[4]=b[5]=1;b[6]=2;
-        ProfilePut(b,8,480);ProfilePut(b,12,300);ProfilePut(b,16,12000);ProfilePut(b,20,3300);
-        foreach(int q in new[]{24,124}){
-            ProfilePut(b,q,2);ProfilePut(b,q+4,10000);ProfilePut(b,q+8,2200);
-            ProfilePut(b,q+12,14000);ProfilePut(b,q+16,1100);
+        var f=new Dictionary<string,decimal>{{"fuelDensity",750},{"injMaxPulse",20},{"injOff",1}};
+        var i=new Dictionary<string,decimal>{{"coilMax",5},{"coilOff",2},{"igType",3},{"igTime",2},{"igMax",180}};
+        foreach(var k in new[]{2,6,8,12,21,26,32,36,37,39,40})f["inj"+k]=0;
+        foreach(var k in new[]{4,5,18,19})f["inj"+k]=1;
+        f["inj3"]=6;f["inj25"]=400;f["inj30"]=300;
+        foreach(var k in new[]{"Mode","Polarity","Bank","Lock","CrankMode","Delay","Fixed"})i["ig"+k]=0;
+        for(int j=0;j<8;j++){
+            f["angleR"+j]=1000+j*500;f["angleY"+j]=j;
+            f["deadV"+j]=8+j;f["deadMs"+j]=1;
+            i["igVoltageX"+j]=8+j;i["igMapX"+j]=20+j;
+            i["igVoltageValue"+j]=110;i["igMapValue"+j]=100;
         }
-        CheckActuators(b);
-        foreach(int i in new[]{5,6,8,12,28,36,128,132,224}){
-            byte old=b[i];b[i]=255;
-            try{CheckActuators(b);throw new Exception("Invalid IC01 accepted");}catch(InvalidDataException){}
-            b[i]=old;
-        }
-    }
-    void EditActuators(){
-        using var form=new Form{Text="Proteus v0.7 · Injectors / coils",ClientSize=new Size(660,586),
-            BackColor=Color.FromArgb(31,31,34),ForeColor=Color.White,StartPosition=FormStartPosition.CenterParent,
-            ShowInTaskbar=false,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false};
-        Label LabelAt(string text,int x,int y,int w,int h){
-            var l=new Label{Text=text,Left=x,Top=y,Width=w,Height=h,TextAlign=ContentAlignment.MiddleLeft};
-            form.Controls.Add(l);return l;
-        }
-        LabelAt("IC01 · One saturated injector per cylinder · Active-high logic ignition only\r\nUse rated flow at the actual fixed differential pressure. Autonomous mode requires separate setup.",14,6,636,44).ForeColor=Color.Gold;
-        string[] labels={"Flow (cc/min)","Differential (kPa)","Max pulse (ms)","Max dwell (ms)"};
-        var boxes=new TextBox[4];
-        for(int i=0;i<4;i++){
-            int x=14+(i%2)*320,y=58+(i/2)*30;
-            LabelAt(labels[i],x,y,155,24);
-            boxes[i]=new TextBox{Left=x+158,Top=y,Width=135,TextAlign=HorizontalAlignment.Center};
-            form.Controls.Add(boxes[i]);
-        }
-        LabelAt("Manufacturer curves · 2–12 complete rows · Increasing voltage · No extrapolation",14,117,625,23);
-        var table=new DataGridView{Left=14,Top=144,Width=632,Height=311,AllowUserToAddRows=false,
-            AllowUserToDeleteRows=false,AllowUserToResizeRows=false,RowHeadersVisible=false,
-            BackgroundColor=Color.FromArgb(48,48,50),AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
-        table.DefaultCellStyle.ForeColor=Color.Black;
-        table.DefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleCenter;
-        foreach(string title in new[]{"Battery (V)","Injector dead time (ms)","Coil dwell (ms)"}){
-            int col=table.Columns.Add("ic"+table.Columns.Count,title);
-            table.Columns[col].SortMode=DataGridViewColumnSortMode.NotSortable;
-        }
-        table.Rows.Add(12);form.Controls.Add(table);
-        var status=LabelAt("Read the ECU profile before editing · Firmware 0.1.61+",14,460,630,56);
-        Button ActionButton(string title,int x){
-            var button=new Button{Text=title,Left=x,Top=530,Width=150,Height=34,FlatStyle=FlatStyle.Flat};
-            form.Controls.Add(button);return button;
-        }
-        var read=ActionButton("ECU → PC",14);var save=ActionButton("Save to ECU",174);
-        var mode=ActionButton("Autonomous…",334);
-        mode.Click+=(_,_)=>EditMotor(form);
-        var close=ActionButton("Close",494);close.Click+=(_,_)=>form.Close();
-        bool busy=false;
-        ProteusUsb.Identity? source=null;byte[]? original=null;
-        void Enable(bool value){
-            busy=!value;mode.Enabled=close.Enabled=read.Enabled=value;
-            save.Enabled=table.Enabled=value&&original!=null;
-            foreach(var box in boxes)box.Enabled=save.Enabled;
-        }
-        Enable(true);
-        form.FormClosing+=(_,e)=>{if(busy&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
-        int Number(string? text,int scale){
-            if(!decimal.TryParse((text??"").Trim().Replace(',','.'),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var n)||
-               n>1000000||n*scale!=decimal.Truncate(n*scale))throw new InvalidDataException("Enter whole cc/min and kPa, up to 3 decimals for volts and ms");
-            return checked((int)(n*scale));
-        }
-        byte[] CaptureIc(){
-            table.EndEdit();
-            var b=new byte[2031];"IC01"u8.CopyTo(b);b[4]=b[5]=1;
-            for(int i=0;i<4;i++)ProfilePut(b,8+i*4,Number(boxes[i].Text,i<2?1:1000));
-            for(int row=0;row<12;row++){
-                string? Cell(int j)=>table[j,row].Value?.ToString();
-                if(Enumerable.Range(0,3).All(j=>string.IsNullOrWhiteSpace(Cell(j))))continue;
-                int at=28+8*b[6]++;
-                ProfilePut(b,at,Number(Cell(0),1000));ProfilePut(b,at+100,ProfileInt(b,at));
-                ProfilePut(b,at+4,Number(Cell(1),1000));ProfilePut(b,at+104,Number(Cell(2),1000));
-            }
-            ProfilePut(b,24,b[6]);ProfilePut(b,124,b[6]);CheckActuators(b);return b;
-        }
-        async Task Transfer(bool writing){
-            var board=target;
-            if(busy||board==null||Flashing||!Version.TryParse(board.Firmware,out var version)||version<new Version(0,1,61)){
-                status.Text="Connect Proteus v0.7 with firmware 0.1.61+";return;
-            }
-            if(!writing&&original!=null&&MessageBox.Show(form,"Replace editor values from ECU?","IC01",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-            try{
-                if(writing){
-                    var data=CaptureIc();var before=original;
-                    if(source!=board||before==null)throw new IOException("Read this ECU first");
-                    if(MessageBox.Show(form,"Save IC01 permanently on "+board.Serial+"? Engine must be stopped.","IC01",
-                        MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-                    Enable(false);status.Text="Saving and checking ECU readback…";
-                    bool ok=await Task.Run(()=>Usb.SyncMap(board,5,before,data,false)||Usb.SyncMap(board,5,before,data,true));
-                    if(!ok||board!=target)throw new IOException("Save not confirmed. Read ECU again.");
-                    original=data;status.Text="IC01 saved and verified";return;
-                }
-                Enable(false);status.Text="Reading IC01…";
-                var b=(await Task.Run(()=>Usb.SyncRead(board,5))).Data;
-                if(board!=target)throw new IOException("ECU changed");
-                bool blank=b.All(k=>k==0);
-                if(!blank)CheckActuators(b);
-                string Show(int pos,int scale=1000)=>(ProfileInt(b,pos)/(decimal)scale).ToString("0.###");
-                for(int i=0;i<4;i++)boxes[i].Text=blank?"":Show(8+4*i,i<2?1:1000);
-                for(int row=0;row<12;row++)for(int col=0;col<3;col++)
-                    table[col,row].Value=row<b[6]?Show(28+8*row+(col==0?0:col==1?4:104)):null;
-                original=b;source=board;status.Text=board.Serial+(blank?" · No profile. Enter manufacturer data.":" · IC01 read from ECU");
-            }catch(Exception e){status.Text=e.Message;}
-            finally{Enable(true);}
-        }
-        read.Click+=async (_,_)=>await Transfer(false);
-        save.Click+=async (_,_)=>await Transfer(true);
-        form.ShowDialog(this);
+        var p=PackMenus(f,i,6000,2000);
+        if(ProfileInt(p,8)!=400||ProfileInt(p,132)!=2200||p[107]!=70||BinaryPrimitives.ReadUInt16BigEndian(p.AsSpan(112))!=6000)
+            throw new InvalidDataException("Menu transfer");
+        i["igPolarity"]=1;
+        try{PackMenus(f,i,6000,2000);}catch(InvalidDataException){return;}
+        throw new Exception("Inverted polarity accepted");
     }
 }
-
 internal sealed partial class ProteusUsb
 {
-    internal byte[] MotorProfile(Identity board,byte[]? previous=null,byte[]? change=null){
+    internal void SaveEngineTune(Identity board,byte[] baseline,byte[] next,byte[] ic){
         lock(gate){
-            if(paused||port==null||!port.IsOpen)throw new IOException("USB offline");
-            byte[] Exchange(byte[]? edit){
-                var p=new byte[BodySize];
-                System.Text.Encoding.ASCII.GetBytes(edit==null?"TNRUNGET":"TNRUNPUT").CopyTo(p,0);
-                FrameworkApi.FromHexString(board.Serial).CopyTo(p,8);
-                if(edit!=null){
-                    Array.Copy(previous!,20,p,20,4);
-                    edit.CopyTo(p,24);
-                }
-                return CheckFrame(board,Query(port,p,BodySize+6,3000),"TNRUNACK");
-            }
-            var b=Exchange(null);
-            if(change==null)return b;
-            if(previous==null||!b.AsSpan(20,38).SequenceEqual(previous.AsSpan(20,38)))
-                throw new IOException("ECU changed. Read again.");
-            if(change.Length!=21&& !change.AsSpan().SequenceEqual("STOP"u8))throw new InvalidDataException();
-            var ack=Exchange(change);
-            b=Exchange(null);
-            var expected=change.Length==21?change:new byte[21];
-            if(!b.AsSpan(20,25).SequenceEqual(ack.AsSpan(20,25))||!b.AsSpan(24,21).SequenceEqual(expected))
-                throw new IOException("Save unconfirmed. Read ECU again.");
-            return b;
+            var before=SyncRead(board,3);
+            if(!before.Data.SequenceEqual(baseline)||port==null||paused)throw new IOException("USB · Engine changed · read again");
+            var p=new byte[BodySize];
+            "TNECTPUT"u8.CopyTo(p);FrameworkApi.FromHexString(board.Serial).CopyTo(p,8);
+            BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(20),before.Revision);
+            Array.Copy(next,0,p,24,256);Array.Copy(ic,0,p,280,256);
+            var ack=CheckFrame(board,Query(port,p,BodySize+6,8000),"TNECTACK");
+            var es=SyncRead(board,3);var saved=SyncRead(board,5);
+            if(!ack.AsSpan(24,512).SequenceEqual(p.AsSpan(24,512))||es.Revision!=before.Revision+1||
+               saved.Revision!=es.Revision||BinaryPrimitives.ReadUInt32LittleEndian(ack.AsSpan(20))!=es.Revision||
+               !es.Data.SequenceEqual(next)||!saved.Data.AsSpan(0,256).SequenceEqual(ic))
+                throw new IOException("Engine / fuel / ignition · flash verification failed");
         }
-    }
-}
-
-internal sealed partial class StartWindow
-{
-    void EditMotor(Form owner){
-        var board=target;
-        if(board==null||Flashing||!Version.TryParse(board.Firmware,out var version)||version<new Version(0,1,64)){
-            MessageBox.Show(owner,"Connect a stopped Proteus with firmware 0.1.64 or later.");return;
-        }
-        using var f=new Form{Text="Proteus v0.7 · Autonomous engine control",ClientSize=new Size(650,560),
-            StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,
-            MaximizeBox=false,MinimizeBox=false,BackColor=Color.FromArgb(31,31,34),ForeColor=Color.White};
-        Label Info(string t,int y,int h){
-            var l=new Label{Left=16,Top=y,Width=618,Height=h,Text=t};f.Controls.Add(l);return l;
-        }
-        Info("Experimental · Four-stroke sequential · 60-2 or 36-1 with Home\r\nLS n and IGN n follow cylinder n. D6 is reserved for an independent enable input.",12,46).ForeColor=Color.Gold;
-        var state=Info("Read ECU before editing",62,55);
-        string[] names={"Stoichiometric AFR","Fuel density (g/L)","RPM limit","Injection end (° BTDC)","Injector min off (µs)","Coil min off (µs)","MAP limit (kPa abs)","Cylinder count"};
-        var boxes=new TextBox[8];
-        for(int i=0;i<8;i++){
-            int x=16+i%2*315,y=124+i/2*38;
-            var l=Info(names[i],y+3,26);l.Left=x;l.Width=180;
-            boxes[i]=new TextBox{Left=x+183,Top=y,Width=115,Enabled=false};f.Controls.Add(boxes[i]);
-        }
-        Info("Save F11 and calibrated TDC, Engine Settings with IAT, MAP and wideband, IC01, three maps and automatic Output Config first. Disable autonomous mode before editing. A restart is required after enabling.",280,62);
-        var confirm=new CheckBox{Left=16,Top=345,Width=612,Height=60,Text="I verified the harness, cylinder order, TDC, driver polarity, injector and coil limits, D6 interlock and independent power cutoff. I understand this enables physical outputs."};
-        f.Controls.Add(confirm);
-        var status=Info("",418,66);status.ForeColor=Color.Gold;
-        Button Cmd(string title,int x){
-            var b=new Button{Text=title,Left=x,Top=500,Width=195,Height=38,FlatStyle=FlatStyle.Flat};
-            f.Controls.Add(b);return b;
-        }
-        var read=Cmd("Read ECU",16);var save=Cmd("Save and enable",225);var disable=Cmd("Disable",434);
-        byte[]? last=null;bool busy=false,armed=false;
-        void RefreshActions(){
-            read.Enabled=!busy;
-            confirm.Enabled=last!=null&&!armed&&!busy;
-            save.Enabled=confirm.Enabled&&confirm.Checked;
-            disable.Enabled=!busy&&armed&&last!=null;
-            foreach(var t in boxes)t.Enabled=confirm.Enabled;
-        }
-        confirm.CheckedChanged+=(_,_)=>RefreshActions();
-        f.FormClosing+=(_,e)=>{if(busy)e.Cancel=true;};
-        int[] scale={1000,1,1,10,1,1,1,1};
-        byte[] Build(){
-            var b=new byte[21];"RUN1"u8.CopyTo(b);b[18]=0x70;b[19]=0xac;
-            for(int i=0;i<8;i++){
-                if(!decimal.TryParse(boxes[i].Text.Trim().Replace(',','.'),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var v)
-                    ||v>65535||v*scale[i]>65535||decimal.Truncate(v*scale[i])!=v*scale[i]||
-                    (i!=3&&v==0)||(i==3&&v>=720)||(i==7&&v>12))throw new InvalidDataException(names[i]);
-                int n=(int)(v*scale[i]);
-                if(i==7)b[20]=(byte)n;
-                else {b[4+2*i]=(byte)(n>>8);b[5+2*i]=(byte)(n&255);}
-            }
-            return b;
-        }
-        async Task Transfer(int action){
-            if(busy||target!=board||Flashing)return;
-            try{
-                byte[]? edit=action==1?Build():action==2?"STOP"u8.ToArray():null;
-                if(action==1&&(!confirm.Checked||MessageBox.Show(f,"Enable physical injection and ignition after restart on "+board.Serial+"?","RUN1",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes))return;
-                busy=true;RefreshActions();status.Text="Checking ECU…";
-                var data=await Task.Run(()=>Usb.MotorProfile(board,last,edit));
-                if(target!=board)throw new IOException("ECU changed");
-                last=data;armed=data.AsSpan(24,4).SequenceEqual("RUN1"u8);
-                string[] stages={"Restart required or invalid profile","Waiting for D6 open","Waiting for D6 enable","Waiting for phase","Running","Cutout latched"};
-                state.Text=board.Serial+" · "+(armed?("Enabled · "+stages[data[58]]):"Disabled")+
-                    "\r\n"+(data[57]==1?"Automatic routing":"Check Output Config")+" · "+(data[56]==1?("Trigger "+data[51]+"-"+data[52]+" · TDC "+((256*data[53]+data[54])/10m)+"°"):"TDC missing");
-                for(int i=0;i<8;i++)boxes[i].Text=armed?((i==7?data[44]:data[28+2*i]*256+data[29+2*i])/(decimal)scale[i]).ToString("0.###"):"";
-                status.Text=action==0?"ECU read complete":action==1?"Saved. Keep D6 open on restart. Verify timing on an isolated bench before connecting loads.":"Disabled and verified.";
-            }catch(Exception e){last=null;state.Text="State unconfirmed";status.Text=e.Message+" Check saved profiles, engine stopped and ECU lock.";}
-            finally{busy=false;confirm.Checked=false;RefreshActions();}
-        }
-        read.Click+=async (_,_)=>await Transfer(0);
-        save.Click+=async (_,_)=>await Transfer(1);
-        disable.Click+=async (_,_)=>await Transfer(2);
-        RefreshActions();f.Shown+=async (_,_)=>await Transfer(0);f.ShowDialog(owner);
     }
 }

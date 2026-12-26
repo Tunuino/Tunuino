@@ -447,6 +447,8 @@ internal sealed partial class StartWindow
         Cell(Row("Max angle after TDC","degrees ATDC",()=>range.SelectedIndex==1),"igAfter",50,1,0,180);
         Section("Manual ignition distribution",()=>system.SelectedIndex==6);
         Pick(Row("Output entry method"),"igEntry",0,"Output number","Outputs as bit fields");
+        Cell(Row("Maximum dwell","ms"),"coilMax",0,3,0,65);
+        Cell(Row("Minimum coil off time","ms"),"coilOff",0,3,0,65);
         Cell(Row("Max dwell angle","degrees"),"igMax",180,1,0,720);
         for(int i=1;i<=count.Items.Count;i++){
             int output=i;

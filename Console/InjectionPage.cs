@@ -338,6 +338,15 @@ internal sealed partial class StartWindow
         foreach(var row in afrCells.Chunk(2))EditRow(row);
         }
         Pick(12,toggle);
+        if(!secondary){
+            void Spec(string label,string key,string unit,int digits,decimal high){
+                var field=Number(key,0,digits,0,high);field.Left=225;
+                Add([Caption(label,12,0,202,22),field,Caption(unit,345,0,220,22)]);
+            }
+            Spec("Fuel density","fuelDensity","g/L",0,5000);
+            Spec("Max injector pulse","injMaxPulse","ms",3,65.535m);
+            Spec("Min injector off time","injOff","ms",3,65.535m);
+        }
         Group(13);
         var injector=Selector();
         injector.Name="inj14";injector.Width=408;injector.MaxDropDownItems=18;
