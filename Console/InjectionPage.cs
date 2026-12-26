@@ -114,6 +114,7 @@ internal sealed partial class StartWindow
                 y+=box.Height+4;
             }
         }
+        Action? menuChanged=null;
         void Save()
         {
             if(file==null || !scroll.Enabled) return;
@@ -124,7 +125,7 @@ internal sealed partial class StartWindow
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 File.WriteAllText(tmp,JsonSerializer.Serialize(data));
-                FrameworkApi.Move(tmp,file,true);status.Text=F(44);
+                FrameworkApi.Move(tmp,file,true);status.Text=F(44);menuChanged?.Invoke();
             } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){status.Text=L("revError");}
             finally {try {File.Delete(tmp);} catch(IOException){} catch(UnauthorizedAccessException){}}
         }
@@ -585,6 +586,8 @@ internal sealed partial class StartWindow
             // an unchanged injection page when returning to the same viewport.
             if(page.Visible)FitWidth();
         };
+        if(!secondary && file!=null && scroll.Enabled)
+            menuChanged=BindSettingsSync(6,page,scroll,status,file,data);
         Arrange();return page;
     }
 }

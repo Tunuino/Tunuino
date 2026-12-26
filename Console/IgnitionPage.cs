@@ -42,6 +42,7 @@ internal sealed partial class StartWindow
             }
         }
         var axes=new List<NumericUpDown[]>();
+        Action? menuChanged=null;
         void Save(){
             if(axes.Any(row=>row.Zip(row.Skip(1)).Any(pair=>pair.First.Value>=pair.Second.Value))){
                 status.Text=L("fi45");return;
@@ -53,7 +54,7 @@ internal sealed partial class StartWindow
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 File.WriteAllText(tmp,JsonSerializer.Serialize(data));
-                FrameworkApi.Move(tmp,file,true);
+                FrameworkApi.Move(tmp,file,true);menuChanged?.Invoke();
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException){status.Text=L("revError");}
             finally{try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}}
         }
@@ -457,6 +458,8 @@ internal sealed partial class StartWindow
         foreach(var c in new[]{system,bank,count,crank,mode,range})c.SelectedIndexChanged+=(_,_)=>Arrange();
         page.VisibleChanged+=(_,_)=>{if(page.Visible)Arrange();};
         scroll.Resize+=(_,_)=>Arrange();
+        if(!idleSettings&&!targetRpm&&!acceleration&&!idle&&!correction&&file!=null&&scroll.Enabled)
+            menuChanged=BindSettingsSync(7,page,scroll,status,file,data);
         ready=true;Arrange();return page;
     }
 }

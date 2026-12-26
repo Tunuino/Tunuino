@@ -317,6 +317,12 @@ internal sealed partial class StartWindow
                             await Task.Run(()=>Usb.SaveEngineTune(board,b,next,ic));
                             if(board!=syncBoard||IsDisposed)return;
                             session.Baseline=next;session.Conflict=false;
+                            if(version>=new Version(0,1,68)){
+                                var stored=new byte[2031];ic.CopyTo(stored,0);
+                                syncMaps[5].Baseline=stored;syncMaps[5].Conflict=false;
+                                menuCalibrationStatus="Paired · restart ECU";
+                                syncMaps[6].Notify?.Invoke();syncMaps[7].Notify?.Invoke();
+                            }
                         }finally{session.Busy=false;if(!IsDisposed)UpdateEngine();}
                         info.Text="Flash verified · Engine + fuel + ignition · Restart ECU after final save";
                         return;

@@ -16,12 +16,18 @@ internal sealed partial class ProteusUsb
         if(id<3)return TuneTransfer(board,id);
         lock(gate){
             var state=Poll();
-            if(state.Board!=board||port==null||RequiresUnlock(state.Access)||!Version.TryParse(board.Firmware,out var v)||v<new Version(0,1,55)||id>5||(id==5&&v<new Version(0,1,61)))
+            if(state.Board!=board||port==null||RequiresUnlock(state.Access)||!Version.TryParse(board.Firmware,out var v)||v<new Version(0,1,55)||id>7||(id>=5&&v<new Version(0,1,61))||(id>=6&&v<new Version(0,1,68)))
                 throw new IOException("USB · Proteus 0.1.55+");
             byte[] request=new byte[BodySize];
             "TNESGET1"u8.CopyTo(request);
             FrameworkApi.FromHexString(board.Serial).CopyTo(request,8);request[24]=(byte)id;
-            return DecodeTune(board,id,Query(port,request,BodySize+6,6000));
+            var packet=Query(port,request,BodySize+6,6000);
+            if(id<6)return DecodeTune(board,id,packet);
+            var b=CheckFrame(board,packet,"TNTMLIN1");
+            if(b[24]!=id)throw new IOException("Wrong settings page");
+            var data=b.AsSpan(25).ToArray();
+            if(data.Any(x=>x!=0))UnpackSettings(id,data);
+            return new TuneRecord(BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(20)),data);
         }
     }
     internal bool SyncMap(Identity board,int id,byte[] baseline,byte[] data,bool commit){
@@ -56,7 +62,7 @@ internal sealed partial class StartWindow
         internal long Changed,Retry;
         internal Action? Notify;
     }
-    private MapSession[] syncMaps=[new(),new(),new(),new(),new()];
+    private MapSession[] syncMaps=[new(),new(),new(),new(),new(),new(),new(),new()];
     private ProteusUsb.Identity? syncBoard;
     private readonly System.Diagnostics.Stopwatch syncClock=System.Diagnostics.Stopwatch.StartNew();
     private System.Windows.Forms.Timer? syncTimer;
@@ -64,6 +70,7 @@ internal sealed partial class StartWindow
         if(Flashing||board==null||!Version.TryParse(board.Firmware,out var version)||version<new Version(0,1,53))board=null;
         if(syncBoard==board)return;
         syncBoard=board;
+        menuCalibrationStatus="";
         foreach(var m in syncMaps){
             m.Baseline=m.Pending=m.Staged=null;
             m.Conflict=m.Checking=m.Busy=false;m.Retry=0;
@@ -86,7 +93,7 @@ internal sealed partial class StartWindow
     }
     private int syncEpoch;
     private async Task CompareMaps(ProteusUsb.Identity board,int epoch){
-        int size=Version.Parse(board.Firmware)>=new Version(0,1,55)?5:3;
+        int size=Version.Parse(board.Firmware)>=new Version(0,1,68)?8:Version.Parse(board.Firmware)>=new Version(0,1,55)?5:3;
         for(int i=0;i<size;i++){
             if(epoch!=syncEpoch||IsDisposed||Flashing)return;
             var m=syncMaps[i];
@@ -117,12 +124,18 @@ internal sealed partial class StartWindow
                 if(saved){
                     m.Baseline=data;m.Staged=null;
                     if(m.Pending==data)m.Pending=null;
+                    if(id>=6 && m.Pending==null)QueueDerivedCalibration();
+                    if(id==5)menuCalibrationStatus="IC02 verified · Engine Settings to pair";
                 }else{
                     m.Staged=data;
                     if(commit)m.Retry=syncClock.ElapsedMilliseconds+1200;
                 }
             }catch(Exception){if(epoch==syncEpoch)m.Conflict=true;}
-            finally{if(epoch==syncEpoch&&!IsDisposed){m.Busy=false;m.Notify?.Invoke();}}
+            finally{if(epoch==syncEpoch&&!IsDisposed){
+                m.Busy=false;m.Notify?.Invoke();
+                if(id>=5)syncMaps[id==6?7:6].Notify?.Invoke();
+                if(id==5)syncMaps[7].Notify?.Invoke();
+            }}
             return;
         }
     }

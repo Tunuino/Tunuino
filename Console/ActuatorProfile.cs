@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Tunuino;
 internal sealed partial class StartWindow
 {
-    byte[] MenuCalibration(){
+    byte[] MenuCalibration(Dictionary<string,decimal>? currentFuel=null,Dictionary<string,decimal>? currentIgnition=null){
         if(preferenceFile==null)throw new InvalidDataException("Save settings first");
         Dictionary<string,decimal> Menu(string name){
             var file=Path.ChangeExtension(preferenceFile,name+".json");
@@ -17,7 +17,7 @@ internal sealed partial class StartWindow
             if(b.Length<32||b.Length%4!=0||System.Text.Encoding.ASCII.GetString(b,0,8)!=magic)throw new InvalidDataException(name);
             return Enumerable.Range(0,(b.Length-8)/4).Select(i=>BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(8+4*i))).ToArray();
         }
-        var fuel=Menu("injection");var ignition=Menu("ignition-settings");
+        var fuel=currentFuel??Menu("injection");var ignition=currentIgnition??Menu("ignition-settings");
         var rev=Limit("rev","TNREV002");var boost=Limit("boost","TNBC0002");
         if(rev[0]!=0||rev[5]!=0||rev[1] is <1 or >30000||boost.Length!=38||boost[0] is <1 or >2||boost[1]!=0||boost[2] is <1 or >10000)
             throw new InvalidDataException("Requires single fixed RPM and enabled fixed Boost cut");
@@ -62,6 +62,7 @@ internal sealed partial class StartWindow
         return p;
     }
     internal static void VerifyActuators(){
+        VerifyMenuSync();
         var f=new Dictionary<string,decimal>{{"fuelDensity",750},{"injMaxPulse",20},{"injOff",1}};
         var i=new Dictionary<string,decimal>{{"coilMax",5},{"coilOff",2},{"igType",3},{"igTime",2},{"igMax",180}};
         foreach(var k in new[]{2,6,8,12,21,26,32,36,37,39,40})f["inj"+k]=0;
